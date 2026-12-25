@@ -49,8 +49,12 @@ be balanced by playtesting.
   (speed factor: 1.0 = normal road). Its **length** is computed from its
   points. An army's x;y on a road is computed from its progress along those
   points.
-- MVP and test map: one road per pair of neighbouring provinces, straight
-  (just the two cities), quality 1.0.
+- MVP and test map: one road per pair of neighbouring provinces, made of
+  straight segments, quality 1.0.
+- Later: **curved roads** described as **Bézier curves** in the map file (the
+  format of SVG, Inkscape and Flutter's `Path`). The loader "flattens" each
+  curve into many short straight segments once, so length, army positions
+  and battle radius keep working on points; only map loading changes.
 - Later: **several roads** between the same two provinces, with different
   qualities. Maybe later: **off-road** movement, slow (not designed; it
   would break "logic only on the graph").
@@ -84,6 +88,9 @@ be balanced by playtesting.
   next road in the list, with progress back to 0.
 - Later: **waypoints**, so the player can force a longer route through
   chosen provinces.
+- An army moves at the **speed of its slowest unit type**. Each unit type has
+  a speed in km/day (MVP: infantry 25 km/day *(placeholder)*; later in the
+  era file).
 - Each engine advance adds
   `elapsed time × army speed (km/day) × road quality / road length (km)` to the
   progress. The countdown ("arrives in 2 h 15") is computed from the

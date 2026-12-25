@@ -1,16 +1,12 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:engine/engine.dart';
 import 'package:test/test.dart';
 
-void main() {
-  // Tests run from the package folder (engine/), so this path is relative
-  // to it.
-  final json = jsonDecode(File('test/data/test_map.json').readAsStringSync());
-  final map = GameMap.fromJson(json as Map<String, dynamic>);
+import 'helpers.dart';
 
-  Road road(String id) => map.roads.firstWhere((r) => r.id == id);
+void main() {
+  final map = loadTestMap();
+
+  Road road(String id) => roadOf(map, id);
   MapProvince province(String id) =>
       map.provinces.firstWhere((p) => p.id == id);
 
@@ -38,5 +34,12 @@ void main() {
     expect(road('r3').quality, 0.5);
     expect(road('r2').quality, 1.0); // missing in the file
     expect(road('r8').points, hasLength(3)); // the curved road
+  });
+
+  test('computes road lengths from their points', () {
+    expect(road('r2').length, 50); // straight, horizontal
+    // straight, diagonal: √5000
+    expect(road('r1').length, closeTo(70.71, 0.01));
+    expect(road('r8').length, closeTo(82.79, 0.01)); // curved: √1250 + √2250
   });
 }

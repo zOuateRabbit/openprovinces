@@ -56,6 +56,29 @@ class Army {
     this.moving = false,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path);
+
+  /// A copy of this army with the given fields changed.
+  Army copyWith({
+    String? id,
+    String? ownerId,
+    Map<String, int>? units,
+    double? morale,
+    String? provinceId,
+    String? roadId,
+    double? progress,
+    List<String>? path,
+    bool? moving,
+  }) => Army(
+    id: id ?? this.id,
+    ownerId: ownerId ?? this.ownerId,
+    units: units ?? this.units,
+    morale: morale ?? this.morale,
+    provinceId: provinceId ?? this.provinceId,
+    roadId: roadId ?? this.roadId,
+    progress: progress ?? this.progress,
+    path: path ?? this.path,
+    moving: moving ?? this.moving,
+  );
 }
 
 /// A battle: in a city, or at a point on a road (like an army's position).

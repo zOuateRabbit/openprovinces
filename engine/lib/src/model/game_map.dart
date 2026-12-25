@@ -1,9 +1,18 @@
+import 'dart:math' as math;
+
 /// A position on the map, in km from the map's top-left corner.
 class Point {
   final double x;
   final double y;
 
   const Point(this.x, this.y);
+
+  /// Straight-line distance to [other], in km.
+  double distanceTo(Point other) {
+    final dx = other.x - x;
+    final dy = other.y - y;
+    return math.sqrt(dx * dx + dy * dy);
+  }
 
   /// From JSON `[x, y]`.
   factory Point.fromJson(List<dynamic> json) =>
@@ -57,6 +66,17 @@ class Road {
     required List<Point> points,
     this.quality = 1.0,
   }) : points = List.unmodifiable(points);
+
+  /// Length in km along all its points, computed once on first use.
+  late final double length = _computeLength();
+
+  double _computeLength() {
+    var total = 0.0;
+    for (var i = 1; i < points.length; i++) {
+      total += points[i - 1].distanceTo(points[i]);
+    }
+    return total;
+  }
 
   /// From JSON; the file says `from`/`to` where the class says
   /// `provinceA`/`provinceB`.
