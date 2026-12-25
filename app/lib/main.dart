@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'map/map_screen.dart';
+
 void main() {
   runApp(const OpenProvincesApp());
 }
@@ -16,7 +18,7 @@ class OpenProvincesApp extends StatelessWidget {
       ),
       home: Scaffold(
         appBar: AppBar(title: const Text('OpenProvinces')),
-        body: const Center(child: Text('Nothing to play yet')),
+        body: const MapScreen(),
       ),
     );
   }

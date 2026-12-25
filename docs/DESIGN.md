@@ -196,6 +196,16 @@ designed with the first era that has several.
 
 ## 8c. Screen and orders
 
+**Two map views**, reading the same engine data, with a toggle:
+
+- **Graph view** (built first): provinces as nodes at their cities, roads as
+  lines between them (several roads between two provinces as several
+  slightly curved or offset lines). Also the **lite mode** for low
+  connectivity and small screens: it only needs provinces and roads, a few
+  kilobytes.
+- **Full view** (later): province shapes filled by owner, roads, labels and
+  armies on top. Needs the province shapes file, which can be large.
+
 MVP look: **flat coloured provinces**. Main screen (desktop; on a phone the
 side panel becomes a bottom sheet):
 
