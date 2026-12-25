@@ -1,7 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'map_layout.dart';
 
 /// Draws a map as a graph: roads as lines, cities as lettered circles.
 class MapPainter extends CustomPainter {
@@ -9,33 +9,13 @@ class MapPainter extends CustomPainter {
 
   final GameMap map;
 
-  // Pixels kept free around the map: room for the names under the cities.
-  static const _margin = 36.0;
-  static const _cityRadius = 11.0; // pixels: room for a letter
-  static const _capitalRadius = 14.0; // pixels
-
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. The map's extent in km: the box around every point it contains.
-    final points = [
-      for (final p in map.provinces) p.city,
-      for (final r in map.roads) ...r.points,
-    ];
-    final minX = points.map((p) => p.x).reduce(math.min);
-    final maxX = points.map((p) => p.x).reduce(math.max);
-    final minY = points.map((p) => p.y).reduce(math.min);
-    final maxY = points.map((p) => p.y).reduce(math.max);
+    // 1. Where everything goes on this widget (km -> pixels).
+    final layout = MapLayout(map, size);
+    final toScreen = layout.toScreen;
 
-    // 2. One scale (pixels per km) for both axes, so the map isn't stretched,
-    //    as big as fits inside the margins.
-    final scale = math.min(
-      (size.width - 2 * _margin) / math.max(maxX - minX, 1),
-      (size.height - 2 * _margin) / math.max(maxY - minY, 1),
-    );
-    Offset toScreen(Point p) =>
-        Offset(_margin + (p.x - minX) * scale, _margin + (p.y - minY) * scale);
-
-    // 3. Roads first, so the cities are drawn on top of them.
+    // 2. Roads first, so the cities are drawn on top of them.
     for (final road in map.roads) {
       // A slow road (quality < 1) is drawn lighter and thinner than a normal
       // one.
@@ -53,7 +33,7 @@ class MapPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
-    // 4. Cities: a filled circle (it hides the road ends), the first letter,
+    // 3. Cities: a filled circle (it hides the road ends), the first letter,
     //    then the name. An amber ring marks a capital.
     final cityPaint = Paint()..color = Colors.indigo;
     final capitalRing = Paint()
@@ -62,7 +42,7 @@ class MapPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     for (final province in map.provinces) {
       final center = toScreen(province.city);
-      final radius = province.isCapital ? _capitalRadius : _cityRadius;
+      final radius = MapLayout.radiusOf(province);
       canvas.drawCircle(center, radius, cityPaint);
       if (province.isCapital) canvas.drawCircle(center, radius, capitalRing);
       _drawLetter(canvas, province.name[0], center, radius);

@@ -1,0 +1,88 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:engine/engine.dart';
+
+/// Where a map is drawn on a widget of a given size: converts km to
+/// pixels and finds which city or road is under a pixel.
+class MapLayout {
+  /// Fits [map] inside [size], keeping [margin] pixels free around it.
+  factory MapLayout(GameMap map, Size size) {
+    // The map's extent in km: the box around every point it contains.
+    final points = [
+      for (final p in map.provinces) p.city,
+      for (final r in map.roads) ...r.points,
+    ];
+    final minX = points.map((p) => p.x).reduce(math.min);
+    final maxX = points.map((p) => p.x).reduce(math.max);
+    final minY = points.map((p) => p.y).reduce(math.min);
+    final maxY = points.map((p) => p.y).reduce(math.max);
+
+    // One scale (pixels per km) for both axes, so the map isn't stretched,
+    // as big as fits inside the margins.
+    final scale = math.min(
+      (size.width - 2 * margin) / math.max(maxX - minX, 1),
+      (size.height - 2 * margin) / math.max(maxY - minY, 1),
+    );
+    return MapLayout._(map, minX, minY, scale);
+  }
+
+  MapLayout._(this.map, this._minX, this._minY, this.scale);
+
+  final GameMap map;
+  final double _minX;
+  final double _minY;
+
+  /// Pixels per km.
+  final double scale;
+
+  /// Pixels kept free around the map: room for the names under the cities.
+  static const margin = 36.0;
+  static const cityRadius = 11.0; // pixels: room for a letter
+  static const capitalRadius = 14.0; // pixels
+
+  /// How far (pixels) from a road the pointer can be and still "touch" it.
+  static const roadTolerance = 6.0;
+
+  static double radiusOf(MapProvince p) =>
+      p.isCapital ? capitalRadius : cityRadius;
+
+  Offset toScreen(Point p) =>
+      Offset(margin + (p.x - _minX) * scale, margin + (p.y - _minY) * scale);
+
+  /// The province whose city circle contains [pos], or null.
+  MapProvince? provinceAt(Offset pos) {
+    for (final p in map.provinces) {
+      if ((toScreen(p.city) - pos).distance <= radiusOf(p)) return p;
+    }
+    return null;
+  }
+
+  /// The road closest to [pos] if within [roadTolerance], or null.
+  Road? roadAt(Offset pos) {
+    Road? best;
+    var bestDistance = roadTolerance;
+    for (final road in map.roads) {
+      final screen = road.points.map(toScreen).toList();
+      for (var i = 0; i < screen.length - 1; i++) {
+        final d = _distanceToSegment(pos, screen[i], screen[i + 1]);
+        if (d <= bestDistance) {
+          best = road;
+          bestDistance = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  /// Distance from [p] to the segment from [a] to [b].
+  static double _distanceToSegment(Offset p, Offset a, Offset b) {
+    final ab = b - a;
+    final lengthSquared = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (lengthSquared == 0) return (p - a).distance;
+    // t: where the closest point is along the segment, 0 at a, 1 at b.
+    final ap = p - a;
+    final t = ((ap.dx * ab.dx + ap.dy * ab.dy) / lengthSquared).clamp(0.0, 1.0);
+    return (p - (a + ab * t)).distance;
+  }
+}
