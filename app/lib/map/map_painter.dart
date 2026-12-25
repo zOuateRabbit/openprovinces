@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Draws a map as a graph: roads as lines, cities as dots.
+/// Draws a map as a graph: roads as lines, cities as lettered circles.
 class MapPainter extends CustomPainter {
   MapPainter(this.map);
 
@@ -11,8 +11,8 @@ class MapPainter extends CustomPainter {
 
   // Pixels kept free around the map: room for the names under the cities.
   static const _margin = 36.0;
-  static const _cityRadius = 6.0; // pixels
-  static const _capitalRadius = 9.0; // pixels
+  static const _cityRadius = 11.0; // pixels: room for a letter
+  static const _capitalRadius = 14.0; // pixels
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -53,25 +53,40 @@ class MapPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
-    // 4. Cities, with their names.
+    // 4. Cities: a filled circle (it hides the road ends), the first letter,
+    //    then the name. An amber ring marks a capital.
     final cityPaint = Paint()..color = Colors.indigo;
-    final ringPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2
+    final capitalRing = Paint()
+      ..color = Colors.amber
+      ..strokeWidth = 3
       ..style = PaintingStyle.stroke;
     for (final province in map.provinces) {
       final center = toScreen(province.city);
       final radius = province.isCapital ? _capitalRadius : _cityRadius;
       canvas.drawCircle(center, radius, cityPaint);
-      if (province.isCapital) {
-        // A white ring inside the dot marks a capital.
-        canvas.drawCircle(center, radius - 3, ringPaint);
-      }
+      if (province.isCapital) canvas.drawCircle(center, radius, capitalRing);
+      _drawLetter(canvas, province.name[0], center, radius);
       _drawName(canvas, province, center, radius);
     }
   }
 
-  /// The province's name, centred under its city's dot.
+  /// One letter, centred in the city's circle.
+  void _drawLetter(Canvas canvas, String letter, Offset center, double radius) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: letter,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: radius, // the letter grows with the circle
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(canvas, center - Offset(text.width / 2, text.height / 2));
+  }
+
+  /// The province's name, centred under its city's circle.
   void _drawName(
     Canvas canvas,
     MapProvince province,
@@ -90,7 +105,17 @@ class MapPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout(); // measures the text: width and height are known after this
 
-    label.paint(canvas, center + Offset(-label.width / 2, radius + 4));
+    final topLeft = center + Offset(-label.width / 2, radius + 4);
+    // A light rounded box behind the name, so roads don't cross the text.
+    final box = RRect.fromRectAndRadius(
+      (topLeft & label.size).inflate(2),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(
+      box,
+      Paint()..color = Colors.white.withValues(alpha: 0.85),
+    );
+    label.paint(canvas, topLeft);
   }
 
   @override
