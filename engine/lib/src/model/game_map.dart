@@ -4,6 +4,10 @@ class Point {
   final double y;
 
   const Point(this.x, this.y);
+
+  /// From JSON `[x, y]`.
+  factory Point.fromJson(List<dynamic> json) =>
+      Point((json[0] as num).toDouble(), (json[1] as num).toDouble());
 }
 
 /// The kind of land a province is made of. Defenders get a bonus on some.
@@ -26,6 +30,15 @@ class MapProvince {
     required this.baseProduction,
     this.isCapital = false,
   });
+
+  factory MapProvince.fromJson(Map<String, dynamic> json) => MapProvince(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    city: Point.fromJson(json['city'] as List<dynamic>),
+    terrain: Terrain.values.byName(json['terrain'] as String),
+    baseProduction: (json['baseProduction'] as num).toDouble(),
+    isCapital: json['isCapital'] as bool? ?? false,
+  );
 }
 
 /// A road between two provinces' cities.
@@ -44,6 +57,19 @@ class Road {
     required List<Point> points,
     this.quality = 1.0,
   }) : points = List.unmodifiable(points);
+
+  /// From JSON; the file says `from`/`to` where the class says
+  /// `provinceA`/`provinceB`.
+  factory Road.fromJson(Map<String, dynamic> json) => Road(
+    id: json['id'] as String,
+    provinceA: json['from'] as String,
+    provinceB: json['to'] as String,
+    points: [
+      for (final p in json['points'] as List<dynamic>)
+        Point.fromJson(p as List<dynamic>),
+    ],
+    quality: (json['quality'] as num?)?.toDouble() ?? 1.0,
+  );
 }
 
 /// A whole map: its provinces and the roads between them.
@@ -61,4 +87,17 @@ class GameMap {
     required List<Road> roads,
   }) : provinces = List.unmodifiable(provinces),
        roads = List.unmodifiable(roads);
+
+  factory GameMap.fromJson(Map<String, dynamic> json) => GameMap(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    provinces: [
+      for (final p in json['provinces'] as List<dynamic>)
+        MapProvince.fromJson(p as Map<String, dynamic>),
+    ],
+    roads: [
+      for (final r in json['roads'] as List<dynamic>)
+        Road.fromJson(r as Map<String, dynamic>),
+    ],
+  );
 }
