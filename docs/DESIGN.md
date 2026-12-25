@@ -17,17 +17,24 @@ be balanced by playtesting.
 
 ## 2. Time and speed
 
-- Each match has its own **game clock**, separate from real time.
-- **Speed** sets how much game time passes per real minute: 1× = 1 game-minute
-  per real minute. Online the match creator picks it, up to 60×; locally the
-  player picks any speed and can pause.
+- Each match has its own **game clock**, separate from real time, and that
+  clock **is the story calendar**: the date the player reads ("14 June
+  1914"). There is no other "game time". All rules are in story units:
+  km per day, troops per day, one battle round per day.
+- **Speed** sets how much story time one real minute covers. **1× = 24 story
+  minutes per real minute, i.e. 1 story day per real hour**: a 3-week match
+  covers about 1.4 years of story. Online the match creator picks the speed,
+  up to 60× (1 story day per real minute, one battle round per server run);
+  locally the player picks any speed and can pause.
 - **Online**, a server job runs every real minute and advances each running
-  match by `speed × 1 minute` of game time. **Locally**, a timer in the app
-  does the same.
+  match by `speed × 24` story minutes. **Locally**, a timer in the app does
+  the same.
 - Within one advance, the engine processes **events in time order**: an
-  arrival at :12, a battle round at :30, another arrival at :45. So a high
-  speed means more events per run, never more runs, and the result doesn't
-  depend on the speed.
+  arrival at 03:12, a battle round at 06:00, another arrival at 14:45. So a
+  high speed means more events per run, never more runs, and the result
+  doesn't depend on the speed.
+- Later: **seasons** from the calendar: winter slows movement, mud in
+  spring, harvests raise production.
 - **Night pause**: one fixed schedule per match (e.g. 23:00–07:00
   Europe/Paris), chosen at creation. During it the game clock doesn't advance.
 
@@ -50,7 +57,7 @@ be balanced by playtesting.
 - Each province has a **terrain** (plains, hills, mountains, …) that gives
   defenders a bonus, and some are **capitals**, each the starting point of a
   nation.
-- Each province has a **base production** (troops per game-hour), which
+- Each province has a **base production** (troops per day), which
   differs from one province to another.
 - The map is static: it is the same for every match played on it, and kept
   separate from the match's state.
@@ -78,14 +85,14 @@ be balanced by playtesting.
 - Later: **waypoints**, so the player can force a longer route through
   chosen provinces.
 - Each engine advance adds
-  `elapsed game time × army speed × road quality / road length` to the
+  `elapsed time × army speed (km/day) × road quality / road length (km)` to the
   progress. The countdown ("arrives in 2 h 15") is computed from the
   progress left; nothing else is stored.
 - MVP: **infantry only**.
 
 ## 5. Production
 
-- Each owned province produces infantry every game-hour:
+- Each owned province produces infantry every day:
   `province base × (capital ? 3 : 1) × morale / 100` *(placeholder)*.
 - The **base production differs per province**, set in the map: rich and
   poor provinces are worth fighting over differently.
@@ -100,7 +107,7 @@ be balanced by playtesting.
 - A newly taken province starts at **low morale** (e.g. 20 *(placeholder)*)
   that rises slowly towards a target: higher next to its owner's territory,
   lower with enemy armies nearby.
-- Each game-hour, a province below a threshold (e.g. 30 *(placeholder)*) may
+- Each day, a province below a threshold (e.g. 30 *(placeholder)*) may
   **rebel**, with a chance that grows as morale falls. A rebel province goes
   **back to its previous owner**. (Later: rebel armies, independence.)
 
@@ -116,9 +123,9 @@ be balanced by playtesting.
   otherwise pass each other between two advances. On a road, the side that
   owns the province where the battle happens gets a small bonus (terrain
   bonuses on roads later). Each battle has
-  its own clock: one **round every game-hour** after that.
+  its own clock: one **round every day** after that.
 - In each round both sides deal damage from their **strength**:
-  `infantry × morale factor × terrain bonus × city bonus`, with some luck
+  `troops × morale factor × terrain bonus × city bonus`, with some luck
   (±20 % *(placeholder)*). Terrain and city bonuses help the defender only:
   an army defending its own city fights better.
 - Later: **buildings** in cities, paid for with **resources**, including
@@ -134,11 +141,25 @@ be balanced by playtesting.
 
 Chosen by the match creator:
 
+- **Era**, later (see below)
 - **Speed** (online: 1× to 60×)
 - **Night pause** schedule, or none
 - **Victory**: any combination of all capitals, holding X % of provinces, or
   a time limit; the first condition reached ends the match
 - **Score** formula for the time limit (provinces, army size, …)
+
+**Eras** (later): the same game in different periods, e.g. medieval
+(infantry, archers, cavalry…), Napoleonic (line infantry, artillery…),
+First World War. Only the **troops** change: the map, movement, production,
+morale and combat rules stay the same. An era is **data**, like a map: a file
+listing its unit types and their stats, so adding an era needs no code
+change. Each era also sets the **calendar's start date** (e.g. medieval
+1200, First World War 1914).
+
+An army holds a **count per unit type** (e.g. `{infantry: 80, archers: 40}`).
+The MVP uses this shape with a single type, `infantry`, so eras need no
+rewrite of armies, production or combat. How unit types fight each other is
+designed with the first era that has several.
 
 ## 8b. Players and matches
 
@@ -205,7 +226,7 @@ Orders:
 ## 9. Architecture
 
 - **The engine**: pure Dart, no database, no network, no clock.
-  `advance(state, gameTime, orders)` returns the new state.
+  `advance(state, storyTime, orders)` returns the new state.
 - **Local backend**: the state lives in memory; the app saves it to a file
   (JSON) on pause, on quit and every few minutes. Bots run in the app.
 - **Online backend**: the state lives in Supabase Postgres. A Dart server
@@ -226,7 +247,7 @@ Orders:
 class GameState {
   String mapId;
   MatchSettings settings;
-  DateTime gameTime;
+  DateTime gameTime;        // the story calendar
   int randomSeed;
   List<Player> players;
   Map<String, ProvinceState> provinces;  // by province id
@@ -262,7 +283,7 @@ class ProvinceState {
 
 class Army {
   String id, ownerId;
-  int infantry;
+  Map<String, int> units;   // count per unit type; MVP: {'infantry': n}
   double morale;            // 0–100
   String provinceId;        // the city it is in, or the one it last left
   String? roadId;           // null = in the city of provinceId

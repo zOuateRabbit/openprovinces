@@ -17,7 +17,7 @@ against other players online or against bots on your own computer.
 - **Play your way.** Online in a persistent world, or offline against bots,
   with the speed you want and a pause button.
 - **Open source.** The code is open; anyone can read it, learn from it and
-  help.
+  improve the game.
 
 ## How it plays
 
