@@ -1,0 +1,11 @@
+# The workspace: one `fvm flutter pub get` here resolves every package below
+# together, with a single pubspec.lock.
+name: openprovinces_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.4
+
+workspace:
+  - engine
+  - app

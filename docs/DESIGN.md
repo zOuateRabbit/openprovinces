@@ -225,6 +225,15 @@ Orders:
 
 ## 9. Architecture
 
+- **Repo layout**: `engine/` (pure Dart package `engine`, the rules),
+  `app/` (Flutter, depends on `engine` by path), later `server/`; a root
+  `pubspec.yaml` makes them one pub workspace. Flutter pinned with FVM
+  (`.fvmrc`).
+- **Why Dart for the engine** (not Rust or C): one language shared directly
+  with the UI, no bridge, web and server for free. The engine's workload is
+  tiny (a few hundred armies once a minute); if a hot spot ever needs native
+  speed (e.g. smart bots), it can move alone, and the engine's tests check
+  any rewrite.
 - **The engine**: pure Dart, no database, no network, no clock.
   `advance(state, storyTime, orders)` returns the new state.
 - **Local backend**: the state lives in memory; the app saves it to a file

@@ -1,0 +1,6 @@
+
+# FVM Version Cache
+.fvm/
+
+# Dart tools cache (the workspace's, at the root)
+.dart_tool/
