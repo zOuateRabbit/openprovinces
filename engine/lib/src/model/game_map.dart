@@ -126,6 +126,24 @@ class GameMap {
   Road road(String id) =>
       _roadsById[id] ?? (throw ArgumentError('No road $id on map ${this.id}'));
 
+  /// Roads by province, built once on first use.
+  late final Map<String, List<Road>> _roadsByProvince = () {
+    final index = {for (final p in provinces) p.id: <Road>[]};
+    for (final r in roads) {
+      index[r.provinceA]!.add(r);
+      index[r.provinceB]!.add(r);
+    }
+    return index;
+  }();
+
+  /// Whether the map has a province with this [id].
+  bool hasProvince(String id) => _roadsByProvince.containsKey(id);
+
+  /// The roads that start or end at [provinceId].
+  List<Road> roadsOf(String provinceId) =>
+      _roadsByProvince[provinceId] ??
+      (throw ArgumentError('No province $provinceId on map $id'));
+
   factory GameMap.fromJson(Map<String, dynamic> json) => GameMap(
     id: json['id'] as String,
     name: json['name'] as String,

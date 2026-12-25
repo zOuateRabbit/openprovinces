@@ -1,0 +1,47 @@
+import '../model/game_map.dart';
+
+/// The fastest roads from [from] to [to], or null if [to] can't be reached
+/// (Dijkstra's algorithm). A road's cost is length / quality: its travel time
+/// at any speed. An empty list means [from] is [to].
+List<String>? findPath(GameMap map, String from, String to) {
+  if (!map.hasProvince(from)) throw ArgumentError('No province $from');
+  if (!map.hasProvince(to)) throw ArgumentError('No province $to');
+
+  final cost = <String, double>{from: 0}; // best so far; absent = not reached
+  final cameBy = <String, Road>{}; // the road each province was reached by
+  final done = <String>{}; // finalised provinces
+
+  while (true) {
+    // The cheapest province reached but not finalised yet (a simple scan:
+    // fast enough for maps of a few hundred provinces).
+    String? current;
+    for (final MapEntry(key: province, value: c) in cost.entries) {
+      if (done.contains(province)) continue;
+      if (current == null || c < cost[current]!) current = province;
+    }
+    if (current == null) return null; // nothing left to explore: unreachable
+    if (current == to) break; // the destination is finalised
+    done.add(current);
+
+    // Would going through [current] be cheaper for its neighbours?
+    for (final road in map.roadsOf(current)) {
+      final next = road.otherEnd(current);
+      if (done.contains(next)) continue;
+      final viaCurrent = cost[current]! + road.length / road.quality;
+      if (viaCurrent < (cost[next] ?? double.infinity)) {
+        cost[next] = viaCurrent;
+        cameBy[next] = road;
+      }
+    }
+  }
+
+  // Walk back from [to] to [from] along cameBy, then reverse.
+  final path = <String>[];
+  var province = to;
+  while (province != from) {
+    final road = cameBy[province]!;
+    path.add(road.id);
+    province = road.otherEnd(province);
+  }
+  return path.reversed.toList();
+}

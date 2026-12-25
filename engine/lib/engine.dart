@@ -10,3 +10,4 @@ export 'src/model/game_state.dart';
 export 'src/model/match_settings.dart';
 export 'src/model/match_state.dart';
 export 'src/rules/movement.dart';
+export 'src/rules/pathfinding.dart';
