@@ -126,6 +126,16 @@ class GameMap {
   Road road(String id) =>
       _roadsById[id] ?? (throw ArgumentError('No road $id on map ${this.id}'));
 
+  /// Provinces by id, built once on first use.
+  late final Map<String, MapProvince> _provincesById = {
+    for (final p in provinces) p.id: p,
+  };
+
+  /// The province with this [id].
+  MapProvince province(String id) =>
+      _provincesById[id] ??
+      (throw ArgumentError('No province $id on map ${this.id}'));
+
   /// Roads by province, built once on first use.
   late final Map<String, List<Road>> _roadsByProvince = () {
     final index = {for (final p in provinces) p.id: <Road>[]};

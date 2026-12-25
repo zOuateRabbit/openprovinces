@@ -36,6 +36,11 @@ void main() {
     expect(road('r8').points, hasLength(3)); // the curved road
   });
 
+  test('finds a province by id', () {
+    expect(map.province('C').name, 'Midvale');
+    expect(() => map.province('Z'), throwsArgumentError);
+  });
+
   test('computes road lengths from their points', () {
     expect(road('r2').length, 50); // straight, horizontal
     // straight, diagonal: √5000
