@@ -1,0 +1,76 @@
+/// A player in a match: a human or a bot.
+class Player {
+  final String id;
+  final String name;
+  final bool isBot;
+  final String capitalId; // the capital province they picked: their nation
+  final bool eliminated;
+
+  const Player({
+    required this.id,
+    required this.name,
+    required this.capitalId,
+    this.isBot = false,
+    this.eliminated = false,
+  });
+}
+
+/// What changes about a province during a match.
+class ProvinceState {
+  final String? ownerId; // null = neutral
+  final String? previousOwnerId; // where a rebellion sends it back
+  final double morale; // 0–100
+  final double production; // troops built up, not yet a whole unit
+
+  const ProvinceState({
+    this.ownerId,
+    this.previousOwnerId,
+    this.morale = 100,
+    this.production = 0,
+  });
+}
+
+/// An army: troops standing in a city, or on a road.
+class Army {
+  final String id;
+  final String ownerId;
+  final Map<String, int> units; // count per unit type; MVP: {'infantry': n}
+  final double morale; // 0–100
+  final String provinceId; // the city it is in, or the one it last left
+  final String? roadId; // null = in the city of provinceId
+  final double progress; // 0 = at provinceId's city, 1 = the road's other end
+  final List<String> path; // roads still to take after roadId
+  final bool moving; // false = in a city, or stopped on the road
+
+  // Not `const`: the map and the list are copied into unmodifiable ones, so
+  // nobody can change an army's troops or path after it is created.
+  Army({
+    required this.id,
+    required this.ownerId,
+    required Map<String, int> units,
+    required this.provinceId,
+    this.morale = 100,
+    this.roadId,
+    this.progress = 0,
+    List<String> path = const [],
+    this.moving = false,
+  }) : units = Map.unmodifiable(units),
+       path = List.unmodifiable(path);
+}
+
+/// A battle: in a city, or at a point on a road (like an army's position).
+class Battle {
+  final String provinceId;
+  final String? roadId; // null = in the city of provinceId
+  final double progress; // where on the road, as for an army
+  final List<String> armyIds; // every army fighting here
+  final DateTime nextRoundAt; // story time of the next round
+
+  Battle({
+    required this.provinceId,
+    required List<String> armyIds,
+    required this.nextRoundAt,
+    this.roadId,
+    this.progress = 0,
+  }) : armyIds = List.unmodifiable(armyIds);
+}

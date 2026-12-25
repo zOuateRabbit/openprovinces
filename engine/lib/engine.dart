@@ -4,3 +4,8 @@
 /// Everything the engine offers is exported from this file; the code itself
 /// lives in `src/`.
 library;
+
+export 'src/model/game_map.dart';
+export 'src/model/game_state.dart';
+export 'src/model/match_settings.dart';
+export 'src/model/match_state.dart';

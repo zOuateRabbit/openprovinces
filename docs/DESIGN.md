@@ -144,8 +144,9 @@ Chosen by the match creator:
 - **Era**, later (see below)
 - **Speed** (online: 1× to 60×)
 - **Night pause** schedule, or none
-- **Victory**: any combination of all capitals, holding X % of provinces, or
-  a time limit; the first condition reached ends the match
+- **Victory**: any combination of all capitals (the default), holding X % of
+  provinces, reaching a target score, or a maximum duration in **real time**
+  (then the highest score wins); the first condition reached ends the match
 - **Score** formula for the time limit (provinces, army size, …)
 
 **Eras** (later): the same game in different periods, e.g. medieval
@@ -169,7 +170,11 @@ designed with the first era that has several.
 - **Nations**: first come, first served: players pick a free nation on the
   map. Nations are alike in rules and start with the **same number of
   provinces**, but those provinces produce different amounts (as in
-  Supremacy 1914).
+  Supremacy 1914). In the engine, a player's nation is the capital they
+  picked.
+- **Nation look**: each nation has a default name and flag (icons). Players
+  can customise them (name, flag) and how their units are displayed, as
+  **premium cosmetics**: they change the look, never the power.
 - **Eliminated players** stay as **spectators**.
 - **Joining**: players can join a match that has already started, taking a
   free nation or one run by a bot.
@@ -234,6 +239,9 @@ Orders:
   tiny (a few hundred armies once a minute); if a hot spot ever needs native
   speed (e.g. smart bots), it can move alone, and the engine's tests check
   any rewrite.
+- **Model classes**: plain hand-written Dart classes for now, immutable
+  (`final` fields). A code generator (`freezed` + `json_serializable`) may
+  replace the boilerplate later, once it becomes painful.
 - **The engine**: pure Dart, no database, no network, no clock.
   `advance(state, storyTime, orders)` returns the new state.
 - **Local backend**: the state lives in memory; the app saves it to a file
@@ -273,7 +281,8 @@ class MatchSettings {
 class VictoryRules {
   bool allCapitals;
   int? provincePercent;
-  Duration? timeLimit;
+  int? targetScore;
+  Duration? timeLimit;      // real time
 }
 
 class Player {

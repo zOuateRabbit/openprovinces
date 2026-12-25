@@ -26,12 +26,12 @@ is built.
 
 ## Status
 
-Design done for the MVP; coding about to start. Planned steps:
+Design done for the MVP; coding in progress. Steps:
 
-1. Tools: Flutter and Dart through FVM
-2. Repo layout: `engine/` (pure Dart package, the rules) and `app/` (Flutter);
-   `server/` much later
-3. The data classes (`GameState`, `Army`, …), no logic yet
+1. ✅ Tools: Flutter and Dart through FVM
+2. ✅ Repo layout: `engine/` (pure Dart package, the rules) and `app/`
+   (Flutter), one pub workspace; `server/` much later
+3. ✅ The data classes (`GameState`, `Army`, …), no logic yet
 4. A tiny test map (5 provinces, JSON), its loader and a first unit test
 5. Movement on one road, with tests
 6. Paths (Dijkstra) and multi-province movement, with tests
