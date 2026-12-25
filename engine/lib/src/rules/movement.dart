@@ -19,12 +19,42 @@ double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
   return slowest;
 }
 
-/// Returns [army] moved along [road] for [elapsed] story time.
-/// Stops at the end of the road (progress 1); arriving there comes later.
-Army advanceOnRoad(Army army, Road road, Duration elapsed) {
-  if (!army.moving) return army;
-  final days = elapsed.inSeconds / Duration.secondsPerDay;
-  final km = days * armySpeed(army) * road.quality;
-  final progress = math.min(1.0, army.progress + km / road.length);
-  return army.copyWith(progress: progress);
+/// Moves [army] for [elapsed] story time along its road, then along the roads
+/// of its path, using the leftover time after each arrival. Returns the army
+/// as it is at the end; the original is left unchanged.
+///
+/// Nothing happens in the cities it reaches yet (battles, capture): that
+/// comes with combat.
+Army advanceArmy(Army army, GameMap map, Duration elapsed) {
+  var days = elapsed.inSeconds / Duration.secondsPerDay; // time left to use
+
+  while (army.moving && days > 0) {
+    final road = map.road(army.roadId!);
+    final kmPerDay = armySpeed(army) * road.quality;
+    final daysToEnd = (1 - army.progress) * road.length / kmPerDay;
+
+    if (days < daysToEnd) {
+      // Not enough time to arrive: move partway and stop here.
+      final progress = army.progress + days * kmPerDay / road.length;
+      return army.copyWith(progress: progress);
+    }
+
+    // Arrives: spend the time needed, enter the city at the other end.
+    days -= daysToEnd;
+    final rest = army.path; // read it now: enterCity() empties the path
+    army = army.enterCity(road.otherEnd(army.provinceId));
+
+    // More roads to take? Start the next one and loop with the time left.
+    if (rest.isNotEmpty) {
+      final next = map.road(rest.first);
+      if (!next.touches(army.provinceId)) {
+        throw StateError(
+          'Army ${army.id}: road ${next.id} does not start at '
+          '${army.provinceId}',
+        );
+      }
+      army = army.startRoad(next.id, rest.sublist(1));
+    }
+  }
+  return army;
 }

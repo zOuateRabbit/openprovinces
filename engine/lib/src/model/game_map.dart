@@ -78,6 +78,17 @@ class Road {
     return total;
   }
 
+  /// Whether this road starts or ends at [provinceId].
+  bool touches(String provinceId) =>
+      provinceId == provinceA || provinceId == provinceB;
+
+  /// The province at the other end of this road, seen from [provinceId].
+  String otherEnd(String provinceId) {
+    if (provinceId == provinceA) return provinceB;
+    if (provinceId == provinceB) return provinceA;
+    throw ArgumentError('Road $id does not touch $provinceId');
+  }
+
   /// From JSON; the file says `from`/`to` where the class says
   /// `provinceA`/`provinceB`.
   factory Road.fromJson(Map<String, dynamic> json) => Road(
@@ -107,6 +118,13 @@ class GameMap {
     required List<Road> roads,
   }) : provinces = List.unmodifiable(provinces),
        roads = List.unmodifiable(roads);
+
+  /// Roads by id, built once on first use.
+  late final Map<String, Road> _roadsById = {for (final r in roads) r.id: r};
+
+  /// The road with this [id].
+  Road road(String id) =>
+      _roadsById[id] ?? (throw ArgumentError('No road $id on map ${this.id}'));
 
   factory GameMap.fromJson(Map<String, dynamic> json) => GameMap(
     id: json['id'] as String,

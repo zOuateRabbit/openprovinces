@@ -79,6 +79,28 @@ class Army {
     path: path ?? this.path,
     moving: moving ?? this.moving,
   );
+
+  /// This army standing in [provinceId]'s city: no road, no path, not moving.
+  Army enterCity(String provinceId) => Army(
+    id: id,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+  );
+
+  /// This army leaving its province on [roadId], with [path] still to take
+  /// after it.
+  Army startRoad(String roadId, List<String> path) => Army(
+    id: id,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+    roadId: roadId,
+    path: path,
+    moving: true,
+  );
 }
 
 /// A battle: in a city, or at a point on a road (like an army's position).
