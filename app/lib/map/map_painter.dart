@@ -2,13 +2,18 @@ import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'map_layout.dart';
+import 'player_colors.dart';
 
-/// Draws a map as a graph: roads as lines, cities as lettered circles.
+/// Draws a map as a graph: roads as lines, cities as lettered circles in
+/// their owner's colour, armies as counters.
 class MapPainter extends CustomPainter {
   // repaint: redraw on every zoom or pan step, without rebuilding widgets.
-  MapPainter(this.map, this.transform) : super(repaint: transform);
+  MapPainter(this.map, this.state, this.transform) : super(repaint: transform);
 
   final GameMap map;
+
+  /// Who owns what, and where the armies are.
+  final GameState state;
 
   /// Zoom and pan, from the gestures.
   final TransformationController transform;
@@ -39,9 +44,9 @@ class MapPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
-    // 3. Cities: a filled circle (it hides the road ends), the first letter,
-    //    then the name. An amber ring marks a capital.
-    final cityPaint = Paint()..color = Colors.indigo;
+    // 3. Cities: a circle filled with the owner's colour (it hides the road
+    //    ends), the first letter, then the name. An amber ring marks a
+    //    capital.
     final capitalRing = Paint()
       ..color = Colors.amber
       ..strokeWidth = 3 * s
@@ -49,11 +54,64 @@ class MapPainter extends CustomPainter {
     for (final province in map.provinces) {
       final center = toScreen(province.city);
       final radius = layout.radiusOf(province);
-      canvas.drawCircle(center, radius, cityPaint);
+      final owner = state.provinces[province.id]?.ownerId;
+      canvas.drawCircle(center, radius, Paint()..color = colorOf(state, owner));
       if (province.isCapital) canvas.drawCircle(center, radius, capitalRing);
       _drawLetter(canvas, province.name[0], center, radius);
       _drawName(canvas, province, center, radius, s);
     }
+
+    // 4. Armies, on top of everything: at the top right of their city's
+    //    circle, or centred on their point on the road.
+    for (final army in state.armies) {
+      final at = toScreen(positionOf(army, map));
+      final center = army.roadId == null
+          ? at +
+                const Offset(1, -1) *
+                    layout.radiusOf(map.province(army.provinceId))
+          : at;
+      _drawArmy(canvas, army, center, colorOf(state, army.ownerId), s);
+    }
+  }
+
+  /// A box in the owner's colour, with a white border and the unit count.
+  void _drawArmy(
+    Canvas canvas,
+    Army army,
+    Offset center,
+    Color color,
+    double s,
+  ) {
+    final count = army.units.values.fold(0, (sum, n) => sum + n);
+    final text = TextPainter(
+      text: TextSpan(
+        text: '$count',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 10 * s,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final box = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: center,
+        width: text.width + 8 * s,
+        height: text.height + 2 * s,
+      ),
+      Radius.circular(3 * s),
+    );
+    canvas.drawRRect(box, Paint()..color = color);
+    // The white border keeps the box visible on roads and on city circles.
+    canvas.drawRRect(
+      box,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 * s,
+    );
+    text.paint(canvas, center - Offset(text.width / 2, text.height / 2));
   }
 
   /// One letter, centred in the city's circle.
@@ -107,5 +165,7 @@ class MapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(MapPainter oldDelegate) =>
-      oldDelegate.map != map || oldDelegate.transform != transform;
+      oldDelegate.map != map ||
+      oldDelegate.state != state ||
+      oldDelegate.transform != transform;
 }

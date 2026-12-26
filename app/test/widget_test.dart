@@ -37,6 +37,7 @@ void main() {
     await tester.tapAt(topLeft + layout.toScreen(map.province('C').city));
     await tester.pump();
     expect(find.text('Production: 4/day'), findsOneWidget);
+    expect(find.text('Neutral'), findsOneWidget);
 
     await tester.tapAt(topLeft + const Offset(2, 2)); // an empty corner
     await tester.pump();

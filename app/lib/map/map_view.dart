@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
 
-/// Shows a map in the graph view, filling the space it's given.
+/// Shows a game in the graph view, filling the space it's given.
 /// Hovering (or tapping) a city or a road shows a card with its details.
 class MapView extends StatefulWidget {
-  const MapView({super.key, required this.map});
+  const MapView({super.key, required this.map, required this.state});
 
   final GameMap map;
+
+  /// The match on this map: owners and armies.
+  final GameState state;
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -59,7 +62,9 @@ class _MapViewState extends State<MapView> {
           child: Stack(
             children: [
               SizedBox.expand(
-                child: CustomPaint(painter: MapPainter(widget.map, _transform)),
+                child: CustomPaint(
+                  painter: MapPainter(widget.map, widget.state, _transform),
+                ),
               ),
               // Draws nothing: it only turns wheel, pinch and drag into the
               // zoom/pan matrix inside _transform.
@@ -78,7 +83,11 @@ class _MapViewState extends State<MapView> {
                   // The card must not catch the mouse, or it would "exit"
                   // the map and flicker.
                   child: IgnorePointer(
-                    child: _InfoCard(map: widget.map, item: _hovered!),
+                    child: _InfoCard(
+                      map: widget.map,
+                      state: widget.state,
+                      item: _hovered!,
+                    ),
                   ),
                 ),
             ],
@@ -91,10 +100,18 @@ class _MapViewState extends State<MapView> {
 
 /// The details of a province or a road.
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.map, required this.item});
+  const _InfoCard({required this.map, required this.state, required this.item});
 
   final GameMap map;
+  final GameState state;
   final Object item;
+
+  /// "Owner: Westmark", or "Neutral".
+  String _ownerLine(MapProvince p) {
+    final ownerId = state.provinces[p.id]?.ownerId;
+    if (ownerId == null) return 'Neutral';
+    return 'Owner: ${state.players.firstWhere((pl) => pl.id == ownerId).name}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,6 +119,7 @@ class _InfoCard extends StatelessWidget {
     final lines = switch (item) {
       MapProvince p => [
         p.isCapital ? '${p.name} (capital)' : p.name,
+        _ownerLine(p),
         'Terrain: ${p.terrain.name}',
         'Production: ${_number(p.baseProduction)}/day',
       ],
