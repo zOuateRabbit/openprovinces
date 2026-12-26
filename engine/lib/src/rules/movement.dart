@@ -26,7 +26,9 @@ double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
 /// Nothing happens in the cities it reaches yet (battles, capture): that
 /// comes with combat.
 Army advanceArmy(Army army, GameMap map, Duration elapsed) {
-  var days = elapsed.inSeconds / Duration.secondsPerDay; // time left to use
+  // Time left to use, in days. Microseconds, not seconds: a frame at 1× is
+  // under a story second, and inSeconds would round it down to 0.
+  var days = elapsed.inMicroseconds / Duration.microsecondsPerDay;
 
   while (army.moving && days > 0) {
     final road = map.road(army.roadId!);

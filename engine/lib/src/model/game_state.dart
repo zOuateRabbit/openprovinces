@@ -27,4 +27,23 @@ class GameState {
        provinces = Map.unmodifiable(provinces),
        armies = List.unmodifiable(armies),
        battles = List.unmodifiable(battles);
+
+  /// A copy of this state with the given fields changed. The map, settings
+  /// and random seed never change during a match.
+  GameState copyWith({
+    DateTime? gameTime,
+    List<Player>? players,
+    Map<String, ProvinceState>? provinces,
+    List<Army>? armies,
+    List<Battle>? battles,
+  }) => GameState(
+    mapId: mapId,
+    settings: settings,
+    randomSeed: randomSeed,
+    gameTime: gameTime ?? this.gameTime,
+    players: players ?? this.players,
+    provinces: provinces ?? this.provinces,
+    armies: armies ?? this.armies,
+    battles: battles ?? this.battles,
+  );
 }

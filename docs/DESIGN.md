@@ -274,7 +274,11 @@ Orders:
   (`final` fields). A code generator (`freezed` + `json_serializable`) may
   replace the boilerplate later, once it becomes painful.
 - **The engine**: pure Dart, no database, no network, no clock.
-  `advance(state, storyTime, orders)` returns the new state.
+  `advance(state, map, elapsed)` returns the new state after `elapsed` story
+  time (orders are applied to the state before it, as they come in).
+- **The caller decides how much story time passes**: the app's timer
+  (every frame, real time × speed) or the server job (every minute). The
+  night pause is handled there too: during it, no story time is passed.
 - **Local backend**: the state lives in memory; the app saves it to a file
   (JSON) on pause, on quit and every few minutes. Bots run in the app.
 - **Online backend**: the state lives in Supabase Postgres. A Dart server
