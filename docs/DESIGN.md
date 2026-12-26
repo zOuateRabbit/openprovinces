@@ -25,7 +25,10 @@ be balanced by playtesting.
   minutes per real minute, i.e. 1 story day per real hour**: a 3-week match
   covers about 1.4 years of story. Online the match creator picks the speed,
   up to 60× (1 story day per real minute, one battle round per server run);
-  locally the player picks any speed and can pause.
+  locally the player picks 1×, 10× or 60× and can pause. A **developer
+  speed** (1000×: a story day in about 4 real seconds) exists for testing,
+  hidden later. Whether offline games against bots allow any speed is
+  decided when bots exist.
 - **Online**, a server job runs every real minute and advances each running
   match by `speed × 24` story minutes. **Locally**, a timer in the app does
   the same.
@@ -81,6 +84,10 @@ be balanced by playtesting.
   city) to 1 (the city at the other end). In a city, there is no road.
 - It is **in a city**, **moving**, or **stopped** anywhere on the road; a new
   order sends a stopped army on (or back) from that point.
+- **Turning back**: an army on a road (moving or stopped) can be sent either
+  way. The engine computes the fastest path from both ends of its road,
+  adds the part of the road it must cover to reach that end, and takes the
+  faster of the two.
 - **Multi-province orders**: when the player picks a far destination, the
   engine computes the **fastest path** on the graph (travel time = road
   length / quality, Dijkstra's algorithm) and stores the **roads** still to
@@ -233,6 +240,13 @@ side panel becomes a bottom sheet):
 
 - **Map**: provinces coloured by owner, a dot per city, army stacks with
   their size, moving armies on their road with a countdown.
+- **Army counters**: MVP, a small box in the owner's colour with the unit
+  count, next to the city circle or on the road. Later, **icons** (per unit
+  type): they take little room and can be customised (a cosmetic, see
+  "Nation look").
+- **Hover** (or tap on a phone) a city, road or army: a small card with its
+  details. **Click** it: it becomes the selection, shown in full in the side
+  panel.
 - **Side panel**: what is selected (army or province) and the events list.
 - **Top bar**: game clock, speed (locally with pause), night pause.
 - **Bottom bar**: totals, diplomacy, menu.
@@ -349,5 +363,7 @@ class Battle {
   assets
 - Where the online version runs, and how it's paid for
 - Buildings and resources: which ones, and are any in the MVP?
+- Starting provinces per nation: a section in the map file (until then the
+  game setup passes them in)
 - Road battles: the radius value, and which province a point on a road
   belongs to (e.g. the nearer one) for the owner bonus

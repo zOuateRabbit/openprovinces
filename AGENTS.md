@@ -35,7 +35,9 @@ Design done for the MVP; coding in progress. Steps:
 4. ✅ A tiny test map (5 provinces, JSON), its loader and a first unit test
 5. ✅ Movement on one road, with tests (and following a multi-road path)
 6. ✅ Paths (Dijkstra) and multi-province movement, with tests
-7. First screen: the test map drawn as circles and lines
+7. ✅ First screen: the test map in the graph view (lettered city circles,
+   roads, names), hover/tap card, zoom and pan (symbols grow by √zoom).
+   Later: a "fit map" reset button; theme colours (dark mode)
 8. Playing: select an army, tap a destination, local timer with speed and
    pause
 9. The rest of the rules, one at a time: production, capture, combat, morale,
