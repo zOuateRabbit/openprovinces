@@ -39,4 +39,36 @@ void main() {
     // Half of 82.79 km is 41.40 km: 6.04 km into the second segment.
     expectPoint(positionOf(armyOn('D', 'r8', 0.5), map), 86.91, 89.27);
   });
+
+  group('routeOf', () {
+    /// [army] marching, with [path] still to take after its road.
+    Army marching(Army army, List<String> path) =>
+        army.copyWith(moving: true, path: path);
+
+    void expectRoute(List<Point> route, List<(double, double)> expected) {
+      expect(route, hasLength(expected.length));
+      for (var i = 0; i < expected.length; i++) {
+        expectPoint(route[i], expected[i].$1, expected[i].$2);
+      }
+    }
+
+    test('halfway along r2, then r7 to Eastholm', () {
+      final army = marching(armyOn('A', 'r2', 0.5), ['r7']);
+      expectRoute(routeOf(army, map), [(25, 50), (50, 50), (100, 50)]);
+    });
+
+    test('on the curved r8: its position, the bend, then Eastholm', () {
+      // 20 % of 82.79 km = 16.56 km along the first segment (35.36 km).
+      final army = marching(armyOn('D', 'r8', 0.2), []);
+      final route = routeOf(army, map);
+      expect(route, hasLength(3));
+      expectPoint(route[0], 50 + 35 * 16.56 / 35.36, 100 - 5 * 16.56 / 35.36);
+      expectPoint(route[1], 85, 95);
+      expectPoint(route[2], 100, 50);
+    });
+
+    test('an army standing still: just its position', () {
+      expectRoute(routeOf(armyOn('C', null, 0), map), [(50, 50)]);
+    });
+  });
 }

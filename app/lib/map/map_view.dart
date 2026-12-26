@@ -84,7 +84,13 @@ class _MapViewState extends State<MapView> {
             children: [
               SizedBox.expand(
                 child: CustomPaint(
-                  painter: MapPainter(game.map, game.state, _transform),
+                  painter: MapPainter(
+                    game.map,
+                    game.state,
+                    _transform,
+                    selectedArmyId: game.selectedArmy?.id,
+                    selectedProvinceId: game.selectedProvince?.id,
+                  ),
                 ),
               ),
               // Draws nothing: it only turns wheel, pinch and drag into the

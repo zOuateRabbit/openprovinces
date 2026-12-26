@@ -8,7 +8,13 @@ import 'player_colors.dart';
 /// their owner's colour, armies as counters.
 class MapPainter extends CustomPainter {
   // repaint: redraw on every zoom or pan step, without rebuilding widgets.
-  MapPainter(this.map, this.state, this.transform) : super(repaint: transform);
+  MapPainter(
+    this.map,
+    this.state,
+    this.transform, {
+    this.selectedArmyId,
+    this.selectedProvinceId,
+  }) : super(repaint: transform);
 
   final GameMap map;
 
@@ -17,6 +23,13 @@ class MapPainter extends CustomPainter {
 
   /// Zoom and pan, from the gestures.
   final TransformationController transform;
+
+  /// What is selected, drawn highlighted: at most one of the two.
+  final String? selectedArmyId;
+  final String? selectedProvinceId;
+
+  /// The selection highlight.
+  static const _selectionColor = Colors.yellow;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -44,6 +57,29 @@ class MapPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
+    // 2b. After the roads, under the cities: the selected army's route, a
+    //     wide line in its owner's colour, half transparent over the road.
+    final selected = state.armies
+        .where((a) => a.id == selectedArmyId)
+        .firstOrNull;
+    if (selected != null && selected.moving) {
+      final points = routeOf(selected, map).map(toScreen).toList();
+      final route = Path()..moveTo(points.first.dx, points.first.dy);
+      for (final p in points.skip(1)) {
+        route.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(
+        route,
+        Paint()
+          ..color = colorOf(state, selected.ownerId).withValues(alpha: 0.6)
+          ..strokeWidth = 6 * s
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin
+              .round // smooth corners at the bends
+          ..style = PaintingStyle.stroke,
+      );
+    }
+
     // 3. Cities: a circle filled with the owner's colour (it hides the road
     //    ends), the first letter, then the name. An amber ring marks a
     //    capital.
@@ -57,6 +93,17 @@ class MapPainter extends CustomPainter {
       final owner = state.provinces[province.id]?.ownerId;
       canvas.drawCircle(center, radius, Paint()..color = colorOf(state, owner));
       if (province.isCapital) canvas.drawCircle(center, radius, capitalRing);
+      if (province.id == selectedProvinceId) {
+        // A yellow ring around the selected city.
+        canvas.drawCircle(
+          center,
+          radius + 4 * s,
+          Paint()
+            ..color = _selectionColor
+            ..strokeWidth = 3 * s
+            ..style = PaintingStyle.stroke,
+        );
+      }
       _drawLetter(canvas, province.name[0], center, radius);
       _drawName(canvas, province, center, radius, s);
     }
@@ -65,18 +112,27 @@ class MapPainter extends CustomPainter {
     //    circle, or centred on their point on the road (see armyCenter).
     for (final army in state.armies) {
       final center = layout.armyCenter(army);
-      _drawArmy(canvas, army, center, colorOf(state, army.ownerId), s);
+      _drawArmy(
+        canvas,
+        army,
+        center,
+        colorOf(state, army.ownerId),
+        s,
+        selected: army.id == selectedArmyId,
+      );
     }
   }
 
-  /// A box in the owner's colour, with a white border and the unit count.
+  /// A box in the owner's colour, with a white border (yellow and thicker
+  /// when [selected]) and the unit count.
   void _drawArmy(
     Canvas canvas,
     Army army,
     Offset center,
     Color color,
-    double s,
-  ) {
+    double s, {
+    required bool selected,
+  }) {
     final count = army.units.values.fold(0, (sum, n) => sum + n);
     final text = TextPainter(
       text: TextSpan(
@@ -102,9 +158,9 @@ class MapPainter extends CustomPainter {
     canvas.drawRRect(
       box,
       Paint()
-        ..color = Colors.white
+        ..color = selected ? _selectionColor : Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5 * s,
+        ..strokeWidth = (selected ? 3 : 1.5) * s,
     );
     text.paint(canvas, center - Offset(text.width / 2, text.height / 2));
   }
@@ -162,5 +218,7 @@ class MapPainter extends CustomPainter {
   bool shouldRepaint(MapPainter oldDelegate) =>
       oldDelegate.map != map ||
       oldDelegate.state != state ||
-      oldDelegate.transform != transform;
+      oldDelegate.transform != transform ||
+      oldDelegate.selectedArmyId != selectedArmyId ||
+      oldDelegate.selectedProvinceId != selectedProvinceId;
 }
