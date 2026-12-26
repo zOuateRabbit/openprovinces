@@ -104,6 +104,27 @@ void main() {
     });
   });
 
+  group('stopSelected', () {
+    testWidgets('halts our own moving army', (tester) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]);
+      game.clickOn(province: map.province('E'));
+      await frames(tester, 5, const Duration(milliseconds: 100));
+
+      game.stopSelected();
+      expect(game.selectedArmy?.moving, isFalse);
+      expect(game.selectedArmy?.roadId, 'r2'); // stopped on the road
+    });
+
+    testWidgets("does nothing to the enemy's army", (tester) async {
+      final game = await newController(tester);
+      final before = game.state;
+      game.clickOn(army: game.state.armies[1]);
+      game.stopSelected();
+      expect(game.state.armies[1], same(before.armies[1]));
+    });
+  });
+
   test('formatStoryTime', () {
     expect(
       formatStoryTime(DateTime.utc(1914, 6, 1, 14, 5)),

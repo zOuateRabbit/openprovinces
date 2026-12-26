@@ -38,7 +38,9 @@ Design done for the MVP; coding in progress. Steps:
 7. ✅ First screen: the test map in the graph view (lettered city circles,
    roads, names), hover/tap card, zoom and pan (symbols grow by √zoom).
    Later: a "fit map" reset button; theme colours (dark mode)
-8. Playing: select an army, tap a destination, local timer with speed and
-   pause
+8. ✅ Playing: a test game (owners, armies), the clock (speed, pause),
+   selecting an army and sending it to a city (turning back on a road),
+   stop, route line, side panel. Later: bottom sheet on phones, events list,
+   dashed routes, clicking a road to stop at a point
 9. The rest of the rules, one at a time: production, capture, combat, morale,
    rebellion, then bots

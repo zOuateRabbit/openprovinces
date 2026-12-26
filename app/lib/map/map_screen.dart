@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/clock_bar.dart';
 import '../game/game_controller.dart';
+import '../game/side_panel.dart';
 import 'map_loader.dart';
 import 'map_view.dart';
 
@@ -36,7 +37,7 @@ class _MapScreenState extends State<MapScreen>
 
   Future<GameController> _startTestGame() async {
     final map = await loadMap('test_map');
-    var state = newGame(
+    final state = newGame(
       map: map,
       players: const [
         Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
@@ -44,16 +45,6 @@ class _MapScreenState extends State<MapScreen>
       ],
       start: DateTime.utc(1914, 6, 1), // placeholder until eras
       extraOwners: {'B': 'p1', 'D': 'p2'},
-    );
-
-    // TEMPORARY demo march (removed in step 8c, when orders exist): send
-    // Westmark's army towards Eastholm, so there is something to watch.
-    final path = findPath(map, 'A', 'E')!;
-    state = state.copyWith(
-      armies: [
-        state.armies[0].startRoad(path.first, path.sublist(1)),
-        state.armies[1],
-      ],
     );
 
     return GameController(
@@ -82,8 +73,13 @@ class _MapScreenState extends State<MapScreen>
         (_, final Object e) => Center(child: Text('Error: $e')),
         (null, _) => const Center(child: CircularProgressIndicator()),
         (final GameController g, _) => ListenableBuilder(
-          listenable: g, // rebuild the map on every change
-          builder: (context, _) => MapView(game: g),
+          listenable: g, // rebuild the map and panel on every change
+          builder: (context, _) => Row(
+            children: [
+              Expanded(child: MapView(game: g)), // the map takes the rest
+              SidePanel(game: g),
+            ],
+          ),
         ),
       },
     );

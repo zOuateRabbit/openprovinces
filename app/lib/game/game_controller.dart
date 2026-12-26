@@ -34,6 +34,14 @@ class GameController extends ChangeNotifier {
   MapProvince? get selectedProvince =>
       _selectedProvinceId == null ? null : map.province(_selectedProvinceId!);
 
+  /// Halts the selected army where it is, if it is ours.
+  void stopSelected() {
+    final army = selectedArmy;
+    if (army == null || army.ownerId != playerId) return;
+    _state = orderStop(_state, playerId, army.id);
+    notifyListeners();
+  }
+
   /// A click on the map: on [army], on [province], or on nothing.
   void clickOn({Army? army, MapProvince? province}) {
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;

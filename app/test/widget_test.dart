@@ -25,6 +25,36 @@ void main() {
     expect(find.text('1 June 1914, 00:00'), findsOneWidget); // the clock
   });
 
+  testWidgets('select an army, send it, stop it', (tester) async {
+    await startApp(tester);
+    expect(find.textContaining('Click an army to give orders'), findsOneWidget);
+
+    // Where things are drawn, as the map computes it.
+    final view = find.byType(MapView);
+    final game = tester.widget<MapView>(view).game;
+    final layout = MapLayout(game.map, tester.getSize(view));
+    final topLeft = tester.getTopLeft(view);
+
+    // 1. Westmark's army: selected, standing, so no Stop button.
+    await tester.tapAt(topLeft + layout.armyCenter(game.state.armies[0]));
+    await tester.pump();
+    expect(find.text('Army of Westmark'), findsOneWidget);
+    expect(find.text('Click a city to send it there.'), findsOneWidget);
+    expect(find.text('Stop'), findsNothing);
+
+    // 2. Eastholm: it marches, and Stop appears.
+    final eastholm = game.map.province('E').city;
+    await tester.tapAt(topLeft + layout.toScreen(eastholm));
+    await tester.pump();
+    expect(find.text('Stop'), findsOneWidget);
+
+    // 3. Stop: it halts on the road.
+    await tester.tap(find.text('Stop'));
+    await tester.pump();
+    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Stopped on the road'), findsOneWidget);
+  });
+
   testWidgets('hovering a city shows its card, moving away hides it', (
     tester,
   ) async {
