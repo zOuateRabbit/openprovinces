@@ -43,10 +43,12 @@ GameState newGame({
               : const {},
         ),
     },
+    nextArmyNumber: players.length + 1,
     armies: [
       for (final (i, p) in players.indexed)
         Army(
           id: 'army-${i + 1}',
+          name: '1st Army',
           ownerId: p.id,
           units: {'infantry': startingInfantry},
           provinceId: p.capitalId,

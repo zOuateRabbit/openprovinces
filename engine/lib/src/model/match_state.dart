@@ -54,6 +54,7 @@ int troopCount(Map<String, int> units) =>
 /// An army: troops standing in a city, or on a road.
 class Army {
   final String id;
+  final String name; // "1st Army": shown to the player, renamable later
   final String ownerId;
   final Map<String, int> units; // count per unit type; MVP: {'infantry': n}
   final double morale; // 0–100
@@ -67,6 +68,7 @@ class Army {
   // nobody can change an army's troops or path after it is created.
   Army({
     required this.id,
+    required this.name,
     required this.ownerId,
     required Map<String, int> units,
     required this.provinceId,
@@ -81,6 +83,7 @@ class Army {
   /// A copy of this army with the given fields changed.
   Army copyWith({
     String? id,
+    String? name,
     String? ownerId,
     Map<String, int>? units,
     double? morale,
@@ -91,6 +94,7 @@ class Army {
     bool? moving,
   }) => Army(
     id: id ?? this.id,
+    name: name ?? this.name,
     ownerId: ownerId ?? this.ownerId,
     units: units ?? this.units,
     morale: morale ?? this.morale,
@@ -104,6 +108,7 @@ class Army {
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
   Army enterCity(String provinceId) => Army(
     id: id,
+    name: name,
     ownerId: ownerId,
     units: units,
     morale: morale,
@@ -114,6 +119,7 @@ class Army {
   /// after it.
   Army startRoad(String roadId, List<String> path) => Army(
     id: id,
+    name: name,
     ownerId: ownerId,
     units: units,
     morale: morale,

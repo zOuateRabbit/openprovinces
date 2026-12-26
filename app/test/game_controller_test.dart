@@ -104,6 +104,15 @@ void main() {
     });
   });
 
+  testWidgets('raising an army selects it', (tester) async {
+    final game = await newController(tester);
+    game.clickOn(province: map.province('A')); // Westmark: garrison 10k
+    game.raiseArmyFromSelected(4000);
+    expect(game.selectedArmy?.name, '2nd Army');
+    expect(game.selectedArmy?.units, {'infantry': 4000});
+    expect(game.selectedProvince, isNull);
+  });
+
   group('stopSelected', () {
     testWidgets('halts our own moving army', (tester) async {
       final game = await newController(tester);

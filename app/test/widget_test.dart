@@ -38,7 +38,7 @@ void main() {
     // 1. Westmark's army: selected, standing, so no Stop button.
     await tester.tapAt(topLeft + layout.armyCenter(game.state.armies[0]));
     await tester.pump();
-    expect(find.text('Army of Westmark'), findsOneWidget);
+    expect(find.text('Owner: Westmark'), findsOneWidget); // the details
     expect(find.text('Click a city to send it there.'), findsOneWidget);
     expect(find.text('Stop'), findsNothing);
 

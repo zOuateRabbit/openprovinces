@@ -58,6 +58,7 @@ void main() {
     final path = findPath(map, 'A', 'E')!;
     final army = Army(
       id: 'army1',
+      name: 'Test Army',
       ownerId: 'p1',
       units: {'infantry': 100},
       provinceId: 'A',

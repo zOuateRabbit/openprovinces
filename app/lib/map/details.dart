@@ -46,7 +46,8 @@ class DetailLines extends StatelessWidget {
     // First line = title (bold), then the details.
     final lines = switch (item) {
       Army a => [
-        'Army of ${_playerName(a.ownerId)}',
+        a.name,
+        'Owner: ${_playerName(a.ownerId)}',
         for (final MapEntry(key: type, value: n) in a.units.entries)
           '${formatMen(n)} $type',
         'Morale: ${a.morale.round()}',

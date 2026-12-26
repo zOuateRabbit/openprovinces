@@ -12,6 +12,7 @@ class GameState {
   final Map<String, ProvinceState> provinces; // by province id
   final List<Army> armies;
   final List<Battle> battles;
+  final int nextArmyNumber; // the next army gets id "army-<n>": never reused
 
   // Not `const`: the collections are copied into unmodifiable ones.
   GameState({
@@ -22,6 +23,7 @@ class GameState {
     required List<Player> players,
     required Map<String, ProvinceState> provinces,
     required List<Army> armies,
+    required this.nextArmyNumber,
     List<Battle> battles = const [],
   }) : players = List.unmodifiable(players),
        provinces = Map.unmodifiable(provinces),
@@ -36,6 +38,7 @@ class GameState {
     Map<String, ProvinceState>? provinces,
     List<Army>? armies,
     List<Battle>? battles,
+    int? nextArmyNumber,
   }) => GameState(
     mapId: mapId,
     settings: settings,
@@ -45,5 +48,6 @@ class GameState {
     provinces: provinces ?? this.provinces,
     armies: armies ?? this.armies,
     battles: battles ?? this.battles,
+    nextArmyNumber: nextArmyNumber ?? this.nextArmyNumber,
   );
 }

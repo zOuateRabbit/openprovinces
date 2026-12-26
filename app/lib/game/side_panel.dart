@@ -1,52 +1,196 @@
+import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart';
 import 'game_controller.dart';
 
-/// The selection in full, at the right of the map. Later: the events list
-/// under it, and a bottom sheet on phones.
+/// The selection in full, with its orders, and the list of the player's
+/// armies, at the right of the map. Later: the events list, and a bottom
+/// sheet on phones.
 class SidePanel extends StatelessWidget {
   const SidePanel({super.key, required this.game});
 
   final GameController game;
 
+  /// Infantry in the garrison of [provinceId].
+  int _garrison(String provinceId) =>
+      game.state.provinces[provinceId]!.garrison['infantry'] ?? 0;
+
+  bool _isOurs(String provinceId) =>
+      game.state.provinces[provinceId]!.ownerId == game.playerId;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final army = game.selectedArmy;
-    final Object? item = army ?? game.selectedProvince;
-    final ours = army != null && army.ownerId == game.playerId;
     final hint = theme.textTheme.bodySmall;
+    final heading = theme.textTheme.labelSmall;
+    final army = game.selectedArmy;
+    final province = game.selectedProvince;
+    final Object? item = army ?? province;
+    final ourArmy = army != null && army.ownerId == game.playerId;
+    // Our army standing in one of our cities: it can trade men with it.
+    final inOurCity =
+        ourArmy && army.roadId == null && _isOurs(army.provinceId);
+    final ourArmies = game.state.armies
+        .where((a) => a.ownerId == game.playerId)
+        .toList();
 
-    return Container(
-      width: 280,
+    // Material, not a coloured Container: list rows draw their click
+    // highlight on the nearest Material, which a plain colour would hide.
+    return Material(
       color: theme.colorScheme.surfaceContainerLow, // a shade off the map
-      padding: const EdgeInsets.all(16),
-      child: item == null
-          ? Text(
-              'Click an army to give orders, or a city to see it.',
-              style: hint,
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('SELECTED', style: theme.textTheme.labelSmall),
+      child: SizedBox(
+        width: 280,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. The selection.
+              if (item == null)
+                Text(
+                  'Click an army to give orders, or a city to see it.',
+                  style: hint,
+                )
+              else ...[
+                Text('SELECTED', style: heading),
                 const SizedBox(height: 8),
                 DetailLines(map: game.map, state: game.state, item: item),
-                if (ours) ...[
-                  const SizedBox(height: 16),
-                  Text('Click a city to send it there.', style: hint),
-                  if (army.moving) ...[
-                    const SizedBox(height: 8),
-                    FilledButton.icon(
-                      onPressed: game.stopSelected,
-                      icon: const Icon(Icons.stop),
-                      label: const Text('Stop'),
-                    ),
-                  ],
+              ],
+
+              // 2. Its orders.
+              if (province != null &&
+                  _isOurs(province.id) &&
+                  _garrison(province.id) > 0) ...[
+                const SizedBox(height: 16),
+                Text('Raise an army from the garrison:', style: hint),
+                _MenPicker(
+                  key: ValueKey('raise-${province.id}'),
+                  max: _garrison(province.id),
+                  label: 'Raise',
+                  onPick: game.raiseArmyFromSelected,
+                ),
+              ],
+              if (ourArmy) ...[
+                const SizedBox(height: 16),
+                Text('Click a city to send it there.', style: hint),
+                if (army.moving) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: game.stopSelected,
+                    icon: const Icon(Icons.stop),
+                    label: const Text('Stop'),
+                  ),
                 ],
               ],
-            ),
+              if (inOurCity && _garrison(army.provinceId) > 0) ...[
+                const SizedBox(height: 16),
+                Text('Reinforce from the garrison:', style: hint),
+                _MenPicker(
+                  key: ValueKey('reinforce-${army.id}'),
+                  max: _garrison(army.provinceId),
+                  label: 'Reinforce',
+                  onPick: game.reinforceSelected,
+                ),
+              ],
+              if (inOurCity) ...[
+                const SizedBox(height: 16),
+                Text('Leave men in the garrison:', style: hint),
+                _MenPicker(
+                  key: ValueKey('leave-${army.id}'),
+                  max: troopCount(army.units),
+                  label: 'Leave',
+                  labelAtMax: 'Disband',
+                  onPick: game.leaveGarrisonFromSelected,
+                ),
+              ],
+
+              // 3. Our armies, by name: click one to select it.
+              const Divider(height: 32),
+              Text('YOUR ARMIES', style: heading),
+              if (ourArmies.isEmpty) Text('None.', style: hint),
+              for (final a in ourArmies)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  selected: a.id == army?.id,
+                  title: Text(a.name),
+                  subtitle: Text(
+                    '${formatMen(troopCount(a.units))} · ${_where(a)}',
+                  ),
+                  onTap: () => game.clickOn(army: a),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "In Westmark", "To Eastholm" or "On the road".
+  String _where(Army a) {
+    if (a.moving) {
+      return 'To ${game.map.province(destinationOf(a, game.map)).name}';
+    }
+    if (a.roadId != null) return 'On the road';
+    return 'In ${game.map.province(a.provinceId).name}';
+  }
+}
+
+/// A slider for a number of men, in steps of 1,000 (the last step is
+/// [max] itself), and a button that uses it.
+class _MenPicker extends StatefulWidget {
+  const _MenPicker({
+    super.key,
+    required this.max,
+    required this.label,
+    required this.onPick,
+    this.labelAtMax,
+  });
+
+  final int max;
+  final String label; // "Raise" -> button "Raise 4k"
+  final String? labelAtMax; // e.g. "Disband", when all the men are picked
+  final void Function(int men) onPick;
+
+  @override
+  State<_MenPicker> createState() => _MenPickerState();
+}
+
+class _MenPickerState extends State<_MenPicker> {
+  static const _step = 1000;
+
+  /// Slider positions 1.._steps; position i means i × 1,000 men, the last
+  /// one means all of [max].
+  int get _steps => (widget.max / _step).ceil();
+
+  late int _position = (_steps / 2).ceil(); // start at about half
+
+  @override
+  Widget build(BuildContext context) {
+    // max can change while the panel is open (the garrison recruits).
+    final position = _position.clamp(1, _steps);
+    final men = position >= _steps ? widget.max : position * _step;
+    final all = men == widget.max && widget.labelAtMax != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_steps > 1)
+          Slider(
+            value: position.toDouble(),
+            min: 1,
+            max: _steps.toDouble(),
+            divisions: _steps - 1,
+            label: formatMen(men),
+            onChanged: (v) => setState(() => _position = v.round()),
+          ),
+        FilledButton.tonal(
+          onPressed: () => widget.onPick(men),
+          child: Text(
+            all ? widget.labelAtMax! : '${widget.label} ${formatMen(men)}',
+          ),
+        ),
+      ],
     );
   }
 }

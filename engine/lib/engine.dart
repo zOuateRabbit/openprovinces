@@ -10,6 +10,7 @@ export 'src/model/game_state.dart';
 export 'src/model/match_settings.dart';
 export 'src/model/match_state.dart';
 export 'src/rules/advance.dart';
+export 'src/rules/armies.dart';
 export 'src/rules/capture.dart';
 export 'src/rules/movement.dart';
 export 'src/rules/new_game.dart';

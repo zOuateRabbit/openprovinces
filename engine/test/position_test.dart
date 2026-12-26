@@ -8,6 +8,7 @@ void main() {
 
   Army armyOn(String from, String? roadId, double progress) => Army(
     id: 'a',
+    name: 'Test Army',
     ownerId: 'p1',
     units: {'infantry': 10},
     provinceId: from,

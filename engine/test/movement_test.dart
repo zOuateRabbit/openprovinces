@@ -15,6 +15,7 @@ void main() {
     List<String> path = const [],
   }) => Army(
     id: 'army1',
+    name: 'Test Army',
     ownerId: 'p1',
     units: units,
     provinceId: 'A',

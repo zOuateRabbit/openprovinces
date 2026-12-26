@@ -34,6 +34,35 @@ class GameController extends ChangeNotifier {
   MapProvince? get selectedProvince =>
       _selectedProvinceId == null ? null : map.province(_selectedProvinceId!);
 
+  /// Raises an army of [men] from the selected province's garrison, and
+  /// selects it.
+  void raiseArmyFromSelected(int men) {
+    final province = selectedProvince;
+    if (province == null) return;
+    final newId = 'army-${_state.nextArmyNumber}'; // the id it will get
+    _state = raiseArmy(_state, playerId, province.id, men);
+    _selectedArmyId = newId;
+    _selectedProvinceId = null;
+    notifyListeners();
+  }
+
+  /// Moves [men] from the city's garrison into the selected army.
+  void reinforceSelected(int men) {
+    final army = selectedArmy;
+    if (army == null) return;
+    _state = reinforce(_state, playerId, army.id, men);
+    notifyListeners();
+  }
+
+  /// Leaves [men] of the selected army in the city's garrison (all of them
+  /// disbands it).
+  void leaveGarrisonFromSelected(int men) {
+    final army = selectedArmy;
+    if (army == null) return;
+    _state = leaveGarrison(_state, playerId, army.id, men);
+    notifyListeners();
+  }
+
   /// Halts the selected army where it is, if it is ours.
   void stopSelected() {
     final army = selectedArmy;

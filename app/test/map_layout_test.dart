@@ -75,6 +75,7 @@ void main() {
   group('armyAt', () {
     Army armyIn(String provinceId) => Army(
       id: 'a',
+      name: 'Test Army',
       ownerId: 'p1',
       units: {'infantry': 10},
       provinceId: provinceId,
