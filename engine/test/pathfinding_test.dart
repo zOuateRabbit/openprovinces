@@ -63,7 +63,7 @@ void main() {
       provinceId: 'A',
     ).startRoad(path.first, path.sublist(1));
 
-    final arrived = advanceArmy(army, map, const Duration(days: 10));
+    final arrived = advanceArmy(army, map, const Duration(days: 10)).army;
     expect(arrived.provinceId, 'E');
     expect(arrived.moving, isFalse);
   });

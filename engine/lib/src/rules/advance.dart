@@ -1,18 +1,32 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
+import 'capture.dart';
 import 'movement.dart';
 
-/// The match after [elapsed] story time: every army has marched and the
-/// clock has moved on. The state given is left unchanged.
+/// The match after [elapsed] story time: every army has marched, the cities
+/// they entered are taken if free, and the clock has moved on. The state
+/// given is left unchanged.
 ///
-/// MVP: movement only. Production, capture, combat and morale join here
-/// one by one (step 9), processed as events in time order.
+/// MVP: movement and capture. Production, combat and morale join here one
+/// by one (step 9), processed as events in time order.
 GameState advance(GameState state, GameMap map, Duration elapsed) {
   if (map.id != state.mapId) {
     throw ArgumentError('State is for map ${state.mapId}, not ${map.id}');
   }
-  return state.copyWith(
+
+  // 1. Every army marches.
+  final moves = [for (final a in state.armies) advanceArmy(a, map, elapsed)];
+  var next = state.copyWith(
     gameTime: state.gameTime.add(elapsed),
-    armies: [for (final a in state.armies) advanceArmy(a, map, elapsed)],
+    armies: [for (final m in moves) m.army],
   );
+
+  // 2. Every city entered is taken if free, army by army in list order.
+  //    (Strict time order between events comes with combat.)
+  for (final m in moves) {
+    for (final provinceId in m.entered) {
+      next = captureIfFree(next, m.army, provinceId);
+    }
+  }
+  return next;
 }

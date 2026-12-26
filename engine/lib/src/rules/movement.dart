@@ -44,11 +44,16 @@ double daysToArrive(Army army, GameMap map) {
 
 /// Moves [army] for [elapsed] story time along its road, then along the roads
 /// of its path, using the leftover time after each arrival. Returns the army
-/// as it is at the end; the original is left unchanged.
+/// as it is at the end, and the cities it entered on the way, in order. The
+/// original army is left unchanged.
 ///
-/// Nothing happens in the cities it reaches yet (battles, capture): that
-/// comes with combat.
-Army advanceArmy(Army army, GameMap map, Duration elapsed) {
+/// What happens in those cities (capture, later battles) is up to advance().
+({Army army, List<String> entered}) advanceArmy(
+  Army army,
+  GameMap map,
+  Duration elapsed,
+) {
+  final entered = <String>[];
   // Time left to use, in days. Microseconds, not seconds: a frame at 1× is
   // under a story second, and inSeconds would round it down to 0.
   var days = elapsed.inMicroseconds / Duration.microsecondsPerDay;
@@ -61,13 +66,14 @@ Army advanceArmy(Army army, GameMap map, Duration elapsed) {
     if (days < daysToEnd) {
       // Not enough time to arrive: move partway and stop here.
       final progress = army.progress + days * kmPerDay / road.length;
-      return army.copyWith(progress: progress);
+      return (army: army.copyWith(progress: progress), entered: entered);
     }
 
     // Arrives: spend the time needed, enter the city at the other end.
     days -= daysToEnd;
     final rest = army.path; // read it now: enterCity() empties the path
     army = army.enterCity(road.otherEnd(army.provinceId));
+    entered.add(army.provinceId);
 
     // More roads to take? Start the next one and loop with the time left.
     if (rest.isNotEmpty) {
@@ -81,5 +87,5 @@ Army advanceArmy(Army army, GameMap map, Duration elapsed) {
       army = army.startRoad(next.id, rest.sublist(1));
     }
   }
-  return army;
+  return (army: army, entered: entered);
 }

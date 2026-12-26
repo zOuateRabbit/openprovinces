@@ -53,6 +53,7 @@ class DetailLines extends StatelessWidget {
       MapProvince p => [
         p.isCapital ? '${p.name} (capital)' : p.name,
         _ownerLine(p),
+        'Morale: ${state.provinces[p.id]!.morale.round()}',
         'Terrain: ${p.terrain.name}',
         'Production: ${_number(p.baseProduction)}/day',
       ],

@@ -46,21 +46,29 @@ void main() {
 
   group('advanceArmy on one road', () {
     test('one day on a 50 km road: halfway', () {
-      final moved = advanceArmy(marching(r2), map, const Duration(days: 1));
+      final moved = advanceArmy(
+        marching(r2),
+        map,
+        const Duration(days: 1),
+      ).army;
       expect(moved.progress, 0.5);
       expect(moved.roadId, 'r2');
       expect(moved.moving, isTrue);
     });
 
     test('a track (quality 0.5) is slower', () {
-      final moved = advanceArmy(marching(r3), map, const Duration(days: 1));
+      final moved = advanceArmy(
+        marching(r3),
+        map,
+        const Duration(days: 1),
+      ).army;
       // 25 km/day × 0.5 = 12.5 km out of 70.7 km
       expect(moved.progress, closeTo(0.177, 0.001));
     });
 
     test('a stopped army does not move', () {
       final stopped = marching(r2).copyWith(moving: false);
-      final after = advanceArmy(stopped, map, const Duration(days: 1));
+      final after = advanceArmy(stopped, map, const Duration(days: 1)).army;
       expect(after.progress, 0);
     });
 
@@ -74,7 +82,11 @@ void main() {
   group('advanceArmy arriving', () {
     test('reaching the end of the road: stops in the city', () {
       // r2 is 50 km: exactly 2 days at 25 km/day
-      final moved = advanceArmy(marching(r2), map, const Duration(days: 2));
+      final moved = advanceArmy(
+        marching(r2),
+        map,
+        const Duration(days: 2),
+      ).army;
       expect(moved.provinceId, 'C');
       expect(moved.roadId, isNull);
       expect(moved.progress, 0);
@@ -84,7 +96,7 @@ void main() {
     test('leftover time is used on the next road of the path', () {
       // A→C on r2 (2 days), then C→E on r7: 1 day = 25 of its 50 km
       final army = marching(r2, path: ['r7']);
-      final moved = advanceArmy(army, map, const Duration(days: 3));
+      final moved = advanceArmy(army, map, const Duration(days: 3)).army;
       expect(moved.provinceId, 'C');
       expect(moved.roadId, 'r7');
       expect(moved.progress, 0.5);
@@ -94,10 +106,16 @@ void main() {
 
     test('at the end of the path: stops in the last city', () {
       final army = marching(r2, path: ['r7']);
-      final moved = advanceArmy(army, map, const Duration(days: 10));
+      final moved = advanceArmy(army, map, const Duration(days: 10)).army;
       expect(moved.provinceId, 'E');
       expect(moved.roadId, isNull);
       expect(moved.moving, isFalse);
+    });
+
+    test('reports the cities entered on the way, in order', () {
+      final army = marching(r2, path: ['r7']);
+      final result = advanceArmy(army, map, const Duration(days: 10));
+      expect(result.entered, ['C', 'E']);
     });
 
     test('a path road that does not start at the city reached is an error', () {
