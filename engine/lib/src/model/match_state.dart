@@ -21,14 +21,35 @@ class ProvinceState {
   final String? previousOwnerId; // where a rebellion sends it back
   final double morale; // 0–100
   final double recruitment; // recruits gathered, not yet a whole man
+  final Map<String, int> garrison; // the city's own troops: men per unit type
 
-  const ProvinceState({
+  // Not `const`: the garrison is copied into an unmodifiable map.
+  ProvinceState({
     this.ownerId,
     this.previousOwnerId,
     this.morale = 100,
     this.recruitment = 0,
-  });
+    Map<String, int> garrison = const {},
+  }) : garrison = Map.unmodifiable(garrison);
+
+  /// A copy of this province state with the given fields changed. (Owner
+  /// changes build a new ProvinceState: copyWith can't set them to null.)
+  ProvinceState copyWith({
+    double? morale,
+    double? recruitment,
+    Map<String, int>? garrison,
+  }) => ProvinceState(
+    ownerId: ownerId,
+    previousOwnerId: previousOwnerId,
+    morale: morale ?? this.morale,
+    recruitment: recruitment ?? this.recruitment,
+    garrison: garrison ?? this.garrison,
+  );
 }
+
+/// The number of men in [units], all types together.
+int troopCount(Map<String, int> units) =>
+    units.values.fold(0, (sum, n) => sum + n);
 
 /// An army: troops standing in a city, or on a road.
 class Army {

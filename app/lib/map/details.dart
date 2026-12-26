@@ -26,6 +26,13 @@ class DetailLines extends StatelessWidget {
     return ownerId == null ? 'Neutral' : 'Owner: ${_playerName(ownerId)}';
   }
 
+  /// "Garrison: 10k infantry", or "Garrison: none".
+  String _garrisonLine(MapProvince p) {
+    final garrison = state.provinces[p.id]!.garrison;
+    if (troopCount(garrison) == 0) return 'Garrison: none';
+    return 'Garrison: ${[for (final MapEntry(key: type, value: n) in garrison.entries) '${formatMen(n)} $type'].join(', ')}';
+  }
+
   /// Story time when [a] arrives: now + daysToArrive.
   DateTime _arrival(Army a) => state.gameTime.add(
     Duration(
@@ -40,7 +47,8 @@ class DetailLines extends StatelessWidget {
     final lines = switch (item) {
       Army a => [
         'Army of ${_playerName(a.ownerId)}',
-        for (final MapEntry(key: type, value: n) in a.units.entries) '$n $type',
+        for (final MapEntry(key: type, value: n) in a.units.entries)
+          '${formatMen(n)} $type',
         'Morale: ${a.morale.round()}',
         if (a.moving)
           'To ${map.province(destinationOf(a, map)).name}, '
@@ -55,7 +63,9 @@ class DetailLines extends StatelessWidget {
         _ownerLine(p),
         'Morale: ${state.provinces[p.id]!.morale.round()}',
         'Terrain: ${p.terrain.name}',
-        'Recruits: ${_number(p.baseRecruitment)}/day',
+        _garrisonLine(p),
+        'Recruits: ${_number(recruitsPerDay(state, map, p.id))}/day '
+            '(base ${_number(p.baseRecruitment)})',
       ],
       Road r => [
         '${map.province(r.provinceA).name} – ${map.province(r.provinceB).name}',
@@ -82,4 +92,15 @@ class DetailLines extends StatelessWidget {
   /// the engine's movement: km/day × road quality.
   double _infantryDays(Road r) =>
       r.length / (unitSpeedsKmPerDay['infantry']! * r.quality);
+}
+
+/// Men, short: 850, 9.6k, 10k, 11.5k, 120k.
+String formatMen(int men) {
+  if (men < 1000) return '$men';
+  final thousands = men / 1000;
+  // One decimal below 100k, none above; no ".0".
+  final text = thousands < 100
+      ? thousands.toStringAsFixed(1)
+      : thousands.toStringAsFixed(0);
+  return '${text.endsWith('.0') ? text.substring(0, text.length - 2) : text}k';
 }

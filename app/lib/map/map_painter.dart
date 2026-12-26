@@ -1,6 +1,7 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'details.dart' show formatMen;
 import 'map_layout.dart';
 import 'player_colors.dart';
 
@@ -74,8 +75,8 @@ class MapPainter extends CustomPainter {
           ..color = colorOf(state, selected.ownerId).withValues(alpha: 0.6)
           ..strokeWidth = 6 * s
           ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin
-              .round // smooth corners at the bends
+          // Smooth corners at the bends.
+          ..strokeJoin = StrokeJoin.round
           ..style = PaintingStyle.stroke,
       );
     }
@@ -106,6 +107,22 @@ class MapPainter extends CustomPainter {
       }
       _drawLetter(canvas, province.name[0], center, radius);
       _drawName(canvas, province, center, radius, s);
+
+      // The garrison: a white box at the top left of the circle, with an
+      // owner-coloured border (an army's box at the top right is filled).
+      final men = troopCount(state.provinces[province.id]!.garrison);
+      if (men > 0) {
+        _drawBadge(
+          canvas,
+          formatMen(men),
+          center + const Offset(-1, -1) * radius,
+          s,
+          fill: Colors.white,
+          textColor: Colors.black87,
+          border: colorOf(state, owner),
+          borderWidth: 1.5 * s,
+        );
+      }
     }
 
     // 4. Armies, on top of everything: at the top right of their city's
@@ -123,8 +140,8 @@ class MapPainter extends CustomPainter {
     }
   }
 
-  /// A box in the owner's colour, with a white border (yellow and thicker
-  /// when [selected]) and the unit count.
+  /// An army: a box in the owner's colour, with a white border (yellow and
+  /// thicker when [selected]) and its men ("10k").
   void _drawArmy(
     Canvas canvas,
     Army army,
@@ -133,12 +150,35 @@ class MapPainter extends CustomPainter {
     double s, {
     required bool selected,
   }) {
-    final count = army.units.values.fold(0, (sum, n) => sum + n);
+    _drawBadge(
+      canvas,
+      formatMen(troopCount(army.units)),
+      center,
+      s,
+      fill: color,
+      textColor: Colors.white,
+      // The white border keeps the box visible on roads and on city circles.
+      border: selected ? _selectionColor : Colors.white,
+      borderWidth: (selected ? 3 : 1.5) * s,
+    );
+  }
+
+  /// A small rounded box with [label] in it, centred on [center].
+  void _drawBadge(
+    Canvas canvas,
+    String label,
+    Offset center,
+    double s, {
+    required Color fill,
+    required Color textColor,
+    required Color border,
+    required double borderWidth,
+  }) {
     final text = TextPainter(
       text: TextSpan(
-        text: '$count',
+        text: label,
         style: TextStyle(
-          color: Colors.white,
+          color: textColor,
           fontSize: 10 * s,
           fontWeight: FontWeight.bold,
         ),
@@ -153,14 +193,13 @@ class MapPainter extends CustomPainter {
       ),
       Radius.circular(3 * s),
     );
-    canvas.drawRRect(box, Paint()..color = color);
-    // The white border keeps the box visible on roads and on city circles.
+    canvas.drawRRect(box, Paint()..color = fill);
     canvas.drawRRect(
       box,
       Paint()
-        ..color = selected ? _selectionColor : Colors.white
+        ..color = border
         ..style = PaintingStyle.stroke
-        ..strokeWidth = (selected ? 3 : 1.5) * s,
+        ..strokeWidth = borderWidth,
     );
     text.paint(canvas, center - Offset(text.width / 2, text.height / 2));
   }

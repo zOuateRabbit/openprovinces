@@ -22,7 +22,7 @@ void main() {
     expect(westmark.city.x, 0);
     expect(westmark.city.y, 50);
     expect(westmark.terrain, Terrain.plains);
-    expect(westmark.baseRecruitment, 5);
+    expect(westmark.baseRecruitment, 500);
     expect(westmark.isCapital, isTrue);
 
     expect(province('B').isCapital, isFalse); // missing in the file

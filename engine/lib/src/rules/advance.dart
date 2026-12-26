@@ -2,12 +2,13 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import 'capture.dart';
 import 'movement.dart';
+import 'recruitment.dart';
 
 /// The match after [elapsed] story time: every army has marched, the cities
-/// they entered are taken if free, and the clock has moved on. The state
-/// given is left unchanged.
+/// they entered are taken if free, provinces have recruited, and the clock
+/// has moved on. The state given is left unchanged.
 ///
-/// MVP: movement and capture. Recruitment, combat and morale join here one
+/// MVP: movement, capture and recruitment. Combat and morale join here one
 /// by one (step 9), processed as events in time order.
 GameState advance(GameState state, GameMap map, Duration elapsed) {
   if (map.id != state.mapId) {
@@ -28,5 +29,7 @@ GameState advance(GameState state, GameMap map, Duration elapsed) {
       next = captureIfFree(next, m.army, provinceId);
     }
   }
-  return next;
+
+  // 3. Every owned province recruits.
+  return recruit(next, map, elapsed);
 }

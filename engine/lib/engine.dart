@@ -16,3 +16,4 @@ export 'src/rules/new_game.dart';
 export 'src/rules/orders.dart';
 export 'src/rules/pathfinding.dart';
 export 'src/rules/position.dart';
+export 'src/rules/recruitment.dart';
