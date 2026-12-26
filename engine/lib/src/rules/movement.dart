@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../model/game_map.dart';
 import '../model/match_state.dart';
+import 'pathfinding.dart';
 
 /// Marching speed of each unit type on a normal road, in km per story day.
 /// (placeholder; later read from the era file)
@@ -17,6 +18,16 @@ double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
     slowest = math.min(slowest, speed);
   });
   return slowest;
+}
+
+/// Story days until [army] reaches the end of its path; 0 if not moving.
+double daysToArrive(Army army, GameMap map) {
+  if (!army.moving) return 0;
+  final road = map.road(army.roadId!);
+  final cost =
+      (1 - army.progress) * road.length / road.quality +
+      pathCost(map, army.path);
+  return cost / armySpeed(army); // (km / quality) / (km/day) = days
 }
 
 /// Moves [army] for [elapsed] story time along its road, then along the roads

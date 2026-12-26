@@ -12,5 +12,6 @@ export 'src/model/match_state.dart';
 export 'src/rules/advance.dart';
 export 'src/rules/movement.dart';
 export 'src/rules/new_game.dart';
+export 'src/rules/orders.dart';
 export 'src/rules/pathfinding.dart';
 export 'src/rules/position.dart';

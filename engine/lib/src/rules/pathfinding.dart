@@ -45,3 +45,10 @@ List<String>? findPath(GameMap map, String from, String to) {
   }
   return path.reversed.toList();
 }
+
+/// The cost of following [path] (road ids): the sum of length / quality,
+/// the same measure findPath minimises.
+double pathCost(GameMap map, List<String> path) => path.fold(0.0, (sum, id) {
+  final road = map.road(id);
+  return sum + road.length / road.quality;
+});
