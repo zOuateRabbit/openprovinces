@@ -7,7 +7,7 @@ import 'movement.dart';
 /// they entered are taken if free, and the clock has moved on. The state
 /// given is left unchanged.
 ///
-/// MVP: movement and capture. Production, combat and morale join here one
+/// MVP: movement and capture. Recruitment, combat and morale join here one
 /// by one (step 9), processed as events in time order.
 GameState advance(GameState state, GameMap map, Duration elapsed) {
   if (map.id != state.mapId) {

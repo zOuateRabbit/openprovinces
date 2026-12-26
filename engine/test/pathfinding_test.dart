@@ -35,7 +35,7 @@ void main() {
             name: id,
             city: const Point(0, 0),
             terrain: Terrain.plains,
-            baseProduction: 1,
+            baseRecruitment: 1,
           ),
       ],
       roads: [

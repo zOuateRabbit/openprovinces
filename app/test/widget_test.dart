@@ -72,11 +72,11 @@ void main() {
     await mouse.addPointer(location: topLeft + const Offset(2, 2));
     await mouse.moveTo(topLeft + layout.toScreen(map.province('C').city));
     await tester.pump();
-    expect(find.text('Production: 4/day'), findsOneWidget);
+    expect(find.text('Recruits: 4/day'), findsOneWidget);
     expect(find.text('Neutral'), findsOneWidget);
 
     await mouse.moveTo(topLeft + const Offset(2, 2)); // an empty corner
     await tester.pump();
-    expect(find.text('Production: 4/day'), findsNothing);
+    expect(find.text('Recruits: 4/day'), findsNothing);
   });
 }

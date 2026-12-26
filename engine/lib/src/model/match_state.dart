@@ -20,13 +20,13 @@ class ProvinceState {
   final String? ownerId; // null = neutral
   final String? previousOwnerId; // where a rebellion sends it back
   final double morale; // 0–100
-  final double production; // troops built up, not yet a whole unit
+  final double recruitment; // recruits gathered, not yet a whole man
 
   const ProvinceState({
     this.ownerId,
     this.previousOwnerId,
     this.morale = 100,
-    this.production = 0,
+    this.recruitment = 0,
   });
 }
 

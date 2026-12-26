@@ -42,5 +42,5 @@ Design done for the MVP; coding in progress. Steps:
    selecting an army and sending it to a city (turning back on a road),
    stop, route line, side panel. Later: bottom sheet on phones, events list,
    dashed routes, clicking a road to stop at a point
-9. The rest of the rules, one at a time: production, capture, combat, morale,
+9. The rest of the rules, one at a time: recruitment, capture, combat, morale,
    rebellion, then bots

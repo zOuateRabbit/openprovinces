@@ -28,7 +28,7 @@ class MapProvince {
   final String name;
   final Point city; // where troops appear and armies stand
   final Terrain terrain;
-  final double baseProduction; // troops per day, before multipliers
+  final double baseRecruitment; // recruits per day, before multipliers
   final bool isCapital;
 
   const MapProvince({
@@ -36,7 +36,7 @@ class MapProvince {
     required this.name,
     required this.city,
     required this.terrain,
-    required this.baseProduction,
+    required this.baseRecruitment,
     this.isCapital = false,
   });
 
@@ -45,7 +45,7 @@ class MapProvince {
     name: json['name'] as String,
     city: Point.fromJson(json['city'] as List<dynamic>),
     terrain: Terrain.values.byName(json['terrain'] as String),
-    baseProduction: (json['baseProduction'] as num).toDouble(),
+    baseRecruitment: (json['baseRecruitment'] as num).toDouble(),
     isCapital: json['isCapital'] as bool? ?? false,
   );
 }

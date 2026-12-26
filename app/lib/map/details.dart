@@ -55,7 +55,7 @@ class DetailLines extends StatelessWidget {
         _ownerLine(p),
         'Morale: ${state.provinces[p.id]!.morale.round()}',
         'Terrain: ${p.terrain.name}',
-        'Production: ${_number(p.baseProduction)}/day',
+        'Recruits: ${_number(p.baseRecruitment)}/day',
       ],
       Road r => [
         '${map.province(r.provinceA).name} – ${map.province(r.provinceB).name}',

@@ -2,11 +2,11 @@
   "id": "test-5",
   "name": "Test map (5 provinces)",
   "provinces": [
-    { "id": "A", "name": "Westmark",  "city": [0, 50],   "terrain": "plains", "baseProduction": 5, "isCapital": true },
-    { "id": "B", "name": "Northwood", "city": [50, 0],   "terrain": "forest", "baseProduction": 3 },
-    { "id": "C", "name": "Midvale",   "city": [50, 50],  "terrain": "hills",  "baseProduction": 4 },
-    { "id": "D", "name": "Southfen",  "city": [50, 100], "terrain": "plains", "baseProduction": 3 },
-    { "id": "E", "name": "Eastholm",  "city": [100, 50], "terrain": "plains", "baseProduction": 5, "isCapital": true }
+    { "id": "A", "name": "Westmark",  "city": [0, 50],   "terrain": "plains", "baseRecruitment": 5, "isCapital": true },
+    { "id": "B", "name": "Northwood", "city": [50, 0],   "terrain": "forest", "baseRecruitment": 3 },
+    { "id": "C", "name": "Midvale",   "city": [50, 50],  "terrain": "hills",  "baseRecruitment": 4 },
+    { "id": "D", "name": "Southfen",  "city": [50, 100], "terrain": "plains", "baseRecruitment": 3 },
+    { "id": "E", "name": "Eastholm",  "city": [100, 50], "terrain": "plains", "baseRecruitment": 5, "isCapital": true }
   ],
   "roads": [
     { "id": "r1", "from": "A", "to": "B", "points": [[0, 50], [50, 0]] },

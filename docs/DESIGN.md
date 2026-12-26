@@ -64,7 +64,7 @@ be balanced by playtesting.
 - Each province has a **terrain** (plains, hills, mountains, …) that gives
   defenders a bonus, and some are **capitals**, each the starting point of a
   nation.
-- Each province has a **base production** (troops per day), which
+- Each province has a **base recruitment** (men per day), which
   differs from one province to another.
 - The map is static: it is the same for every match played on it, and kept
   separate from the match's state.
@@ -79,6 +79,23 @@ be balanced by playtesting.
 
 ## 4. Armies and movement
 
+- **Two kinds of troops**:
+  - **Garrisons** belong to a city: each province holds a count of troops
+    per unit type. Recruits go there. A garrison defends its city and
+    never moves. On the map it is a small number at the city, not a
+    counter.
+  - **Armies** are the centrepiece: few, **named** ("1st Army", renamable),
+    listed by name in the panel. The player **raises** one in an own city by
+    taking troops from its garrison. Only armies move and attack.
+- **Army ↔ garrison**, explicit orders in an own city: **reinforce** (take
+  N troops from the garrison) and **leave a garrison** (drop N troops into
+  it). Armies **never merge automatically**: two armies in one city stay
+  separate (merging two armies may come later, as an order).
+- **Start**: each capital has a garrison of 10,000 infantry and a "1st
+  Army" of 10,000 infantry *(placeholders)*.
+- Later: **generals**. An army can have a general who buffs it (strength,
+  morale, maybe speed). A general captured or killed costs morale (the
+  army's or the nation's).
 - An army's position is the **province it is in or last left**, plus, when
   it is on a road, **which road** and a **progress** from 0 (that province's
   city) to 1 (the city at the other end). In a city, there is no road.
@@ -98,26 +115,44 @@ be balanced by playtesting.
 - An army moves at the **speed of its slowest unit type**. Each unit type has
   a speed in km/day (MVP: infantry 25 km/day *(placeholder)*; later in the
   era file).
+- **Big armies are slower**: speed × a size factor, full speed up to
+  20,000 men, then linearly slower down to half speed from 120,000 men
+  *(placeholders)*. Later: stop players from dodging it by splitting an army
+  in two, e.g. by counting all the armies of one player on the same road.
 - Each engine advance adds
   `elapsed time × army speed (km/day) × road quality / road length (km)` to the
   progress. The countdown ("arrives in 2 h 15") is computed from the
   progress left; nothing else is stored.
 - MVP: **infantry only**.
 
-## 5. Production
+## 5. Recruitment
 
-- Each owned province produces infantry every day:
-  `province base × (capital ? 3 : 1) × morale / 100` *(placeholder)*.
-- The **base production differs per province**, set in the map: rich and
-  poor provinces are worth fighting over differently.
-- Fractions add up until they make whole units: at 30 % morale, about one
-  unit every 3 hours.
-- New troops appear **in the province's city** and **join the army standing
-  there** (one stack per city), or form a new army if there is none.
+"Recruitment" is men joining the army. "Production" is kept for the
+economy (see Open questions).
+
+- Troops are counted in **men** (e.g. a garrison of 10,000 infantry), shown
+  short ("10k", "9.6k", "850"). Combat removes men, which lowers morale
+  until an army breaks and retreats.
+- Each owned province recruits infantry every day:
+  `province base × (own capital ? 3 : 1) × morale / 100 × (occupied ? 0.25
+  : 1)` *(placeholders)*. "Own capital" is the capital its owner picked: a
+  captured enemy capital recruits its base only. "Occupied" means an enemy
+  army stands in the city: it still recruits, with a strong malus.
+- The **base recruitment differs per province**, set in the map, in men per
+  day (e.g. 300 to 500 *(placeholders)*): rich and poor provinces are worth
+  fighting over differently.
+- **Continuous**: fractions add up and each man joins as soon as he is
+  whole, not once a day.
+- Recruits join the **province's garrison**. Neutral provinces don't
+  recruit.
 
 ## 6. Capture, morale and rebellion
 
-- An army in a province with **no enemy army** takes it.
+- An army entering a province takes it if it is **undefended**: no enemy
+  army standing in the city and no garrison (neutral provinces start with
+  none). Provinces passed through on the way are taken too. A defended
+  province needs combat first.
+- Its recruitment in progress is lost (reset to 0).
 - A newly taken province starts at **low morale** (e.g. 20 *(placeholder)*)
   that rises slowly towards a target: higher next to its owner's territory,
   lower with enemy armies nearby.
@@ -165,7 +200,7 @@ Chosen by the match creator:
 
 **Eras** (later): the same game in different periods, e.g. medieval
 (infantry, archers, cavalry…), Napoleonic (line infantry, artillery…),
-First World War. Only the **troops** change: the map, movement, production,
+First World War. Only the **troops** change: the map, movement, recruitment,
 morale and combat rules stay the same. An era is **data**, like a map: a file
 listing its unit types and their stats, so adding an era needs no code
 change. Each era also sets the **calendar's start date** (e.g. medieval
@@ -173,7 +208,7 @@ change. Each era also sets the **calendar's start date** (e.g. medieval
 
 An army holds a **count per unit type** (e.g. `{infantry: 80, archers: 40}`).
 The MVP uses this shape with a single type, `infantry`, so eras need no
-rewrite of armies, production or combat. How unit types fight each other is
+rewrite of armies, recruitment or combat. How unit types fight each other is
 designed with the first era that has several.
 
 ## 8b. Players and matches
@@ -331,7 +366,7 @@ class ProvinceState {
   String? ownerId;          // null = neutral
   String? previousOwnerId;  // where a rebellion sends it back
   double morale;            // 0–100
-  double production;        // troops built up, not yet a whole unit
+  double recruitment;       // recruits gathered, not yet a whole man
 }
 
 class Army {
@@ -357,7 +392,11 @@ class Battle {
 
 ## 11. Open questions
 
-- Combat, production and morale formulas: real numbers, by playtesting
+- Combat, recruitment and morale formulas: real numbers, by playtesting
+- Economy ("production"): Supremacy-like raw resources, or Civilization-like
+  yields per city (food, production for a build queue of units and
+  buildings, maybe money later). Leaning towards simple (Civ-like), for
+  phones. To discuss after combat
 - Score formula for time-limit victories
 - How Postgres stores a match: one row per province and army (fog of war by
   Row Level Security) or one JSON document per match (same as the save file)
