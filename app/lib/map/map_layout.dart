@@ -96,6 +96,28 @@ class MapLayout {
     return null;
   }
 
+  /// How close (pixels at zoom 1) to a counter's centre counts as on it.
+  static const armyHitRadius = 10.0;
+
+  /// Where [army]'s counter is drawn: at the top right of its city's circle,
+  /// or on its point on the road. The painter and armyAt both use this.
+  Offset armyCenter(Army army) {
+    final at = toScreen(positionOf(army, map));
+    if (army.roadId != null) return at;
+    return at + const Offset(1, -1) * radiusOf(map.province(army.provinceId));
+  }
+
+  /// The army whose counter is under [pos], or null. Later armies are drawn
+  /// on top, so they are tested first.
+  Army? armyAt(Offset pos, List<Army> armies) {
+    for (final army in armies.reversed) {
+      if ((armyCenter(army) - pos).distance <= armyHitRadius * symbolScale) {
+        return army;
+      }
+    }
+    return null;
+  }
+
   /// The road closest to [pos] if within [roadTolerance], or null.
   Road? roadAt(Offset pos) {
     Road? best;

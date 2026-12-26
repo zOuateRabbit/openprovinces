@@ -62,14 +62,9 @@ class MapPainter extends CustomPainter {
     }
 
     // 4. Armies, on top of everything: at the top right of their city's
-    //    circle, or centred on their point on the road.
+    //    circle, or centred on their point on the road (see armyCenter).
     for (final army in state.armies) {
-      final at = toScreen(positionOf(army, map));
-      final center = army.roadId == null
-          ? at +
-                const Offset(1, -1) *
-                    layout.radiusOf(map.province(army.provinceId))
-          : at;
+      final center = layout.armyCenter(army);
       _drawArmy(canvas, army, center, colorOf(state, army.ownerId), s);
     }
   }

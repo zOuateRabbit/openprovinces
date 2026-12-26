@@ -21,9 +21,13 @@ void main() {
   Future<GameController> newController(WidgetTester tester) async {
     final game = GameController(
       map: map,
+      playerId: 'p1',
       state: newGame(
         map: map,
-        players: const [Player(id: 'p1', name: 'Westmark', capitalId: 'A')],
+        players: const [
+          Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+          Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+        ],
         start: start,
       ),
       vsync: const TestVSync(),
@@ -63,6 +67,41 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     // 250 ms real × 24 = 6 story seconds, not 48.
     expect(game.state.gameTime, start.add(const Duration(seconds: 6)));
+  });
+
+  group('clickOn', () {
+    testWidgets('own army, then a city: it marches there, still selected', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]); // Westmark's army
+      expect(game.selectedArmy?.id, 'army-1');
+
+      game.clickOn(province: map.province('E'));
+      expect(game.selectedArmy?.roadId, 'r2');
+      expect(game.selectedArmy?.moving, isTrue);
+    });
+
+    testWidgets('enemy army, then a city: the city is selected, no order', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[1]); // Eastholm's army
+      expect(game.selectedArmy?.id, 'army-2');
+
+      game.clickOn(province: map.province('C'));
+      expect(game.selectedProvince?.id, 'C');
+      expect(game.selectedArmy, isNull);
+      expect(game.state.armies[1].moving, isFalse);
+    });
+
+    testWidgets('nothing: the selection is cleared', (tester) async {
+      final game = await newController(tester);
+      game.clickOn(province: map.province('C'));
+      game.clickOn();
+      expect(game.selectedProvince, isNull);
+      expect(game.selectedArmy, isNull);
+    });
   });
 
   test('formatStoryTime', () {

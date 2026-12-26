@@ -136,6 +136,17 @@ void main() {
     expect(army.progress, 0.5);
   });
 
+  group('destinationOf', () {
+    test('a marching army: the end of its last road', () {
+      final ordered = orderMove(game(), map, 'p1', 'army-1', 'E');
+      expect(destinationOf(westArmy(ordered), map), 'E');
+    });
+
+    test('an army in a city: that city', () {
+      expect(destinationOf(westArmy(game()), map), 'A');
+    });
+  });
+
   group('daysToArrive', () {
     test('Westmark to Eastholm: 100 km at 25 km/day', () {
       final ordered = orderMove(game(), map, 'p1', 'army-1', 'E');

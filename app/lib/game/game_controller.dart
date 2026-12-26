@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 class GameController extends ChangeNotifier {
   GameController({
     required this.map,
+    required this.playerId,
     // A private field set from a named parameter: callers still write
     // `state:` (Dart drops the underscore for the parameter's name).
     required this._state,
@@ -17,8 +18,42 @@ class GameController extends ChangeNotifier {
 
   final GameMap map;
 
+  /// The player at this screen. Later: from the login.
+  final String playerId;
+
   GameState _state;
   GameState get state => _state;
+
+  // What is selected, by id: armies are new objects after every frame, so
+  // the id is what stays the same. At most one of the two is set.
+  String? _selectedArmyId;
+  String? _selectedProvinceId;
+
+  Army? get selectedArmy =>
+      state.armies.where((a) => a.id == _selectedArmyId).firstOrNull;
+  MapProvince? get selectedProvince =>
+      _selectedProvinceId == null ? null : map.province(_selectedProvinceId!);
+
+  /// A click on the map: on [army], on [province], or on nothing.
+  void clickOn({Army? army, MapProvince? province}) {
+    final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
+    if (army != null) {
+      // Any army: select it (an enemy's only to read its details).
+      _selectedArmyId = army.id;
+      _selectedProvinceId = null;
+    } else if (province != null && mine != null) {
+      // A city while one of our armies is selected: march there at once.
+      // The army stays selected, so it can be redirected.
+      _state = orderMove(_state, map, playerId, mine.id, province.id);
+    } else if (province != null) {
+      _selectedArmyId = null;
+      _selectedProvinceId = province.id;
+    } else {
+      _selectedArmyId = null;
+      _selectedProvinceId = null;
+    }
+    notifyListeners();
+  }
 
   /// Speeds on offer. 1× = 1 story day per real hour; 1000× is for
   /// developers (a story day in about 4 s), hidden later.

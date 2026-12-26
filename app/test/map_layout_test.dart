@@ -72,6 +72,26 @@ void main() {
     });
   });
 
+  group('armyAt', () {
+    Army armyIn(String provinceId) => Army(
+      id: 'a',
+      ownerId: 'p1',
+      units: {'infantry': 10},
+      provinceId: provinceId,
+    );
+
+    test("finds a counter at the top right of its city's circle", () {
+      final layout = MapLayout(map, size);
+      // Westmark (36, 136), capital radius 14: counter at (50, 122).
+      expect(layout.armyAt(const Offset(50, 122), [armyIn('A')])?.id, 'a');
+    });
+
+    test("misses at the city's centre, 19.8 px from the counter", () {
+      final layout = MapLayout(map, size);
+      expect(layout.armyAt(const Offset(36, 136), [armyIn('A')]), isNull);
+    });
+  });
+
   group('roadAt', () {
     test('finds a road on it and near it', () {
       final layout = MapLayout(map, size);

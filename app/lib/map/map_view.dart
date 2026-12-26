@@ -1,25 +1,26 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/clock_bar.dart';
+import '../game/game_controller.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
 
 /// Shows a game in the graph view, filling the space it's given.
-/// Hovering (or tapping) a city or a road shows a card with its details.
+/// Hovering an army, a city or a road shows a card with its details;
+/// clicking selects, and gives orders to the selected army.
 class MapView extends StatefulWidget {
-  const MapView({super.key, required this.map, required this.state});
+  const MapView({super.key, required this.game});
 
-  final GameMap map;
-
-  /// The match on this map: owners and armies.
-  final GameState state;
+  /// The running game: map, state, selection and orders.
+  final GameController game;
 
   @override
   State<MapView> createState() => _MapViewState();
 }
 
 class _MapViewState extends State<MapView> {
-  /// What the pointer is on: a MapProvince, a Road, or null.
+  /// What the pointer is on: an Army, a MapProvince, a Road, or null.
   Object? _hovered;
 
   /// Where the pointer is, in pixels: the card is placed next to it.
@@ -34,11 +35,22 @@ class _MapViewState extends State<MapView> {
     super.dispose();
   }
 
-  void _pointAt(Size size, Offset pos) {
+  /// What is under [pos]: an Army, a MapProvince, a Road, or null.
+  /// Armies first: their counters are drawn on top of everything.
+  Object? _hitAt(Size size, Offset pos) {
     // Built now, so hit testing uses the current zoom and pan.
-    final layout = MapLayout.fromMatrix(widget.map, size, _transform.value);
-    // A city first: its circle is drawn on top of its road ends.
-    final hit = layout.provinceAt(pos) ?? layout.roadAt(pos);
+    final layout = MapLayout.fromMatrix(
+      widget.game.map,
+      size,
+      _transform.value,
+    );
+    return layout.armyAt(pos, widget.game.state.armies) ??
+        layout.provinceAt(pos) ??
+        layout.roadAt(pos);
+  }
+
+  void _hover(Size size, Offset pos) {
+    final hit = _hitAt(size, pos);
     if (hit == null && _hovered == null) return; // nothing changes
     setState(() {
       _hovered = hit;
@@ -46,24 +58,33 @@ class _MapViewState extends State<MapView> {
     });
   }
 
+  void _tap(Size size, Offset pos) {
+    final hit = _hitAt(size, pos);
+    widget.game.clickOn(
+      army: hit is Army ? hit : null,
+      province: hit is MapProvince ? hit : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final size = constraints.biggest;
+      final game = widget.game;
       // Keep the card on screen: in the right half, put it left of the
       // pointer; in the bottom half, above it.
       final onRight = _pointer.dx > size.width / 2;
       final onBottom = _pointer.dy > size.height / 2;
       return MouseRegion(
-        onHover: (e) => _pointAt(size, e.localPosition),
+        onHover: (e) => _hover(size, e.localPosition),
         onExit: (_) => setState(() => _hovered = null),
         child: GestureDetector(
-          onTapUp: (e) => _pointAt(size, e.localPosition), // touch screens
+          onTapUp: (e) => _tap(size, e.localPosition),
           child: Stack(
             children: [
               SizedBox.expand(
                 child: CustomPaint(
-                  painter: MapPainter(widget.map, widget.state, _transform),
+                  painter: MapPainter(game.map, game.state, _transform),
                 ),
               ),
               // Draws nothing: it only turns wheel, pinch and drag into the
@@ -84,8 +105,8 @@ class _MapViewState extends State<MapView> {
                   // the map and flicker.
                   child: IgnorePointer(
                     child: _InfoCard(
-                      map: widget.map,
-                      state: widget.state,
+                      map: game.map,
+                      state: game.state,
                       item: _hovered!,
                     ),
                   ),
@@ -98,7 +119,7 @@ class _MapViewState extends State<MapView> {
   );
 }
 
-/// The details of a province or a road.
+/// The details of an army, a province or a road.
 class _InfoCard extends StatelessWidget {
   const _InfoCard({required this.map, required this.state, required this.item});
 
@@ -106,17 +127,39 @@ class _InfoCard extends StatelessWidget {
   final GameState state;
   final Object item;
 
+  String _playerName(String id) =>
+      state.players.firstWhere((p) => p.id == id).name;
+
   /// "Owner: Westmark", or "Neutral".
   String _ownerLine(MapProvince p) {
     final ownerId = state.provinces[p.id]?.ownerId;
-    if (ownerId == null) return 'Neutral';
-    return 'Owner: ${state.players.firstWhere((pl) => pl.id == ownerId).name}';
+    return ownerId == null ? 'Neutral' : 'Owner: ${_playerName(ownerId)}';
   }
+
+  /// Story time when [a] arrives: now + daysToArrive.
+  DateTime _arrival(Army a) => state.gameTime.add(
+    Duration(
+      microseconds: (daysToArrive(a, map) * Duration.microsecondsPerDay)
+          .round(),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     // First line = title (bold), then the details.
     final lines = switch (item) {
+      Army a => [
+        'Army of ${_playerName(a.ownerId)}',
+        for (final MapEntry(key: type, value: n) in a.units.entries) '$n $type',
+        'Morale: ${a.morale.round()}',
+        if (a.moving)
+          'To ${map.province(destinationOf(a, map)).name}, '
+              'arrives ${formatStoryTime(_arrival(a))}'
+        else if (a.roadId != null)
+          'Stopped on the road'
+        else
+          'In ${map.province(a.provinceId).name}',
+      ],
       MapProvince p => [
         p.isCapital ? '${p.name} (capital)' : p.name,
         _ownerLine(p),

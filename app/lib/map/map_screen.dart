@@ -56,7 +56,12 @@ class _MapScreenState extends State<MapScreen>
       ],
     );
 
-    return GameController(map: map, state: state, vsync: this);
+    return GameController(
+      map: map,
+      playerId: 'p1', // you play Westmark
+      state: state,
+      vsync: this,
+    );
   }
 
   @override
@@ -78,7 +83,7 @@ class _MapScreenState extends State<MapScreen>
         (null, _) => const Center(child: CircularProgressIndicator()),
         (final GameController g, _) => ListenableBuilder(
           listenable: g, // rebuild the map on every change
-          builder: (context, _) => MapView(map: g.map, state: g.state),
+          builder: (context, _) => MapView(game: g),
         ),
       },
     );
