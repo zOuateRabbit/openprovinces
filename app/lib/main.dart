@@ -16,10 +16,7 @@ class OpenProvincesApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
       ),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('OpenProvinces')),
-        body: const MapScreen(),
-      ),
+      home: const MapScreen(),
     );
   }
 }

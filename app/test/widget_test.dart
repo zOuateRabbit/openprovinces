@@ -21,6 +21,7 @@ void main() {
 
     expect(find.text('OpenProvinces'), findsOneWidget);
     expect(find.byType(MapView), findsOneWidget);
+    expect(find.text('1 June 1914, 00:00'), findsOneWidget); // the clock
   });
 
   testWidgets('tapping a city shows its card, tapping nothing hides it', (

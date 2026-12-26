@@ -1,11 +1,13 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/clock_bar.dart';
+import '../game/game_controller.dart';
 import 'map_loader.dart';
 import 'map_view.dart';
 
 /// The game screen: for now, loads the test map, starts a test game on it
-/// and draws it.
+/// and runs it.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -13,14 +15,28 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
-  // Started once, when the screen is created, not on every rebuild: loads
-  // the map, then sets up the test game on it.
-  late final Future<(GameMap, GameState)> _game = _startTestGame();
+class _MapScreenState extends State<MapScreen>
+    with SingleTickerProviderStateMixin {
+  // SingleTickerProviderStateMixin gives `this` as the controller's vsync.
+  GameController? _game; // null while loading
+  Object? _error;
 
-  Future<(GameMap, GameState)> _startTestGame() async {
+  @override
+  void initState() {
+    super.initState();
+    _startTestGame().then(
+      (game) {
+        if (mounted) setState(() => _game = game);
+      },
+      onError: (Object e) {
+        if (mounted) setState(() => _error = e);
+      },
+    );
+  }
+
+  Future<GameController> _startTestGame() async {
     final map = await loadMap('test_map');
-    final state = newGame(
+    var state = newGame(
       map: map,
       players: const [
         Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
@@ -29,22 +45,41 @@ class _MapScreenState extends State<MapScreen> {
       start: DateTime.utc(1914, 6, 1), // placeholder until eras
       extraOwners: {'B': 'p1', 'D': 'p2'},
     );
-    return (map, state);
+
+    // TEMPORARY demo march (removed in step 8c, when orders exist): send
+    // Westmark's army towards Eastholm, so there is something to watch.
+    final path = findPath(map, 'A', 'E')!;
+    state = state.copyWith(
+      armies: [
+        state.armies[0].startRoad(path.first, path.sublist(1)),
+        state.armies[1],
+      ],
+    );
+
+    return GameController(map: map, state: state, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _game?.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<(GameMap, GameState)>(
-      future: _game,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final (map, state) = snapshot.data!; // a record, unpacked in one line
-        return MapView(map: map, state: state);
+    final game = _game;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('OpenProvinces'),
+        actions: [if (game != null) ClockBar(game: game)],
+      ),
+      body: switch ((game, _error)) {
+        (_, final Object e) => Center(child: Text('Error: $e')),
+        (null, _) => const Center(child: CircularProgressIndicator()),
+        (final GameController g, _) => ListenableBuilder(
+          listenable: g, // rebuild the map on every change
+          builder: (context, _) => MapView(map: g.map, state: g.state),
+        ),
       },
     );
   }
