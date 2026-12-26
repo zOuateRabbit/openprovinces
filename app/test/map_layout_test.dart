@@ -53,6 +53,25 @@ void main() {
     });
   });
 
+  group('zoom and pan', () {
+    // Zoom 2, shifted 100 px left and 50 px up.
+    MapLayout zoomed() =>
+        MapLayout(map, size, zoom: 2, pan: const Offset(-100, -50));
+
+    test('moves cities: base position × zoom + pan', () {
+      // Midvale: (136, 136) at zoom 1 -> (272 - 100, 272 - 50).
+      expect(zoomed().toScreen(province('C').city), const Offset(172, 222));
+    });
+
+    test('symbols grow by √zoom, and hit testing follows', () {
+      final layout = zoomed();
+      expect(layout.radiusOf(province('C')), closeTo(15.56, 0.01)); // 11 × √2
+      // 14 px from the centre: inside at zoom 2, outside at zoom 1.
+      expect(layout.provinceAt(const Offset(186, 222))?.id, 'C');
+      expect(MapLayout(map, size).provinceAt(const Offset(150, 136)), isNull);
+    });
+  });
+
   group('roadAt', () {
     test('finds a road on it and near it', () {
       final layout = MapLayout(map, size);

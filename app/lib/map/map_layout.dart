@@ -1,13 +1,19 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:engine/engine.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Where a map is drawn on a widget of a given size: converts km to
-/// pixels and finds which city or road is under a pixel.
+/// Where a map is drawn on a widget of a given size, at a given zoom and
+/// pan: converts km to pixels and finds which city or road is under a pixel.
 class MapLayout {
-  /// Fits [map] inside [size], keeping [margin] pixels free around it.
-  factory MapLayout(GameMap map, Size size) {
+  /// Fits [map] inside [size], keeping [margin] pixels free around it,
+  /// then zooms by [zoom] and shifts by [pan] pixels.
+  factory MapLayout(
+    GameMap map,
+    Size size, {
+    double zoom = 1,
+    Offset pan = Offset.zero,
+  }) {
     // The map's extent in km: the box around every point it contains.
     final points = [
       for (final p in map.provinces) p.city,
@@ -24,17 +30,44 @@ class MapLayout {
       (size.width - 2 * margin) / math.max(maxX - minX, 1),
       (size.height - 2 * margin) / math.max(maxY - minY, 1),
     );
-    return MapLayout._(map, minX, minY, scale);
+    return MapLayout._(map, minX, minY, scale, zoom, pan);
   }
 
-  MapLayout._(this.map, this._minX, this._minY, this.scale);
+  /// The layout for the zoom and pan held in an InteractiveViewer's matrix.
+  factory MapLayout.fromMatrix(GameMap map, Size size, Matrix4 m) {
+    final t = m.getTranslation();
+    return MapLayout(
+      map,
+      size,
+      zoom: m.getMaxScaleOnAxis(),
+      pan: Offset(t.x, t.y),
+    );
+  }
+
+  MapLayout._(
+    this.map,
+    this._minX,
+    this._minY,
+    this.scale,
+    this.zoom,
+    this.pan,
+  );
 
   final GameMap map;
   final double _minX;
   final double _minY;
 
-  /// Pixels per km.
+  /// Pixels per km at zoom 1 (the whole map fits).
   final double scale;
+
+  /// 1 = the whole map fits, up to 8.
+  final double zoom;
+
+  /// Pixels the zoomed map is shifted by.
+  final Offset pan;
+
+  /// How much symbols grow: by √zoom, so they grow slower than the map.
+  double get symbolScale => math.sqrt(zoom);
 
   /// Pixels kept free around the map: room for the names under the cities.
   static const margin = 36.0;
@@ -44,11 +77,16 @@ class MapLayout {
   /// How far (pixels) from a road the pointer can be and still "touch" it.
   static const roadTolerance = 6.0;
 
-  static double radiusOf(MapProvince p) =>
-      p.isCapital ? capitalRadius : cityRadius;
+  /// A city's circle radius in pixels: it depends on the zoom.
+  double radiusOf(MapProvince p) =>
+      (p.isCapital ? capitalRadius : cityRadius) * symbolScale;
 
+  /// Base position (zoom 1), zoomed and shifted: the same maths
+  /// InteractiveViewer uses, so its gestures and our drawing agree.
   Offset toScreen(Point p) =>
-      Offset(margin + (p.x - _minX) * scale, margin + (p.y - _minY) * scale);
+      Offset(margin + (p.x - _minX) * scale, margin + (p.y - _minY) * scale) *
+          zoom +
+      pan;
 
   /// The province whose city circle contains [pos], or null.
   MapProvince? provinceAt(Offset pos) {

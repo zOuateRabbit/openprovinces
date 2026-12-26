@@ -5,15 +5,21 @@ import 'map_layout.dart';
 
 /// Draws a map as a graph: roads as lines, cities as lettered circles.
 class MapPainter extends CustomPainter {
-  MapPainter(this.map);
+  // repaint: redraw on every zoom or pan step, without rebuilding widgets.
+  MapPainter(this.map, this.transform) : super(repaint: transform);
 
   final GameMap map;
 
+  /// Zoom and pan, from the gestures.
+  final TransformationController transform;
+
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Where everything goes on this widget (km -> pixels).
-    final layout = MapLayout(map, size);
+    // 1. Where everything goes on this widget (km -> pixels), at the
+    //    current zoom; symbols grow by s (√zoom).
+    final layout = MapLayout.fromMatrix(map, size, transform.value);
     final toScreen = layout.toScreen;
+    final s = layout.symbolScale;
 
     // 2. Roads first, so the cities are drawn on top of them.
     for (final road in map.roads) {
@@ -22,7 +28,7 @@ class MapPainter extends CustomPainter {
       final slow = road.quality < 1;
       final paint = Paint()
         ..color = slow ? Colors.grey.shade400 : Colors.grey.shade700
-        ..strokeWidth = slow ? 1.5 : 3
+        ..strokeWidth = (slow ? 1.5 : 3) * s
         ..style = PaintingStyle.stroke;
       final start = toScreen(road.points.first);
       final path = Path()..moveTo(start.dx, start.dy);
@@ -38,15 +44,15 @@ class MapPainter extends CustomPainter {
     final cityPaint = Paint()..color = Colors.indigo;
     final capitalRing = Paint()
       ..color = Colors.amber
-      ..strokeWidth = 3
+      ..strokeWidth = 3 * s
       ..style = PaintingStyle.stroke;
     for (final province in map.provinces) {
       final center = toScreen(province.city);
-      final radius = MapLayout.radiusOf(province);
+      final radius = layout.radiusOf(province);
       canvas.drawCircle(center, radius, cityPaint);
       if (province.isCapital) canvas.drawCircle(center, radius, capitalRing);
       _drawLetter(canvas, province.name[0], center, radius);
-      _drawName(canvas, province, center, radius);
+      _drawName(canvas, province, center, radius, s);
     }
   }
 
@@ -72,13 +78,14 @@ class MapPainter extends CustomPainter {
     MapProvince province,
     Offset center,
     double radius,
+    double s, // symbol scale
   ) {
     final label = TextPainter(
       text: TextSpan(
         text: province.name,
         style: TextStyle(
           color: Colors.black87,
-          fontSize: 12,
+          fontSize: 12 * s,
           fontWeight: province.isCapital ? FontWeight.bold : FontWeight.normal,
         ),
       ),
@@ -99,5 +106,6 @@ class MapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(MapPainter oldDelegate) => oldDelegate.map != map;
+  bool shouldRepaint(MapPainter oldDelegate) =>
+      oldDelegate.map != map || oldDelegate.transform != transform;
 }

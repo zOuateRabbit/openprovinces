@@ -22,7 +22,18 @@ class _MapViewState extends State<MapView> {
   /// Where the pointer is, in pixels: the card is placed next to it.
   Offset _pointer = Offset.zero;
 
-  void _pointAt(MapLayout layout, Offset pos) {
+  /// Zoom and pan: InteractiveViewer writes them, the painter reads them.
+  final _transform = TransformationController();
+
+  @override
+  void dispose() {
+    _transform.dispose(); // controllers must be released
+    super.dispose();
+  }
+
+  void _pointAt(Size size, Offset pos) {
+    // Built now, so hit testing uses the current zoom and pan.
+    final layout = MapLayout.fromMatrix(widget.map, size, _transform.value);
     // A city first: its circle is drawn on top of its road ends.
     final hit = layout.provinceAt(pos) ?? layout.roadAt(pos);
     if (hit == null && _hovered == null) return; // nothing changes
@@ -36,20 +47,27 @@ class _MapViewState extends State<MapView> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final size = constraints.biggest;
-      final layout = MapLayout(widget.map, size);
       // Keep the card on screen: in the right half, put it left of the
       // pointer; in the bottom half, above it.
       final onRight = _pointer.dx > size.width / 2;
       final onBottom = _pointer.dy > size.height / 2;
       return MouseRegion(
-        onHover: (e) => _pointAt(layout, e.localPosition),
+        onHover: (e) => _pointAt(size, e.localPosition),
         onExit: (_) => setState(() => _hovered = null),
         child: GestureDetector(
-          onTapUp: (e) => _pointAt(layout, e.localPosition), // touch screens
+          onTapUp: (e) => _pointAt(size, e.localPosition), // touch screens
           child: Stack(
             children: [
               SizedBox.expand(
-                child: CustomPaint(painter: MapPainter(widget.map)),
+                child: CustomPaint(painter: MapPainter(widget.map, _transform)),
+              ),
+              // Draws nothing: it only turns wheel, pinch and drag into the
+              // zoom/pan matrix inside _transform.
+              InteractiveViewer(
+                transformationController: _transform,
+                minScale: 1,
+                maxScale: 8,
+                child: SizedBox.fromSize(size: size),
               ),
               if (_hovered != null)
                 Positioned(
