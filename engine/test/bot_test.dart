@@ -141,6 +141,59 @@ void main() {
     });
   });
 
+  group('defend', () {
+    /// [state] with Westmark's 1st Army marching on Eastholm (by Midvale).
+    GameState attacked(GameState state) =>
+        orderMove(state, map, 'p1', 'army-1', 'E');
+
+    test('citiesAhead: the cities on its route, in order', () {
+      final army = attacked(game()).armies.first;
+      expect(citiesAhead(army, map), ['C', 'E']);
+      expect(citiesAhead(army.withStop(10), map), ['C']); // stops on r7
+      expect(citiesAhead(game().armies.first, map), isEmpty);
+    });
+
+    test('threatsTo: what marches on a city its garrison cannot hold', () {
+      expect(threatsTo(attacked(game()), map, 'p2'), {'E': 10000});
+      // 20,000 men × 1.25 hold it.
+      expect(threatsTo(attacked(game(garrison: 20000)), map, 'p2'), isEmpty);
+    });
+
+    test('an army in a threatened city stays', () {
+      final after = botOrders(attacked(game()), map, 'p2');
+      expect(eastArmy(after).moving, isFalse);
+    });
+
+    test('the nearest idle army comes to help', () {
+      // Eastholm's army in Northwood, its capital empty and attacked.
+      final start = attacked(game());
+      final state = start.copyWith(
+        armies: [start.armies[0], eastArmy(start).enterCity('B')],
+      );
+      final after = botOrders(state, map, 'p2');
+      expect(destinationOf(eastArmy(after), map), 'E');
+    });
+
+    test('a well-held city needs no help: the army expands', () {
+      // A beaten attacker (10,000 men at morale 10: worth 1,000) against a
+      // garrison of 1,000 (worth 1,250).
+      final start = attacked(game(garrison: 1000));
+      final state = start.copyWith(
+        armies: [start.armies[0].copyWith(morale: 10), eastArmy(start)],
+      );
+      expect(threatsTo(state, map, 'p2'), isEmpty);
+      expect(eastArmy(botOrders(state, map, 'p2')).moving, isTrue);
+    });
+
+    test('raising under threat: the bigger army stays home', () {
+      // 20,000 in the garrison hold, but the raise step first moves 16,000
+      // into the army: Eastholm is threatened again, and the army stays.
+      final after = botOrders(attacked(game(garrison: 20000)), map, 'p2');
+      expect(eastArmy(after).units, {'infantry': 26000});
+      expect(eastArmy(after).moving, isFalse);
+    });
+  });
+
   test('defenceOf: men × morale, with the city bonus if owned', () {
     final state = game(garrison: 10000);
     expect(defenceOf(state, map, 'C', 'p2'), 0); // neutral and empty

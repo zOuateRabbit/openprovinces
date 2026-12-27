@@ -470,7 +470,13 @@ Orders:
     terrain bonus if it has an owner. Every city its route passes through
     must pass the same test (or be its owner's): a defended city on the way
     would halt it. Otherwise it stays.
-  - Next: **defend** (an idle army goes back to a threatened city).
+  - **Defend**, before expanding: a city is **threatened** when the enemy
+    armies whose route enters it are stronger (men × morale) than its
+    garrison alone (with the city and terrain bonus). The bot's armies
+    standing in a threatened city stay there. If its garrison plus the
+    armies there or marching to it still can't match the threat, the
+    nearest idle army goes there: one per city per bot turn, the capital
+    first, then the biggest threat.
 
 ## 10. GameState (first version)
 
