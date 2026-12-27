@@ -1,6 +1,9 @@
+import '../model/events.dart';
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'battle.dart';
+import 'luck.dart';
 
 /// Morale a home province aims at. (placeholder)
 const homeMorale = 100.0;
@@ -68,6 +71,65 @@ GameState driftMorale(GameState state, GameMap map, Duration elapsed) {
     },
   );
 }
+
+/// Below this morale a captured province may rebel. (placeholder)
+const rebelMorale = 30.0;
+
+/// The morale a province has just after it rebels. (placeholder)
+const rebelledMorale = 50.0;
+
+/// The chance, from 0 to 1, that [provinceId] rebels at the next story
+/// midnight: (rebelMorale − morale) % for a captured province below
+/// [rebelMorale] with none of its owner's armies in the city; 0 otherwise
+/// (home provinces never rebel, nor a city being fought over).
+double rebelChance(GameState state, String provinceId) {
+  final province = state.provinces[provinceId]!;
+  final owner = province.ownerId;
+  if (owner == null || province.isHome) return 0;
+  if (province.morale >= rebelMorale) return 0;
+  if (battleIn(state, provinceId) != null) return 0;
+  final guarded = state.armies.any(
+    (a) => a.ownerId == owner && a.roadId == null && a.provinceId == provinceId,
+  );
+  return guarded ? 0 : (rebelMorale - province.morale) / 100;
+}
+
+/// [state] after the daily rebellion check at story midnight [at]: each
+/// province rolls against its [rebelChance]. A rebel province loses its
+/// garrison and recruits and goes back to its previous owner (neutral if
+/// it had none), at [rebelledMorale].
+GameState rebel(GameState state, DateTime at) {
+  final day = '${at.year}-${at.month}-${at.day}';
+  final rebels = [
+    for (final id in state.provinces.keys)
+      if (roll(state.randomSeed, 'rebel:$id:$day') < rebelChance(state, id)) id,
+  ];
+  if (rebels.isEmpty) return state;
+  return state
+      .copyWith(
+        provinces: {
+          ...state.provinces,
+          for (final id in rebels) id: _rebelled(state.provinces[id]!),
+        },
+      )
+      .withEvents([
+        for (final id in rebels)
+          ProvinceRebelled(
+            at,
+            id,
+            state.provinces[id]!.ownerId!,
+            state.provinces[id]!.previousOwnerId,
+          ),
+      ]);
+}
+
+/// [province] after it rebelled: back to its previous owner.
+ProvinceState _rebelled(ProvinceState province) => ProvinceState(
+  ownerId: province.previousOwnerId,
+  previousOwnerId: province.ownerId,
+  homeOwnerId: province.homeOwnerId,
+  morale: rebelledMorale,
+);
 
 /// [province] with its morale moved by at most [step] toward [target].
 ProvinceState _drifted(ProvinceState province, double? target, double step) {

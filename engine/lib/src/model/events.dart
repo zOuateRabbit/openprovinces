@@ -74,6 +74,20 @@ class ProvinceCaptured extends GameEvent {
   final String? previousOwnerId; // null: it was neutral
 }
 
+/// A captured city rose against its owner and went back to its previous
+/// owner, or neutral.
+class ProvinceRebelled extends GameEvent {
+  const ProvinceRebelled(
+    super.time,
+    super.provinceId,
+    this.fromOwnerId,
+    this.toOwnerId,
+  );
+
+  final String fromOwnerId; // the owner it rose against
+  final String? toOwnerId; // null: it went neutral
+}
+
 /// An army's morale broke: it left the battle for one of its owner's
 /// cities.
 class ArmyBroke extends GameEvent {

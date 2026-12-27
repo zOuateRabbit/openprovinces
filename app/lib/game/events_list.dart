@@ -49,6 +49,7 @@ String? actorOf(GameEvent e) => switch (e) {
   BattleStarted() || BattleDay() => null,
   BattleEnded(:final winnerId) => winnerId,
   ProvinceCaptured(:final ownerId) => ownerId,
+  ProvinceRebelled(:final toOwnerId) => toOwnerId,
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) => ownerId,
@@ -82,6 +83,11 @@ String eventText(GameState state, GameMap map, GameEvent e) {
       previousOwnerId == null
           ? '${player(ownerId)} took $at'
           : '${player(ownerId)} took $at from ${player(previousOwnerId)}',
+    ProvinceRebelled(:final fromOwnerId, :final toOwnerId) =>
+      toOwnerId == null
+          ? '$at rebelled against ${player(fromOwnerId)} and is free'
+          : '$at rebelled against ${player(fromOwnerId)}, '
+                'back to ${player(toOwnerId)}',
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
       "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',

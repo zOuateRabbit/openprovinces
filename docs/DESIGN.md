@@ -181,9 +181,14 @@ economy (see Open questions).
     in enemy land, 100 surrounded by its owner's provinces.
   - Either aims 20 lower *(placeholder)* while an enemy army stands in it,
     in a neighbouring city or on one of its roads.
-- Each day, a province below a threshold (e.g. 30 *(placeholder)*) may
-  **rebel**, with a chance that grows as morale falls. A rebel province goes
-  **back to its previous owner**. (Later: rebel armies, independence.)
+- At each story midnight, a captured province below 30 morale
+  *(placeholder)* may **rebel**: a chance of (30 − morale) % *(placeholder)*,
+  rolled with the match's seeded luck. A rebel province loses its garrison
+  and recruits and goes **back to its previous owner** (neutral if it had
+  none), at morale 50 *(placeholder)*. Event: "Southfen rebelled against
+  Westmark, back to Eastholm". (Later: rebel armies, independence.)
+  - No rebellion while one of the owner's armies stands in the city, while a
+    battle is fought in it, or in a home province.
 
 ## 7. Combat
 

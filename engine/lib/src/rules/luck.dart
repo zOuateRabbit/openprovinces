@@ -8,7 +8,12 @@ const luckMax = 1.2;
 /// Hand-written, not dart:math's Random: Random's sequence may change between
 /// Dart versions, and a replay or the server must give the same result
 /// forever. 32-bit maths only, so it is the same on the web too.
-double luck(int seed, String key) {
+double luck(int seed, String key) =>
+    luckMin + (luckMax - luckMin) * roll(seed, key);
+
+/// The match's dice for [key]: from 0 to 1, always the same for the same
+/// [seed] and [key]. `roll(seed, key) < p` happens with chance p.
+double roll(int seed, String key) {
   var h = 0x811c9dc5 ^ (seed & 0xffffffff); // FNV-1a hash of the key...
   for (final c in key.codeUnits) {
     h = _mul32(h ^ c, 0x01000193);
@@ -18,7 +23,7 @@ double luck(int seed, String key) {
   h ^= h >> 15;
   h = _mul32(h, 0x846ca68b);
   h ^= h >> 16;
-  return luckMin + (luckMax - luckMin) * h / 0xffffffff;
+  return h / 0xffffffff;
 }
 
 /// a × b kept to 32 bits, without products above 2^53 (exact on the web).

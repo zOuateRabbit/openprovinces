@@ -111,10 +111,126 @@ void main() {
       expect(after.provinces['C']!.morale, 30);
     });
 
-    test('advance drifts morale too', () {
+    test('advance drifts morale too (and nothing rebels above 30)', () {
       final state = withoutP2(captureC(game()));
       final after = advance(state, map, const Duration(days: 2));
       expect(after.provinces['C']!.morale, closeTo(30, 1e-9));
+    });
+  });
+
+  group('rebelChance', () {
+    test('captured, morale 20, unguarded: 10 % a day', () {
+      final state = withoutP2(captureC(game()));
+      expect(rebelChance(state, 'C'), closeTo(0.10, 1e-9));
+    });
+
+    test('at 30 or more: none', () {
+      final state = withoutP2(captureC(game(), morale: 30));
+      expect(rebelChance(state, 'C'), 0);
+    });
+
+    test("one of the owner's armies in the city: none", () {
+      final state = captureC(game());
+      final guarded = state.copyWith(armies: [state.armies[0].enterCity('C')]);
+      expect(rebelChance(guarded, 'C'), 0);
+    });
+
+    test('home provinces never rebel', () {
+      final state = game().copyWith(
+        provinces: {
+          ...game().provinces,
+          'B': game().provinces['B']!.copyWith(morale: 0),
+        },
+      );
+      expect(rebelChance(state, 'B'), 0);
+    });
+  });
+
+  group('rebel', () {
+    /// The first story midnight from the start on which [provinceId], at a
+    /// 30 % chance, rebels (rolled == true) or stays (rolled == false).
+    DateTime dayWhen(
+      GameState state,
+      String provinceId, {
+      required bool rolled,
+    }) {
+      for (var d = 1; d < 100; d++) {
+        final at = DateTime.utc(1914, 6, 1 + d);
+        final key = 'rebel:$provinceId:${at.year}-${at.month}-${at.day}';
+        if ((roll(state.randomSeed, key) < 0.29) == rolled) return at;
+      }
+      fail('no such day in 100');
+    }
+
+    test('a captured neutral city rebels: free again, garrison lost', () {
+      final captured = withoutP2(captureC(game(), morale: 0));
+      final state = captured.copyWith(
+        provinces: {
+          ...captured.provinces,
+          'C': captured.provinces['C']!.copyWith(
+            garrison: {'infantry': 500},
+            recruitment: 0.5,
+          ),
+        },
+      );
+      final at = dayWhen(state, 'C', rolled: true);
+      final after = rebel(state, at);
+      final midvale = after.provinces['C']!;
+      expect(midvale.ownerId, isNull);
+      expect(midvale.previousOwnerId, 'p1');
+      expect(midvale.morale, rebelledMorale);
+      expect(midvale.garrison, isEmpty);
+      expect(midvale.recruitment, 0);
+      final event = after.events.last as ProvinceRebelled;
+      expect(event.time, at);
+      expect(event.provinceId, 'C');
+      expect(event.fromOwnerId, 'p1');
+      expect(event.toOwnerId, isNull);
+    });
+
+    test('a captured enemy city goes back to its previous owner', () {
+      final start = withoutP2(game());
+      final taken = captureIfFree(start, start.armies[0], 'D');
+      final state = taken.copyWith(
+        provinces: {
+          ...taken.provinces,
+          'D': taken.provinces['D']!.copyWith(morale: 0),
+        },
+      );
+      final after = rebel(state, dayWhen(state, 'D', rolled: true));
+      expect(after.provinces['D']!.ownerId, 'p2');
+      expect(after.provinces['D']!.isHome, isTrue); // home again
+    });
+
+    test('an unlucky day: nothing happens', () {
+      final state = withoutP2(captureC(game(), morale: 0));
+      final after = rebel(state, dayWhen(state, 'C', rolled: false));
+      expect(after.provinces['C']!.ownerId, 'p1');
+      expect(after.events, state.events);
+    });
+
+    test('advance checks at story midnight', () {
+      final state = withoutP2(captureC(game(), morale: 0));
+      final at = dayWhen(state, 'C', rolled: true);
+      // Half an hour before that midnight, then one hour on.
+      final before = advance(
+        state,
+        map,
+        at.difference(state.gameTime) - const Duration(minutes: 30),
+      );
+      expect(before.provinces['C']!.ownerId, 'p1', reason: 'not yet');
+      final after = advance(
+        before.copyWith(
+          provinces: {
+            ...before.provinces,
+            'C': before.provinces['C']!.copyWith(morale: 0),
+          },
+        ),
+        map,
+        const Duration(hours: 1),
+      );
+      expect(after.provinces['C']!.ownerId, isNull);
+      expect(after.events.last, isA<ProvinceRebelled>());
     });
   });
 }

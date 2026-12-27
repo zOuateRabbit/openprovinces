@@ -68,8 +68,12 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    at once).
   next = fightBattles(startBattles(next), map);
 
-  // 4. Every owned province's morale drifts toward its target.
+  // 4. Every owned province's morale drifts toward its target; if the slice
+  //    crossed story midnight (at most one: slices are short), low-morale
+  //    provinces may rebel.
   next = driftMorale(next, map, elapsed);
+  final midnight = nextMidnight(before.gameTime);
+  if (!midnight.isAfter(next.gameTime)) next = rebel(next, midnight);
 
   // 5. Every owned province recruits.
   return recruit(next, map, elapsed);
