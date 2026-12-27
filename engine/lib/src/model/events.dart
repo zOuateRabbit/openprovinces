@@ -1,0 +1,106 @@
+/// Something that happened in a match, for the events list: what, where,
+/// who, and when (story time). The engine adds them as they happen; they
+/// stay in GameState.events for the whole match.
+///
+/// `sealed`: these are all the kinds there are, so a `switch` over a
+/// GameEvent must handle every one of them (the analyzer checks).
+sealed class GameEvent {
+  const GameEvent(this.time, this.provinceId);
+
+  final DateTime time;
+
+  /// The city it happened in or near: clicking the event selects it.
+  final String provinceId;
+}
+
+/// Enemies met in a city and started fighting.
+class BattleStarted extends GameEvent {
+  BattleStarted(super.time, super.provinceId, List<String> playerIds)
+    : playerIds = List.unmodifiable(playerIds);
+
+  /// The sides, the city's owner first if it fights.
+  final List<String> playerIds;
+}
+
+/// A battle's recap at story midnight: the men each side lost that day.
+class BattleDay extends GameEvent {
+  BattleDay(super.time, super.provinceId, this.day, Map<String, int> losses)
+    : losses = Map.unmodifiable(losses);
+
+  /// 1 for the battle's first (possibly short) day, then 2, 3...
+  final int day;
+  final Map<String, int> losses;
+}
+
+/// A battle is over: one side is left, or none.
+class BattleEnded extends GameEvent {
+  BattleEnded(
+    super.time,
+    super.provinceId,
+    this.winnerId,
+    Map<String, int> losses,
+  ) : losses = Map.unmodifiable(losses);
+
+  /// The side left standing, or null if nobody is.
+  final String? winnerId;
+
+  /// The men each side lost over the whole battle.
+  final Map<String, int> losses;
+}
+
+/// A city changed hands.
+class ProvinceCaptured extends GameEvent {
+  const ProvinceCaptured(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.previousOwnerId,
+  );
+
+  final String ownerId;
+  final String? previousOwnerId; // null: it was neutral
+}
+
+/// An army's morale broke: it left the battle for one of its owner's
+/// cities.
+class ArmyBroke extends GameEvent {
+  const ArmyBroke(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.armyName,
+    this.retreatToId,
+  );
+
+  final String ownerId;
+  final String armyName; // kept: the army may be gone when the event is read
+  final String retreatToId;
+}
+
+/// An army's morale broke with nowhere to go: it laid down its arms.
+class ArmySurrendered extends GameEvent {
+  const ArmySurrendered(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.armyName,
+    this.men,
+  );
+
+  final String ownerId;
+  final String armyName;
+  final int men;
+}
+
+/// An army fought to its last man.
+class ArmyDestroyed extends GameEvent {
+  const ArmyDestroyed(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.armyName,
+  );
+
+  final String ownerId;
+  final String armyName;
+}

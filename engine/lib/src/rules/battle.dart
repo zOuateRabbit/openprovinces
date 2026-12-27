@@ -1,10 +1,12 @@
 import 'dart:math';
 
+import '../model/events.dart';
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'capture.dart';
 import 'luck.dart';
+import 'movement.dart';
 import 'pathfinding.dart';
 
 const battleStep = Duration(hours: 1);
@@ -58,32 +60,69 @@ Set<String> sidesIn(GameState state, String provinceId) {
 /// none yet. Its first step is due at once.
 GameState startBattles(GameState state) {
   final fighting = {for (final b in state.battles) b.provinceId};
+  final now = state.gameTime;
   final started = [
     for (final provinceId in state.provinces.keys)
       if (!fighting.contains(provinceId) &&
           sidesIn(state, provinceId).length >= 2)
         Battle(
           provinceId: provinceId,
-          startedAt: state.gameTime,
-          nextStepAt: state.gameTime,
+          startedAt: now,
+          nextStepAt: now,
+          dayEndsAt: _nextMidnight(now),
         ),
   ];
   if (started.isEmpty) return state;
-  return state.copyWith(battles: [...state.battles, ...started]);
+  return state.copyWith(battles: [...state.battles, ...started]).withEvents([
+    for (final b in started)
+      BattleStarted(now, b.provinceId, sidesIn(state, b.provinceId).toList()),
+  ]);
 }
 
-/// [state] with every battle's steps fought up to the current story time.
+/// The story midnight after [time] (UTC).
+DateTime _nextMidnight(DateTime time) =>
+    DateTime.utc(time.year, time.month, time.day + 1);
+
+/// [state] with every battle's steps fought up to the current story time,
+/// and a recap at every story midnight passed.
 GameState fightBattles(GameState state, GameMap map) {
   var next = state;
   for (final provinceId in [for (final b in state.battles) b.provinceId]) {
     while (true) {
       final battle = battleIn(next, provinceId);
       if (battle == null || battle.nextStepAt.isAfter(next.gameTime)) break;
-      next = _step(next, map, battle);
+      // Midnight before this step: the day's recap first.
+      next = !battle.dayEndsAt.isAfter(battle.nextStepAt)
+          ? _endDay(next, battle)
+          : _step(next, map, battle);
     }
   }
   return next;
 }
+
+/// [state] with [battle]'s day closed: its recap, and a new day begun.
+GameState _endDay(GameState state, Battle battle) => state
+    .copyWith(
+      battles: [
+        for (final b in state.battles)
+          if (b.provinceId != battle.provinceId)
+            b
+          else
+            b.copyWith(
+              day: b.day + 1,
+              dayEndsAt: _nextMidnight(b.dayEndsAt),
+              lossesToday: const {},
+            ),
+      ],
+    )
+    .withEvents([
+      BattleDay(
+        battle.dayEndsAt,
+        battle.provinceId,
+        battle.day,
+        battle.lossesToday,
+      ),
+    ]);
 
 /// One hour of fighting in [battle]'s city.
 GameState _step(GameState state, GameMap map, Battle battle) {
@@ -137,6 +176,13 @@ GameState _step(GameState state, GameMap map, Battle battle) {
       next = _lose(next, id, t, shares[i]);
     }
   }
+  final at = battle.nextStepAt; // when this step happens
+  final events = <GameEvent>[
+    for (final a in state.armies)
+      if (troops.any((t) => t.armyId == a.id) &&
+          !next.armies.any((b) => b.id == a.id))
+        ArmyDestroyed(at, id, a.ownerId, a.name),
+  ];
 
   // 3. Armies whose morale broke leave the battle: they retreat to the
   //    nearest province of their own, or surrender if they have none.
@@ -146,22 +192,42 @@ GameState _step(GameState state, GameMap map, Battle battle) {
   ];
   for (final a in broken) {
     final path = _retreatPath(next, map, a);
+    // On a road: out of the battle.
+    final retreating = path == null
+        ? null
+        : a.startRoad(path.first, path.sublist(1));
     next = next.copyWith(
       armies: [
         for (final b in next.armies)
-          if (b.id != a.id)
-            b
-          else if (path != null)
-            a.startRoad(path.first, path.sublist(1)), // on a road: out of it
-        // no path: surrendered, gone
+          if (b.id != a.id) b else ?retreating, // none: surrendered, gone
       ],
     );
-    if (path == null) lost[a.ownerId] = lost[a.ownerId]! + troopCount(a.units);
+    if (retreating == null) {
+      lost[a.ownerId] = lost[a.ownerId]! + troopCount(a.units);
+      events.add(
+        ArmySurrendered(at, id, a.ownerId, a.name, troopCount(a.units)),
+      );
+    } else {
+      events.add(
+        ArmyBroke(at, id, a.ownerId, a.name, destinationOf(retreating, map)),
+      );
+    }
   }
+  next = next.withEvents(events);
 
   // 4. The battle goes on next hour, or ends with one side left.
   final going = sidesIn(next, id).length >= 2;
-  if (!going) next = _endBattle(next, id);
+  if (!going) {
+    next = next.withEvents([
+      BattleEnded(
+        at,
+        id,
+        sidesIn(next, id).singleOrNull,
+        _sum(battle.lossesTotal, lost),
+      ),
+    ]);
+    next = _endBattle(next, id, at);
+  }
   return next.copyWith(
     battles: [
       for (final b in next.battles)
@@ -177,16 +243,16 @@ GameState _step(GameState state, GameMap map, Battle battle) {
   );
 }
 
-/// [state] after the battle in [provinceId]'s city ended: the side left
-/// takes the city if it isn't theirs yet, and its armies that were only
-/// passing through go on along their route.
-GameState _endBattle(GameState state, String provinceId) {
+/// [state] after the battle in [provinceId]'s city ended (at story time
+/// [at]): the side left takes the city if it isn't theirs yet, and its
+/// armies that were only passing through go on along their route.
+GameState _endBattle(GameState state, String provinceId, DateTime at) {
   final standing = [
     for (final a in state.armies)
       if (a.roadId == null && a.provinceId == provinceId) a,
   ];
   if (standing.isEmpty) return state; // the garrison held, or nobody is left
-  final next = captureIfFree(state, standing.first, provinceId);
+  final next = captureIfFree(state, standing.first, provinceId, at: at);
   return next.copyWith(
     armies: [
       for (final a in next.armies)

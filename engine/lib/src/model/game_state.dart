@@ -1,3 +1,4 @@
+import 'events.dart';
 import 'match_settings.dart';
 import 'match_state.dart';
 
@@ -14,6 +15,10 @@ class GameState {
   final List<Battle> battles;
   final int nextArmyNumber; // the next army gets id "army-<n>": never reused
 
+  /// What happened so far in the match, oldest first (within one advance,
+  /// battle by battle).
+  final List<GameEvent> events;
+
   // Not `const`: the collections are copied into unmodifiable ones.
   GameState({
     required this.mapId,
@@ -25,10 +30,16 @@ class GameState {
     required List<Army> armies,
     required this.nextArmyNumber,
     List<Battle> battles = const [],
+    List<GameEvent> events = const [],
   }) : players = List.unmodifiable(players),
        provinces = Map.unmodifiable(provinces),
        armies = List.unmodifiable(armies),
-       battles = List.unmodifiable(battles);
+       battles = List.unmodifiable(battles),
+       events = List.unmodifiable(events);
+
+  /// This state with [happened] added at the end of [events].
+  GameState withEvents(List<GameEvent> happened) =>
+      happened.isEmpty ? this : copyWith(events: [...events, ...happened]);
 
   /// A copy of this state with the given fields changed. The map, settings
   /// and random seed never change during a match.
@@ -39,6 +50,7 @@ class GameState {
     List<Army>? armies,
     List<Battle>? battles,
     int? nextArmyNumber,
+    List<GameEvent>? events,
   }) => GameState(
     mapId: mapId,
     settings: settings,
@@ -49,5 +61,6 @@ class GameState {
     armies: armies ?? this.armies,
     battles: battles ?? this.battles,
     nextArmyNumber: nextArmyNumber ?? this.nextArmyNumber,
+    events: events ?? this.events,
   );
 }

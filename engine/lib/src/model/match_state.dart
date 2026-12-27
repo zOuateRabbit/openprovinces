@@ -138,12 +138,16 @@ class Battle {
   final DateTime nextStepAt; // story time of the next hourly step
   final Map<String, int> lossesToday; // men lost this story day, per player
   final Map<String, int> lossesTotal; // men lost since the start, per player
+  final int day; // 1 on the battle's first (story) day, then 2, 3...
+  final DateTime dayEndsAt; // the story midnight of the daily recap
 
   // Not `const`: the maps are copied into unmodifiable ones.
   Battle({
     required this.provinceId,
     required this.startedAt,
     required this.nextStepAt,
+    required this.dayEndsAt,
+    this.day = 1,
     Map<String, int> lossesToday = const {},
     Map<String, int> lossesTotal = const {},
   }) : lossesToday = Map.unmodifiable(lossesToday),
@@ -152,12 +156,16 @@ class Battle {
   /// A copy of this battle with the given fields changed.
   Battle copyWith({
     DateTime? nextStepAt,
+    DateTime? dayEndsAt,
+    int? day,
     Map<String, int>? lossesToday,
     Map<String, int>? lossesTotal,
   }) => Battle(
     provinceId: provinceId,
     startedAt: startedAt,
     nextStepAt: nextStepAt ?? this.nextStepAt,
+    dayEndsAt: dayEndsAt ?? this.dayEndsAt,
+    day: day ?? this.day,
     lossesToday: lossesToday ?? this.lossesToday,
     lossesTotal: lossesTotal ?? this.lossesTotal,
   );

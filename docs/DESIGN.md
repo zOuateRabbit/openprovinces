@@ -197,9 +197,13 @@ economy (see Open questions).
   morale cost (−10 *(placeholder)*).
 - The battle ends when one side is left. If it is an attacker, the city is
   now undefended and is captured as usual.
-- A battle adds up the losses of each side: a **recap** once per story day
-  and when it ends ("Day 2 at Midvale: you lost 2.4k, enemy lost 3.1k"),
-  for the events list.
+- A battle adds up the losses of each side: a **recap** at every **story
+  midnight** (the first day may be short) and when it ends ("Day 2 at
+  Midvale: you lost 2.4k, enemy lost 3.1k"), for the events list.
+- **Events** (kept in the game state for the whole match): battle
+  started, daily recap, battle ended (winner, total losses), city
+  captured, army broke (and where it retreats), surrendered, destroyed.
+  MVP: everyone sees every event; with fog of war, only their own.
 - Luck uses the match's **random seed**, so the same state and orders always
   give the same result (replays, tests, bots).
 - MVP timing: a battle starts at the end of the advance in which the armies

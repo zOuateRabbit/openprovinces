@@ -5,6 +5,7 @@
 /// lives in `src/`.
 library;
 
+export 'src/model/events.dart';
 export 'src/model/game_map.dart';
 export 'src/model/game_state.dart';
 export 'src/model/match_settings.dart';
