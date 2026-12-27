@@ -454,6 +454,23 @@ Orders:
 - **Bots (MVP)**: simple rules (e.g. defend the capital, attack the weakest
   neighbour, keep a reserve), one difficulty level. Personalities
   (aggressive, defensive…) later.
+  - In the engine (`engine/lib/src/bots/`), pure Dart:
+    `botOrders(state, map, playerId)` gives a bot's orders through the same
+    order functions as a human. It runs every 6 story hours
+    *(placeholder)*. Deterministic: any random choice uses the match's seeded
+    dice.
+  - **Raise**: a city with 2,000 men or more in its garrison *(placeholder)*,
+    not under attack, puts all but 20 % *(placeholder)* of them into an army:
+    the idle one standing there, or a new one.
+  - **Expand**: each idle army (in a city, not fighting, morale at least 50
+    *(placeholder)*) marches to the nearest city it can take: not its
+    owner's, not already another of its armies' target, and whose
+    defenders it outnumbers 1.5 times *(placeholder)*. Defence = men ×
+    morale of the garrison and armies in the city, times the city and
+    terrain bonus if it has an owner. Every city its route passes through
+    must pass the same test (or be its owner's): a defended city on the way
+    would halt it. Otherwise it stays.
+  - Next: **defend** (an idle army goes back to a threatened city).
 
 ## 10. GameState (first version)
 

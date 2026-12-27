@@ -1,0 +1,150 @@
+import 'package:engine/engine.dart';
+import 'package:test/test.dart';
+
+import 'helpers.dart';
+
+void main() {
+  final map = loadTestMap();
+
+  /// Westmark (p1, A) against the bot Eastholm (p2, E); every other city
+  /// neutral and empty. Each capital holds a 1st Army of 10,000 and a
+  /// garrison of [garrison].
+  GameState game({int garrison = 0}) => newGame(
+    map: map,
+    players: const [
+      Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+      Player(id: 'p2', name: 'Eastholm', capitalId: 'E', isBot: true),
+    ],
+    start: DateTime.utc(1914, 6, 1),
+    startingGarrison: garrison,
+  );
+
+  /// [state] with [id] given to Westmark, with [men] in its garrison.
+  GameState give(GameState state, String id, int men) => state.copyWith(
+    provinces: {
+      ...state.provinces,
+      id: ProvinceState(ownerId: 'p1', garrison: {'infantry': men}),
+    },
+  );
+
+  Army eastArmy(GameState state) =>
+      state.armies.firstWhere((a) => a.id == 'army-2');
+
+  group('expand', () {
+    test('an idle army marches to the nearest free city', () {
+      final after = botOrders(game(), map, 'p2');
+      expect(eastArmy(after).moving, isTrue);
+      expect(destinationOf(eastArmy(after), map), 'C'); // Midvale: 50 km
+    });
+
+    test('two armies never pick the same city', () {
+      final start = game();
+      final second = eastArmy(start).copyWith(id: 'army-3', name: '2nd Army');
+      final after = botOrders(
+        start.copyWith(armies: [...start.armies, second]),
+        map,
+        'p2',
+      );
+      final to = {
+        for (final a in after.armies)
+          if (a.ownerId == 'p2') destinationOf(a, map),
+      };
+      expect(to, {'C', 'B'}); // Midvale, then Northwood (70.7 km)
+    });
+
+    test('a weakly held enemy city is attacked', () {
+      // Midvale: Westmark's, 1,000 men. 1,000 × 1.25 × hills, × 1.5, is far
+      // below 10,000.
+      final after = botOrders(give(game(), 'C', 1000), map, 'p2');
+      expect(destinationOf(eastArmy(after), map), 'C');
+    });
+
+    test('a strongly held one is not', () {
+      var state = game();
+      for (final id in ['B', 'C', 'D']) {
+        state = give(state, id, 20000);
+      }
+      // Westmark itself: its 10,000-man army, × 1.25, × 1.5 > 10,000.
+      final after = botOrders(state, map, 'p2');
+      expect(eastArmy(after).moving, isFalse);
+    });
+
+    test('not through a strongly held city on the way', () {
+      // Westmark (A) left empty, but every way there crosses a city of
+      // 20,000 men.
+      var state = game();
+      state = state.copyWith(armies: [eastArmy(state)]);
+      for (final id in ['B', 'C', 'D']) {
+        state = give(state, id, 20000);
+      }
+      expect(defenceOf(state, map, 'A', 'p2'), 0);
+      final after = botOrders(state, map, 'p2');
+      expect(eastArmy(after).moving, isFalse);
+    });
+
+    test('through a weakly held one, it goes', () {
+      // Midvale (C) holds 100 men: the 1st Army takes it, the 2nd goes on
+      // through it to the empty Westmark.
+      var state = game();
+      final second = eastArmy(state).copyWith(id: 'army-3', name: '2nd Army');
+      state = state.copyWith(armies: [eastArmy(state), second]);
+      state = give(give(give(state, 'B', 20000), 'C', 100), 'D', 20000);
+      final after = botOrders(state, map, 'p2');
+      final to = [for (final a in after.armies) destinationOf(a, map)];
+      expect(to, ['C', 'A']);
+    });
+
+    test('a tired army rests first', () {
+      final start = game();
+      final tired = start.copyWith(
+        armies: [start.armies[0], eastArmy(start).copyWith(morale: 40)],
+      );
+      expect(eastArmy(botOrders(tired, map, 'p2')).moving, isFalse);
+    });
+
+    test('an army in a battle gets no order', () {
+      final start = game(garrison: 10000);
+      final state = startBattles(
+        start.copyWith(
+          armies: [start.armies[0].enterCity('E'), eastArmy(start)],
+        ),
+      );
+      expect(state.battles, isNotEmpty);
+      final after = botOrders(state, map, 'p2');
+      expect(eastArmy(after).moving, isFalse);
+      // Nor is an army raised from a city under attack.
+      expect(after.provinces['E']!.garrison, {'infantry': 10000});
+    });
+  });
+
+  group('raise', () {
+    test('a big garrison reinforces the idle army in the city', () {
+      final after = botOrders(game(garrison: 10000), map, 'p2');
+      expect(eastArmy(after).units, {'infantry': 18000});
+      expect(after.provinces['E']!.garrison, {'infantry': 2000}); // reserve
+      expect(eastArmy(after).moving, isTrue); // then it sets out
+    });
+
+    test('with no army there, it raises one', () {
+      final start = game(garrison: 10000);
+      final state = start.copyWith(armies: [start.armies[0]]);
+      final after = botOrders(state, map, 'p2');
+      final raised = after.armies.singleWhere((a) => a.ownerId == 'p2');
+      expect(raised.name, '1st Army');
+      expect(raised.units, {'infantry': 8000});
+      expect(after.provinces['E']!.garrison, {'infantry': 2000});
+    });
+
+    test('a small garrison stays', () {
+      final after = botOrders(game(garrison: 1999), map, 'p2');
+      expect(after.provinces['E']!.garrison, {'infantry': 1999});
+    });
+  });
+
+  test('defenceOf: men × morale, with the city bonus if owned', () {
+    final state = game(garrison: 10000);
+    expect(defenceOf(state, map, 'C', 'p2'), 0); // neutral and empty
+    // Eastholm against Westmark: 10,000 garrison + 10,000 army, × 1.25.
+    expect(defenceOf(state, map, 'E', 'p1'), 25000);
+  });
+}
