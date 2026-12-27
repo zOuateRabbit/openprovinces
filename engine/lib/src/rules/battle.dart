@@ -326,7 +326,7 @@ GameState _afterLosses(
     if (fought.roadId != null) {
       retreating = _turnBack(a, map);
     } else {
-      final path = _retreatPath(next, map, a);
+      final path = retreatPath(next, map, a);
       retreating = path == null
           ? null
           : a.startRoad(path.first, path.sublist(1)).withStop(null);
@@ -524,7 +524,7 @@ List<_Troop> _troopsIn(GameState state, Battle battle) {
 
 /// The way from [army]'s city to the nearest other province of its owner,
 /// by marching time, or null if it has none it can reach.
-List<String>? _retreatPath(GameState state, GameMap map, Army army) {
+List<String>? retreatPath(GameState state, GameMap map, Army army) {
   List<String>? best;
   var bestCost = double.infinity;
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {

@@ -2,8 +2,10 @@ import '../model/events.dart';
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'armies.dart';
 import 'battle.dart';
 import 'luck.dart';
+import 'movement.dart';
 
 /// Morale a home province aims at. (placeholder)
 const homeMorale = 100.0;
@@ -119,33 +121,76 @@ double rebelChance(GameState state, String provinceId) {
   return guarded ? 0 : (rebelMorale - province.morale) / 100;
 }
 
+/// The share of a rebel city's garrison that flees as an army; the rest is
+/// lost. (placeholder)
+const fleeShare = 0.5;
+
+/// The morale of the army that fled a rebel city: beaten, like an army
+/// that broke in battle. (placeholder)
+const fledMorale = 10.0;
+
 /// [state] after the daily rebellion check at story midnight [at]: each
-/// province rolls against its [rebelChance]. A rebel province loses its
-/// garrison and recruits and goes back to its previous owner (neutral if
-/// it had none), at [rebelledMorale].
-GameState rebel(GameState state, DateTime at) {
+/// province rolls against its [rebelChance]. A rebel province goes back to
+/// its previous owner (neutral if it had none), at [rebelledMorale], and
+/// loses its recruits and garrison: [fleeShare] of the garrison flees as
+/// an army to its owner's nearest city (lost too if there is none), the
+/// rest is lost.
+GameState rebel(GameState state, GameMap map, DateTime at) {
   final day = '${at.year}-${at.month}-${at.day}';
   final rebels = [
     for (final id in state.provinces.keys)
       if (roll(state.randomSeed, 'rebel:$id:$day') < rebelChance(state, id)) id,
   ];
-  if (rebels.isEmpty) return state;
-  return state
-      .copyWith(
-        provinces: {
-          ...state.provinces,
-          for (final id in rebels) id: _rebelled(state.provinces[id]!),
-        },
-      )
-      .withEvents([
-        for (final id in rebels)
-          ProvinceRebelled(
-            at,
-            id,
-            state.provinces[id]!.ownerId!,
-            state.provinces[id]!.previousOwnerId,
-          ),
-      ]);
+  var next = state;
+  for (final id in rebels) {
+    next = _rebelIn(next, map, id, at);
+  }
+  return next;
+}
+
+/// [state] after [provinceId] rebelled at [at] (see [rebel]).
+GameState _rebelIn(
+  GameState state,
+  GameMap map,
+  String provinceId,
+  DateTime at,
+) {
+  final province = state.provinces[provinceId]!;
+  final owner = province.ownerId!;
+  var next = state.copyWith(
+    provinces: {...state.provinces, provinceId: _rebelled(province)},
+  );
+
+  // The men who flee: an army leaving the city for the owner's nearest one.
+  final men = ((province.garrison['infantry'] ?? 0) * fleeShare).floor();
+  Army? fled = men == 0
+      ? null
+      : Army(
+          id: 'army-${next.nextArmyNumber}',
+          name: freeArmyName(next, owner),
+          ownerId: owner,
+          units: {'infantry': men}, // MVP: infantry only
+          provinceId: provinceId,
+          morale: fledMorale,
+        );
+  final path = fled == null ? null : retreatPath(next, map, fled);
+  fled = path == null ? null : fled!.startRoad(path.first, path.sublist(1));
+  if (fled != null) {
+    next = next.copyWith(
+      armies: [...next.armies, fled],
+      nextArmyNumber: next.nextArmyNumber + 1,
+    );
+  }
+  return next.withEvents([
+    ProvinceRebelled(
+      at,
+      provinceId,
+      owner,
+      province.previousOwnerId,
+      fledMen: fled == null ? 0 : men,
+      fledToId: fled == null ? null : destinationOf(fled, map),
+    ),
+  ]);
 }
 
 /// [province] after it rebelled: back to its previous owner.

@@ -83,11 +83,19 @@ String eventText(GameState state, GameMap map, GameEvent e) {
       previousOwnerId == null
           ? '${player(ownerId)} took $at'
           : '${player(ownerId)} took $at from ${player(previousOwnerId)}',
-    ProvinceRebelled(:final fromOwnerId, :final toOwnerId) =>
-      toOwnerId == null
-          ? '$at rebelled against ${player(fromOwnerId)} and is free'
-          : '$at rebelled against ${player(fromOwnerId)}, '
-                'back to ${player(toOwnerId)}',
+    ProvinceRebelled(
+      :final fromOwnerId,
+      :final toOwnerId,
+      :final fledMen,
+      :final fledToId,
+    ) =>
+      (toOwnerId == null
+              ? '$at rebelled against ${player(fromOwnerId)} and is free'
+              : '$at rebelled against ${player(fromOwnerId)}, '
+                    'back to ${player(toOwnerId)}') +
+          (fledToId == null
+              ? ''
+              : '; ${formatMen(fledMen)} men fled to ${city(fledToId)}'),
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
       "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',

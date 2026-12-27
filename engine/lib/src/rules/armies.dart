@@ -14,7 +14,7 @@ GameState raiseArmy(
   _checkMen(men, province.garrison['infantry'] ?? 0, 'the garrison');
   final army = Army(
     id: 'army-${state.nextArmyNumber}',
-    name: _freeName(state, playerId),
+    name: freeArmyName(state, playerId),
     ownerId: playerId,
     units: {'infantry': men}, // MVP: infantry only
     provinceId: provinceId,
@@ -125,7 +125,7 @@ GameState _replace(
 );
 
 /// The first of "1st Army", "2nd Army"... that [playerId] doesn't use.
-String _freeName(GameState state, String playerId) {
+String freeArmyName(GameState state, String playerId) {
   final used = {
     for (final a in state.armies)
       if (a.ownerId == playerId) a.name,

@@ -75,17 +75,24 @@ class ProvinceCaptured extends GameEvent {
 }
 
 /// A captured city rose against its owner and went back to its previous
-/// owner, or neutral.
+/// owner, or neutral. Part of its garrison may have fled.
 class ProvinceRebelled extends GameEvent {
   const ProvinceRebelled(
     super.time,
     super.provinceId,
     this.fromOwnerId,
-    this.toOwnerId,
-  );
+    this.toOwnerId, {
+    this.fledMen = 0,
+    this.fledToId,
+  });
 
   final String fromOwnerId; // the owner it rose against
   final String? toOwnerId; // null: it went neutral
+
+  /// The garrison's men who fled as an army, toward [fledToId] (one of
+  /// [fromOwnerId]'s cities); 0 if none did.
+  final int fledMen;
+  final String? fledToId;
 }
 
 /// An army's morale broke: it left the battle for one of its owner's

@@ -74,7 +74,7 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    may rebel.
   next = restArmies(driftMorale(next, map, elapsed), elapsed);
   final midnight = nextMidnight(before.gameTime);
-  if (!midnight.isAfter(next.gameTime)) next = rebel(next, midnight);
+  if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 
   // 5. Every owned province recruits.
   return recruit(next, map, elapsed);

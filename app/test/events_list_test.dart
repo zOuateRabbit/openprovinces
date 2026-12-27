@@ -59,6 +59,13 @@ void main() {
       text(ProvinceRebelled(noon, 'C', 'p1', null)),
       'Midvale rebelled against Westmark and is free',
     );
+    expect(
+      text(
+        ProvinceRebelled(noon, 'C', 'p1', null, fledMen: 1200, fledToId: 'B'),
+      ),
+      'Midvale rebelled against Westmark and is free; '
+      '1.2k men fled to Northwood',
+    );
   });
 
   test('eventText: one line per kind of event', () {

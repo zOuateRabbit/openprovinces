@@ -219,13 +219,13 @@ void main() {
         provinces: {
           ...captured.provinces,
           'C': captured.provinces['C']!.copyWith(
-            garrison: {'infantry': 500},
+            garrison: {'infantry': 501},
             recruitment: 0.5,
           ),
         },
       );
       final at = dayWhen(state, 'C', rolled: true);
-      final after = rebel(state, at);
+      final after = rebel(state, map, at);
       final midvale = after.provinces['C']!;
       expect(midvale.ownerId, isNull);
       expect(midvale.previousOwnerId, 'p1');
@@ -239,6 +239,52 @@ void main() {
       expect(event.toOwnerId, isNull);
     });
 
+    test('half the garrison flees to the nearest own city, beaten', () {
+      final captured = withoutP2(captureC(game(), morale: 0));
+      final state = captured.copyWith(
+        provinces: {
+          ...captured.provinces,
+          'C': captured.provinces['C']!.copyWith(garrison: {'infantry': 501}),
+        },
+      );
+      final after = rebel(state, map, dayWhen(state, 'C', rolled: true));
+      final fled = after.armies.last;
+      expect(after.armies, hasLength(state.armies.length + 1));
+      expect(fled.id, 'army-${state.nextArmyNumber}');
+      expect(after.nextArmyNumber, state.nextArmyNumber + 1);
+      expect(fled.name, '2nd Army'); // Westmark already has a 1st
+      expect(fled.ownerId, 'p1');
+      expect(fled.units, {'infantry': 250}); // half, rounded down
+      expect(fled.morale, fledMorale);
+      expect(fled.provinceId, 'C');
+      expect(fled.moving, isTrue);
+      // Westmark (A) and Northwood (B) are both a day away: either will do.
+      final to = destinationOf(fled, map);
+      expect(to, anyOf('A', 'B'));
+      final event = after.events.last as ProvinceRebelled;
+      expect(event.fledMen, 250);
+      expect(event.fledToId, to);
+    });
+
+    test('no own city to flee to: the whole garrison is lost', () {
+      // Westmark holds only Midvale.
+      final captured = withoutP2(captureC(game(), morale: 0));
+      final state = captured.copyWith(
+        armies: const [],
+        provinces: {
+          for (final MapEntry(key: id, value: p) in captured.provinces.entries)
+            id: id == 'C'
+                ? p.copyWith(garrison: {'infantry': 500})
+                : ProvinceState(),
+        },
+      );
+      final after = rebel(state, map, dayWhen(state, 'C', rolled: true));
+      expect(after.armies, isEmpty);
+      final event = after.events.last as ProvinceRebelled;
+      expect(event.fledMen, 0);
+      expect(event.fledToId, isNull);
+    });
+
     test('a captured enemy city goes back to its previous owner', () {
       final start = withoutP2(game());
       final taken = captureIfFree(start, start.armies[0], 'D');
@@ -248,14 +294,14 @@ void main() {
           'D': taken.provinces['D']!.copyWith(morale: 0),
         },
       );
-      final after = rebel(state, dayWhen(state, 'D', rolled: true));
+      final after = rebel(state, map, dayWhen(state, 'D', rolled: true));
       expect(after.provinces['D']!.ownerId, 'p2');
       expect(after.provinces['D']!.isHome, isTrue); // home again
     });
 
     test('an unlucky day: nothing happens', () {
       final state = withoutP2(captureC(game(), morale: 0));
-      final after = rebel(state, dayWhen(state, 'C', rolled: false));
+      final after = rebel(state, map, dayWhen(state, 'C', rolled: false));
       expect(after.provinces['C']!.ownerId, 'p1');
       expect(after.events, state.events);
     });

@@ -183,10 +183,18 @@ economy (see Open questions).
     in a neighbouring city or on one of its roads.
 - At each story midnight, a captured province below 30 morale
   *(placeholder)* may **rebel**: a chance of (30 − morale) % *(placeholder)*,
-  rolled with the match's seeded luck. A rebel province loses its garrison
-  and recruits and goes **back to its previous owner** (neutral if it had
-  none), at morale 50 *(placeholder)*. Event: "Southfen rebelled against
-  Westmark, back to Eastholm". (Later: rebel armies, independence.)
+  rolled with the match's seeded luck. A rebel province loses its recruits
+  and goes **back to its previous owner** (neutral if it had none), at
+  morale 50 *(placeholder)*. Half its garrison *(placeholder)* **flees** as
+  a new army of its owner, beaten (morale 10 *(placeholder)*), to the
+  owner's nearest city; the rest is lost (all of it if the owner has no
+  city to flee to). Event: "Southfen rebelled against Westmark, back to
+  Eastholm; 1.2k men fled to Westmark". (Later: rebel armies,
+  independence.)
+  - *Later*: who a rebel city goes to should depend on several criteria:
+    back to its previous owner, or staying a **rebel city** that belongs to
+    no one, with a fixed rebel garrison (it doesn't recruit) that must be
+    attacked to be taken back.
   - No rebellion while one of the owner's armies stands in the city, while a
     battle is fought in it, or in a home province.
 - The province panel shows "Owner: Westmark (conquered)", "Morale: 20,
