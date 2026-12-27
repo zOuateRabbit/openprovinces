@@ -5,18 +5,25 @@
 /// `sealed`: these are all the kinds there are, so a `switch` over a
 /// GameEvent must handle every one of them (the analyzer checks).
 sealed class GameEvent {
-  const GameEvent(this.time, this.provinceId);
+  const GameEvent(this.time, this.provinceId, {this.roadId});
 
   final DateTime time;
 
   /// The city it happened in or near: clicking the event selects it.
   final String provinceId;
+
+  /// The road it happened on (near [provinceId]), or null: in the city.
+  final String? roadId;
 }
 
-/// Enemies met in a city and started fighting.
+/// Enemies met in a city, or on a road, and started fighting.
 class BattleStarted extends GameEvent {
-  BattleStarted(super.time, super.provinceId, List<String> playerIds)
-    : playerIds = List.unmodifiable(playerIds);
+  BattleStarted(
+    super.time,
+    super.provinceId,
+    List<String> playerIds, {
+    super.roadId,
+  }) : playerIds = List.unmodifiable(playerIds);
 
   /// The sides, the city's owner first if it fights.
   final List<String> playerIds;
@@ -24,8 +31,13 @@ class BattleStarted extends GameEvent {
 
 /// A battle's recap at story midnight: the men each side lost that day.
 class BattleDay extends GameEvent {
-  BattleDay(super.time, super.provinceId, this.day, Map<String, int> losses)
-    : losses = Map.unmodifiable(losses);
+  BattleDay(
+    super.time,
+    super.provinceId,
+    this.day,
+    Map<String, int> losses, {
+    super.roadId,
+  }) : losses = Map.unmodifiable(losses);
 
   /// 1 for the battle's first (possibly short) day, then 2, 3...
   final int day;
@@ -38,8 +50,9 @@ class BattleEnded extends GameEvent {
     super.time,
     super.provinceId,
     this.winnerId,
-    Map<String, int> losses,
-  ) : losses = Map.unmodifiable(losses);
+    Map<String, int> losses, {
+    super.roadId,
+  }) : losses = Map.unmodifiable(losses);
 
   /// The side left standing, or null if nobody is.
   final String? winnerId;
@@ -69,8 +82,9 @@ class ArmyBroke extends GameEvent {
     super.provinceId,
     this.ownerId,
     this.armyName,
-    this.retreatToId,
-  );
+    this.retreatToId, {
+    super.roadId,
+  });
 
   final String ownerId;
   final String armyName; // kept: the army may be gone when the event is read
@@ -98,8 +112,9 @@ class ArmyDestroyed extends GameEvent {
     super.time,
     super.provinceId,
     this.ownerId,
-    this.armyName,
-  );
+    this.armyName, {
+    super.roadId,
+  });
 
   final String ownerId;
   final String armyName;

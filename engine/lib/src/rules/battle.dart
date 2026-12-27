@@ -137,6 +137,7 @@ GameState _endDay(GameState state, Battle battle) =>
         battle.provinceId,
         battle.day,
         battle.lossesToday,
+        roadId: battle.roadId,
       ),
     ]);
 
@@ -265,7 +266,11 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
     final men = min(due, troopCount(army.units));
     lost[army.ownerId] = (lost[army.ownerId] ?? 0) + men;
     final left = troopCount(army.units) - men;
-    if (left == 0) events.add(ArmyDestroyed(t, id, army.ownerId, army.name));
+    if (left == 0) {
+      events.add(
+        ArmyDestroyed(t, id, army.ownerId, army.name, roadId: battle.roadId),
+      );
+    }
     next = next.copyWith(
       armies: [
         for (final a in next.armies)
@@ -338,7 +343,14 @@ GameState _afterLosses(
       events.add(ArmySurrendered(t, id, a.ownerId, a.name, men));
     } else {
       events.add(
-        ArmyBroke(t, id, a.ownerId, a.name, destinationOf(retreating, map)),
+        ArmyBroke(
+          t,
+          id,
+          a.ownerId,
+          a.name,
+          destinationOf(retreating, map),
+          roadId: fought.roadId,
+        ),
       );
     }
   }
@@ -358,7 +370,13 @@ GameState _afterLosses(
   final sides = {for (final troop in troops) troop.ownerId};
   if (sides.length < 2) {
     next = next.withEvents([
-      BattleEnded(t, id, sides.singleOrNull, battle.lossesTotal),
+      BattleEnded(
+        t,
+        id,
+        sides.singleOrNull,
+        battle.lossesTotal,
+        roadId: battle.roadId,
+      ),
     ]);
     next = battle.roadId == null
         ? _endBattle(next, id, t)

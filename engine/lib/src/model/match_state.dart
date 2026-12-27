@@ -221,6 +221,8 @@ class Battle {
 
   /// A copy of this battle with the given fields changed.
   Battle copyWith({
+    List<String>? armyIds,
+    List<String>? haltedIds,
     DateTime? nextStepAt,
     DateTime? stepStartedAt,
     Map<String, PlannedLoss>? plan,
@@ -233,8 +235,8 @@ class Battle {
     provinceId: provinceId,
     roadId: roadId,
     atKm: atKm,
-    armyIds: armyIds,
-    haltedIds: haltedIds,
+    armyIds: armyIds ?? this.armyIds,
+    haltedIds: haltedIds ?? this.haltedIds,
     startedAt: startedAt,
     nextStepAt: nextStepAt ?? this.nextStepAt,
     stepStartedAt: stepStartedAt ?? this.stepStartedAt,

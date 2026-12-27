@@ -140,6 +140,55 @@ void main() {
     });
   });
 
+  group('joining', () {
+    /// Westmark and Eastholm fighting halfway along r7, with [joiner] then
+    /// set off from its start, and [hours] story hours later.
+    GameState joinedBy(Army joiner, int hours0) {
+      var state = hours(game([onR7('w', 'p1', 'C'), onR7('e', 'p2', 'E')]), 24);
+      state = state.copyWith(armies: [...state.armies, joiner]);
+      return hours(state, hours0);
+    }
+
+    test('a friend marching up stops within its reach of the spot', () {
+      final state = joinedBy(onR7('w2', 'p1', 'C'), 24);
+      final battle = state.battles.single;
+      expect(battle.armyIds, ['w', 'e', 'w2']);
+      expect(battle.haltedIds, contains('w2')); // marches on afterwards
+      final w2 = army(state, 'w2');
+      expect(w2.moving, isFalse);
+      expect(battle.atKm - km(w2), closeTo(roadReachKm(10000), 1e-6));
+      expect(battle.plan.keys, contains('w2')); // fighting, planned in
+    });
+
+    test('a third player joins as a third side', () {
+      final state = joinedBy(onR7('t', 'p3', 'C', men: 5000), 24);
+      final battle = state.battles.single;
+      expect(battle.armyIds, contains('t'));
+      expect(
+        battleSides(state, battle).map((s) => s.playerId),
+        containsAll(['p1', 'p2', 'p3']),
+      );
+    });
+
+    test('an army moving away from the spot does not join', () {
+      // Starts 2 km from the spot, marching back to Midvale.
+      final state = joinedBy(
+        onR7('w2', 'p1', 'E', progress: 1 - 23 / r7.length),
+        2,
+      );
+      expect(state.battles.single.armyIds, isNot(contains('w2')));
+      expect(army(state, 'w2').moving, isTrue);
+    });
+
+    test('road battle events name the road', () {
+      final state = hours(
+        game([onR7('w', 'p1', 'C'), onR7('e', 'p2', 'E')]),
+        24,
+      );
+      expect(state.events.whereType<BattleStarted>().single.roadId, 'r7');
+    });
+  });
+
   group('end of a road battle', () {
     /// [state] advanced hour by hour until its battle is over (at most 10
     /// days).

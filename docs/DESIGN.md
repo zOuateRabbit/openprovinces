@@ -257,8 +257,12 @@ display next):
 - A **broken** army **turns back the way it came**, toward the city it
   left. When the battle ends, the armies it stopped on their way **march
   on** along their route; armies that were standing stay.
-- Any army reaching a road battle's spot on that road (friend or enemy)
-  **stops and joins** it (next).
+- Any army on a road battle's road (friend or enemy, a third player too)
+  **stops and joins** it at the exact moment the battle's spot comes
+  within its own reach (built). If it was marching, it marches on after
+  the battle; the hour is planned again from that moment, with it.
+- Road battle events carry their road, so the events list can say "near
+  Midvale" (display: next).
 
 **Later**:
 
