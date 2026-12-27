@@ -193,11 +193,11 @@ GameState _rebelIn(
   ]);
 }
 
-/// [province] after it rebelled: back to its previous owner.
-ProvinceState _rebelled(ProvinceState province) => ProvinceState(
+/// [province] after it rebelled: back to its previous owner, its buildings
+/// damaged.
+ProvinceState _rebelled(ProvinceState province) => province.takenBy(
   ownerId: province.previousOwnerId,
   previousOwnerId: province.ownerId,
-  homeOwnerId: province.homeOwnerId,
   morale: rebelledMorale,
 );
 

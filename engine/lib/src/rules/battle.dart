@@ -4,6 +4,7 @@ import '../model/events.dart';
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'buildings.dart';
 import 'capture.dart';
 import 'luck.dart';
 import 'movement.dart';
@@ -168,7 +169,7 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
         ? 1.0
         : battle.roadId != null
         ? roadBonus
-        : cityBonus * terrainBonus[map.province(battle.provinceId).terrain]!;
+        : cityDefenceBonus(state, map, battle.provinceId);
     final roll = luck(
       state.randomSeed,
       '$id|${t.microsecondsSinceEpoch}|$side',

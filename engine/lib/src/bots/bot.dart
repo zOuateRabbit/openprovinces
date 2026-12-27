@@ -3,6 +3,7 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import '../rules/armies.dart';
 import '../rules/battle.dart';
+import '../rules/buildings.dart';
 import '../rules/movement.dart';
 import '../rules/orders.dart';
 import '../rules/pathfinding.dart';
@@ -153,8 +154,7 @@ double _garrisonDefence(GameState state, GameMap map, String city) {
   return troopCount(province.garrison) *
       province.morale /
       100 *
-      cityBonus *
-      terrainBonus[map.province(city).terrain]!;
+      cityDefenceBonus(state, map, city);
 }
 
 /// What [city] is worth in a battle for its owner [playerId]: its garrison,
@@ -170,7 +170,7 @@ double _ownDefence(GameState state, GameMap map, String city, String playerId) {
     if (there) armies += troopCount(a.units) * a.morale / 100;
   }
   return _garrisonDefence(state, map, city) +
-      armies * cityBonus * terrainBonus[map.province(city).terrain]!;
+      armies * cityDefenceBonus(state, map, city);
 }
 
 /// The army of [armies] that reaches [city] fastest, or null if none can.
@@ -261,5 +261,5 @@ double defenceOf(
     }
   }
   if (province.ownerId == null) return strength;
-  return strength * cityBonus * terrainBonus[map.province(provinceId).terrain]!;
+  return strength * cityDefenceBonus(state, map, provinceId);
 }

@@ -27,10 +27,10 @@ GameState captureIfFree(
       .copyWith(
         provinces: {
           ...state.provinces,
-          provinceId: ProvinceState(
+          // Its buildings damaged, its construction lost.
+          provinceId: province.takenBy(
             ownerId: army.ownerId,
             previousOwnerId: province.ownerId, // null if it was neutral
-            homeOwnerId: province.homeOwnerId,
             morale: capturedMorale,
           ),
         },

@@ -18,6 +18,18 @@ class Player {
   });
 }
 
+/// What a city can build, paid from the national stock.
+enum Building { recruitmentOffice, barracks, fortress, farm, market }
+
+/// A building being built, or repaired, in a city.
+class Construction {
+  final Building building;
+  final DateTime readyAt; // story time it is done
+  final bool repair; // true: repairing a damaged one
+
+  const Construction(this.building, this.readyAt, {this.repair = false});
+}
+
 /// What changes about a province during a match.
 class ProvinceState {
   final String? ownerId; // null = neutral
@@ -27,11 +39,24 @@ class ProvinceState {
   final double recruitment; // recruits gathered, not yet a whole man
   final Map<String, int> garrison; // the city's own troops: men per unit type
 
+  /// The buildings standing in the city, damaged or not.
+  final Set<Building> buildings;
+
+  /// Those of [buildings] that are damaged: they do nothing until repaired.
+  final Set<Building> damaged;
+
+  /// What the city is building now, or null: one thing at a time.
+  final Construction? construction;
+
   /// Whether it belongs to the player who owned it when the match began:
   /// a home province, not a conquest.
   bool get isHome => ownerId != null && ownerId == homeOwnerId;
 
-  // Not `const`: the garrison is copied into an unmodifiable map.
+  /// Whether [building] stands in the city and isn't damaged.
+  bool works(Building building) =>
+      buildings.contains(building) && !damaged.contains(building);
+
+  // Not `const`: the collections are copied into unmodifiable ones.
   ProvinceState({
     this.ownerId,
     this.previousOwnerId,
@@ -39,14 +64,22 @@ class ProvinceState {
     this.morale = 100,
     this.recruitment = 0,
     Map<String, int> garrison = const {},
-  }) : garrison = Map.unmodifiable(garrison);
+    Set<Building> buildings = const {},
+    Set<Building> damaged = const {},
+    this.construction,
+  }) : garrison = Map.unmodifiable(garrison),
+       buildings = Set.unmodifiable(buildings),
+       damaged = Set.unmodifiable(damaged);
 
   /// A copy of this province state with the given fields changed. (Owner
-  /// changes build a new ProvinceState: copyWith can't set them to null.)
+  /// changes build a new ProvinceState: copyWith can't set them to null;
+  /// [withConstruction] sets or clears the construction.)
   ProvinceState copyWith({
     double? morale,
     double? recruitment,
     Map<String, int>? garrison,
+    Set<Building>? buildings,
+    Set<Building>? damaged,
   }) => ProvinceState(
     ownerId: ownerId,
     previousOwnerId: previousOwnerId,
@@ -54,6 +87,37 @@ class ProvinceState {
     morale: morale ?? this.morale,
     recruitment: recruitment ?? this.recruitment,
     garrison: garrison ?? this.garrison,
+    buildings: buildings ?? this.buildings,
+    damaged: damaged ?? this.damaged,
+    construction: construction,
+  );
+
+  /// A copy with [construction] as what the city builds (null: nothing).
+  ProvinceState withConstruction(Construction? construction) => ProvinceState(
+    ownerId: ownerId,
+    previousOwnerId: previousOwnerId,
+    homeOwnerId: homeOwnerId,
+    morale: morale,
+    recruitment: recruitment,
+    garrison: garrison,
+    buildings: buildings,
+    damaged: damaged,
+    construction: construction,
+  );
+
+  /// The city as a new owner gets it: every building damaged, the
+  /// construction in progress lost; the rest is set by the caller.
+  ProvinceState takenBy({
+    required String? ownerId,
+    required String? previousOwnerId,
+    required double morale,
+  }) => ProvinceState(
+    ownerId: ownerId,
+    previousOwnerId: previousOwnerId,
+    homeOwnerId: homeOwnerId,
+    morale: morale,
+    buildings: buildings,
+    damaged: buildings,
   );
 }
 

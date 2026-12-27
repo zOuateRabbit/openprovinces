@@ -1,7 +1,7 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../map/details.dart' show formatMen;
+import '../map/details.dart' show buildingNames, formatMen;
 import '../map/player_colors.dart';
 import 'game_controller.dart';
 
@@ -50,6 +50,7 @@ String? actorOf(GameEvent e) => switch (e) {
   BattleEnded(:final winnerId) => winnerId,
   ProvinceCaptured(:final ownerId) => ownerId,
   ProvinceRebelled(:final toOwnerId) => toOwnerId,
+  BuildingFinished(:final ownerId) => ownerId,
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) => ownerId,
@@ -96,6 +97,11 @@ String eventText(GameState state, GameMap map, GameEvent e) {
           (fledToId == null
               ? ''
               : '; ${formatMen(fledMen)} men fled to ${city(fledToId)}'),
+    BuildingFinished(:final ownerId, :final building, :final repaired) =>
+      // "built a fortress", "repaired the barracks".
+      '${player(ownerId)} ${repaired ? 'repaired the' : 'built'} '
+          '${repaired || building == Building.barracks ? '' : 'a '}'
+          '${buildingNames[building]!.toLowerCase()} in $at',
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
       "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',

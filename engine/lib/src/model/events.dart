@@ -1,3 +1,5 @@
+import 'match_state.dart' show Building;
+
 /// Something that happened in a match, for the events list: what, where,
 /// who, and when (story time). The engine adds them as they happen; they
 /// stay in GameState.events for the whole match.
@@ -93,6 +95,21 @@ class ProvinceRebelled extends GameEvent {
   /// [fromOwnerId]'s cities); 0 if none did.
   final int fledMen;
   final String? fledToId;
+}
+
+/// A building was finished, or repaired, in a city.
+class BuildingFinished extends GameEvent {
+  const BuildingFinished(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.building, {
+    this.repaired = false,
+  });
+
+  final String ownerId;
+  final Building building;
+  final bool repaired; // true: a repair, not a new building
 }
 
 /// An army's morale broke: it left the battle for one of its owner's

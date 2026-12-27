@@ -194,8 +194,35 @@ economy (see Open questions).
 - Built: stocks and production (`GameState.stocks`, `rules/economy.dart`),
   food upkeep (`rules/upkeep.dart`), and a **resource bar** under the map:
   each stock and its change per day ("Food 59.4k +9.8k/day", food net of
-  what the armies eat), in red when falling. Still open: which buildings
-  and what they cost.
+  what the armies eat), in red when falling.
+
+### Buildings
+
+- Paid from the national stock (money and materials) when ordered, built
+  in a city that belongs to the player. **One level** each for now.
+- **Building takes story time**, and a city builds **one thing at a time**;
+  the panel shows the countdown.
+- The first buildings (cost in money / materials, time) *(placeholders)*:
+  - **Recruitment office** (5k / 5k, 1 day): a city **recruits only with
+    one**, and its owner can **pause** its recruitment there (recruits eat
+    once they join an army). Capitals start with one.
+  - **Barracks** (15k / 10k, 2 days): +50 % recruits in that city.
+  - **Fortress** (5k / 20k, 2 days): the city bonus in battles ×1.2
+    (×1.25 → ×1.5). Bots count it too.
+  - **Farm** (10k / 5k, 1 day): +50 % food from that province.
+  - **Market** (5k / 10k, 1 day): +50 % money from that province.
+- When a city is **captured** (or rebels), its buildings are **damaged**:
+  they give nothing until the new owner **pays a repair** (half the cost,
+  half the time, in the city's one construction slot). A construction in
+  progress is lost, with what was paid.
+- Event when one is done: "Westmark built a fortress in Northwood",
+  "Westmark repaired the barracks in Northwood".
+- Built so far (engine): the rules (`rules/buildings.dart`: `orderBuild`,
+  `buildProblem`, constructions finished in `advance`, damage on capture)
+  and the fortress's effect. Next: the other buildings' effects, then the
+  city panel.
+- *Later*: **ports** (with sea movement) and **industry** (to build
+  cannons, tanks and other unit types), levels.
 
 ## 6. Capture, morale and rebellion
 
@@ -580,7 +607,8 @@ class Battle {
 ## 11. Open questions
 
 - Combat, recruitment and morale formulas: real numbers, by playtesting
-- Economy: decided in §5b; its numbers and buildings are still open
+- Economy: decided in §5b, with its buildings; their costs, times and
+  effects are placeholders to tune
 - Score formula for time-limit victories
 - How Postgres stores a match: one row per province and army (fog of war by
   Row Level Security) or one JSON document per match (same as the save file)
@@ -595,5 +623,8 @@ class Battle {
 - Road battles: the radius value, and which province a point on a road
   belongs to (e.g. the nearer one) for the owner bonus
 
-technology tree, for increased range, strength, defense etc...
-canon range is not binary like supremacy, it should be a continuous value, possibly affected by technology upgrades and terrain. The closer the stronger damage (but they are at risk too so it's a balance to get)
+ideas for later:
+
+- technology tree, for increased range, strength, defense etc...
+- canon range is not binary like supremacy, it should be a continuous value, possibly affected by technology upgrades and terrain. The closer the stronger damage (but they are at risk too so it's a balance to get)
+- each city has some population (working population ?) and you can dedicate some to work (so more resoucres) or they can go to military. And then you can take some to go to military and vice-versa but with some costs (army experience and money cost)

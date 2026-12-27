@@ -68,6 +68,29 @@ void main() {
     );
   });
 
+  test('eventText: a building finished or repaired', () {
+    expect(
+      text(BuildingFinished(noon, 'B', 'p1', Building.fortress)),
+      'Westmark built a fortress in Northwood',
+    );
+    expect(
+      text(BuildingFinished(noon, 'B', 'p1', Building.barracks)),
+      'Westmark built barracks in Northwood',
+    );
+    expect(
+      text(
+        BuildingFinished(
+          noon,
+          'B',
+          'p1',
+          Building.recruitmentOffice,
+          repaired: true,
+        ),
+      ),
+      'Westmark repaired the recruitment office in Northwood',
+    );
+  });
+
   test('eventText: one line per kind of event', () {
     expect(
       text(BattleStarted(noon, 'C', ['p1', 'p2'])),

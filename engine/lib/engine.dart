@@ -14,6 +14,7 @@ export 'src/model/match_state.dart';
 export 'src/rules/advance.dart';
 export 'src/rules/armies.dart';
 export 'src/rules/battle.dart';
+export 'src/rules/buildings.dart';
 export 'src/rules/capture.dart';
 export 'src/rules/economy.dart';
 export 'src/rules/luck.dart';

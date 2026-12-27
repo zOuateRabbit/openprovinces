@@ -44,6 +44,10 @@ GameState newGame({
           garrison: capitals.contains(p.id)
               ? {'infantry': startingGarrison}
               : const {},
+          // Capitals start with a recruitment office.
+          buildings: capitals.contains(p.id)
+              ? const {Building.recruitmentOffice}
+              : const {},
         ),
     },
     nextArmyNumber: players.length + 1,

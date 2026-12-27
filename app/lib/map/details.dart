@@ -179,6 +179,15 @@ String formatDuration(Duration d) =>
     d.inDays > 0 ? '${d.inDays}d ${d.inHours % 24}h' : '${d.inHours}h';
 
 /// Men, short: 850, 9.6k, 10k, 11.5k, 120k.
+/// Each building's name, e.g. "Recruitment office".
+const buildingNames = {
+  Building.recruitmentOffice: 'Recruitment office',
+  Building.barracks: 'Barracks',
+  Building.fortress: 'Fortress',
+  Building.farm: 'Farm',
+  Building.market: 'Market',
+};
+
 String formatMen(int men) {
   if (men < 1000) return '$men';
   final thousands = men / 1000;

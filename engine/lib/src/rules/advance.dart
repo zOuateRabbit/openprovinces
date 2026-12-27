@@ -2,6 +2,7 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
+import 'buildings.dart';
 import 'capture.dart';
 import 'economy.dart';
 import 'morale.dart';
@@ -78,8 +79,9 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   final midnight = nextMidnight(before.gameTime);
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 
-  // 5. Every owned province recruits, and produces for its owner's stock;
-  //    then the armies eat from it.
+  // 5. Constructions due are finished. Every owned province recruits, and
+  //    produces for its owner's stock; then the armies eat from it.
+  next = finishConstructions(next);
   next = produce(recruit(next, map, elapsed), map, elapsed);
   return feedArmies(next, elapsed);
 }
