@@ -72,41 +72,6 @@ void main() {
     });
   });
 
-  group('armyAt', () {
-    Army armyIn(String provinceId, {String id = 'a', String owner = 'p1'}) =>
-        Army(
-          id: id,
-          name: 'Test Army',
-          ownerId: owner,
-          units: {'infantry': 10},
-          provinceId: provinceId,
-        );
-
-    test("finds a counter at the top right of its city's circle", () {
-      final layout = MapLayout(map, size);
-      // Westmark (36, 136), capital radius 14: counter at (50, 122).
-      expect(layout.armyAt(const Offset(50, 122), [armyIn('A')])?.id, 'a');
-    });
-
-    test("misses at the city's centre, 19.8 px from the counter", () {
-      final layout = MapLayout(map, size);
-      expect(layout.armyAt(const Offset(36, 136), [armyIn('A')]), isNull);
-    });
-
-    test('armies in one city are stacked upwards, each one found', () {
-      final layout = MapLayout(map, size);
-      final armies = [
-        armyIn('A'),
-        armyIn('A', id: 'b', owner: 'p2'),
-        armyIn('C', id: 'c'), // another city: not in the stack
-      ];
-      // The second counter one step (16 px at zoom 1) above the first.
-      expect(layout.armyCenter(armies[1], armies), const Offset(50, 106));
-      expect(layout.armyAt(const Offset(50, 122), armies)?.id, 'a');
-      expect(layout.armyAt(const Offset(50, 106), armies)?.id, 'b');
-    });
-  });
-
   group('roadAt', () {
     test('finds a road on it and near it', () {
       final layout = MapLayout(map, size);

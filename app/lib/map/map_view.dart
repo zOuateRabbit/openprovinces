@@ -2,6 +2,7 @@ import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
+import 'army_labels.dart';
 import 'details.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
@@ -29,6 +30,10 @@ class _MapViewState extends State<MapView> {
   /// Zoom and pan: InteractiveViewer writes them, the painter reads them.
   final _transform = TransformationController();
 
+  /// Where army boxes were last frame, and the labels on screen: the
+  /// painter writes it, clicks and hovering read it.
+  final _labels = LabelMemory();
+
   @override
   void dispose() {
     _transform.dispose(); // controllers must be released
@@ -36,7 +41,8 @@ class _MapViewState extends State<MapView> {
   }
 
   /// What is under [pos]: an Army, a MapProvince, a Road, or null.
-  /// Armies first: their counters are drawn on top of everything.
+  /// Armies first: their boxes are drawn on top of everything. (A group's
+  /// box gives its first army for now; step 9.3d piece 3 lists them.)
   Object? _hitAt(Size size, Offset pos) {
     // Built now, so hit testing uses the current zoom and pan.
     final layout = MapLayout.fromMatrix(
@@ -44,9 +50,8 @@ class _MapViewState extends State<MapView> {
       size,
       _transform.value,
     );
-    return layout.armyAt(pos, widget.game.state.armies) ??
-        layout.provinceAt(pos) ??
-        layout.roadAt(pos);
+    final label = labelAt(_labels.labels, pos, layout.symbolScale);
+    return label?.armies.first ?? layout.provinceAt(pos) ?? layout.roadAt(pos);
   }
 
   void _hover(Size size, Offset pos) {
@@ -90,6 +95,8 @@ class _MapViewState extends State<MapView> {
                     _transform,
                     selectedArmyId: game.selectedArmy?.id,
                     selectedProvinceId: game.selectedProvince?.id,
+                    playerId: game.playerId,
+                    memory: _labels,
                   ),
                 ),
               ),

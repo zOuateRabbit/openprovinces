@@ -133,6 +133,34 @@ void main() {
     expect(placeLabels(zoomed, state), hasLength(2));
   });
 
+  group('labelAt', () {
+    test('finds a label by its box, or by its dot on a road', () {
+      final state = withArmies([
+        army('a', 'p1', 'A'),
+        army('b', 'p2', 'E', roadId: 'r7', progress: 0.5),
+      ]);
+      final labels = placeLabels(MapLayout(map, size), state);
+      final inCity = labels.firstWhere((l) => l.key == 'a');
+      final onRoad = labels.firstWhere((l) => l.key == 'b');
+      expect(labelAt(labels, inCity.box.center, 1)?.key, 'a');
+      expect(labelAt(labels, onRoad.box.center, 1)?.key, 'b');
+      expect(labelAt(labels, onRoad.anchor, 1)?.key, 'b'); // the dot
+    });
+
+    test("misses a city army's city centre: no dot there", () {
+      final state = withArmies([army('a', 'p1', 'A')]);
+      final labels = placeLabels(MapLayout(map, size), state);
+      expect(labelAt(labels, labels.single.anchor, 1), isNull);
+    });
+
+    test('the memory keeps the labels drawn last, for clicks', () {
+      final memory = LabelMemory();
+      final state = withArmies([army('a', 'p1', 'A')]);
+      final labels = placeLabels(MapLayout(map, size), state, memory: memory);
+      expect(memory.labels, labels);
+    });
+  });
+
   test(
     'a box in a city starts its line at the circle, on a road at the dot',
     () {

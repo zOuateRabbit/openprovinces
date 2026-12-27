@@ -52,6 +52,22 @@ class ArmyLabel {
 /// while that spot is free, instead of jumping around as armies move.
 class LabelMemory {
   final _slots = <String, int>{};
+
+  /// The labels placed last (the ones on screen), for clicks and hovering.
+  List<ArmyLabel> labels = const [];
+}
+
+/// The label under [pos]: its box, or its dot on a road (a little wider
+/// than drawn, to be easy to hit). The first placed wins (they are drawn
+/// last, on top).
+ArmyLabel? labelAt(List<ArmyLabel> labels, Offset pos, double symbolScale) {
+  for (final label in labels) {
+    if (label.box.inflate(2).contains(pos)) return label;
+    final onRoad = label.armies.first.roadId != null;
+    final dotReach = (armyDotRadius + 3) * symbolScale;
+    if (onRoad && (label.anchor - pos).distance <= dotReach) return label;
+  }
+  return null;
 }
 
 /// Radius of an army's dot on a road, before symbolScale.
@@ -169,6 +185,7 @@ List<ArmyLabel> placeLabels(
     memory._slots
       ..clear()
       ..addAll(slots);
+    memory.labels = labels;
   }
   return labels;
 }

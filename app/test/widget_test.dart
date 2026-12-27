@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/main.dart';
+import 'package:openprovinces/map/army_labels.dart';
 import 'package:openprovinces/map/map_layout.dart';
 import 'package:openprovinces/map/map_view.dart';
 
@@ -35,10 +36,14 @@ void main() {
     final layout = MapLayout(game.map, tester.getSize(view));
     final topLeft = tester.getTopLeft(view);
 
-    // 1. Westmark's army: selected, standing, so no Stop button.
-    await tester.tapAt(
-      topLeft + layout.armyCenter(game.state.armies[0], game.state.armies),
-    );
+    // 1. Westmark's army, clicked on its box: selected, standing, so no
+    //    Stop button. (Placed as the painter did on the first frame.)
+    final box = placeLabels(
+      layout,
+      game.state,
+      playerId: game.playerId,
+    ).firstWhere((l) => l.armies.first.id == game.state.armies[0].id).box;
+    await tester.tapAt(topLeft + box.center);
     await tester.pump();
     expect(find.text('Owner: Westmark'), findsOneWidget); // the details
     expect(find.text('Click a city to send it there.'), findsOneWidget);

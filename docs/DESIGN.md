@@ -330,6 +330,11 @@ side panel becomes a bottom sheet):
 - **Hover** (or tap on a phone) a city, road or army: a small card with its
   details. **Click** it: it becomes the selection, shown in full in the side
   panel.
+- Next (step 9.3d piece 4): **hover shows in the side panel**, over the
+  selection (a "HOVER" heading, a slightly different background), and the
+  selection comes back when the pointer leaves; the floating card goes
+  away. A hovered army's **route** is drawn like the selected one's, but
+  lighter.
 - **Side panel**: what is selected (army or province) and the events list.
 - **Top bar**: game clock, speed (locally with pause), night pause.
 - **Bottom bar**: totals, diplomacy, menu.

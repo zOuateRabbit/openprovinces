@@ -1,12 +1,13 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'army_labels.dart';
 import 'details.dart' show formatMen;
 import 'map_layout.dart';
 import 'player_colors.dart';
 
 /// Draws a map as a graph: roads as lines, cities as lettered circles in
-/// their owner's colour, armies as counters.
+/// their owner's colour, armies as dots with a box of their men.
 class MapPainter extends CustomPainter {
   // repaint: redraw on every zoom or pan step, without rebuilding widgets.
   MapPainter(
@@ -15,7 +16,16 @@ class MapPainter extends CustomPainter {
     this.transform, {
     this.selectedArmyId,
     this.selectedProvinceId,
+    this.playerId,
+    this.memory,
   }) : super(repaint: transform);
+
+  /// The player at this screen: their army boxes are placed first.
+  final String? playerId;
+
+  /// Where army boxes were last frame (kept by the map widget), and the
+  /// labels drawn, for clicks.
+  final LabelMemory? memory;
 
   final GameMap map;
 
@@ -131,42 +141,56 @@ class MapPainter extends CustomPainter {
       }
     }
 
-    // 4. Armies, on top of everything: at the top right of their city's
-    //    circle, or centred on their point on the road (see armyCenter).
-    for (final army in state.armies) {
-      final center = layout.armyCenter(army, state.armies);
-      _drawArmy(
+    // 4. Armies, on top of everything: a dot on the road (none in a city:
+    //    the circle says where), a line, and a box with the men, placed
+    //    where it covers nothing (see placeLabels). Dots and lines first,
+    //    so no line crosses a box; the first placed is drawn last, on top.
+    final labels = placeLabels(
+      layout,
+      state,
+      selectedArmyId: selectedArmyId,
+      playerId: playerId,
+      memory: memory,
+    ).reversed.toList();
+    for (final label in labels) {
+      final color = colorOf(state, label.ownerId);
+      canvas.drawLine(
+        label.lineStart,
+        label.box.center,
+        Paint()
+          ..color = color
+          ..strokeWidth = 1.5 * s,
+      );
+      if (label.armies.first.roadId != null) {
+        canvas.drawCircle(
+          label.anchor,
+          label.anchorRadius,
+          Paint()..color = color,
+        );
+        canvas.drawCircle(
+          label.anchor,
+          label.anchorRadius,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1 * s,
+        );
+      }
+    }
+    for (final label in labels) {
+      final selected = label.armies.any((a) => a.id == selectedArmyId);
+      _drawBadge(
         canvas,
-        army,
-        center,
-        colorOf(state, army.ownerId),
+        label.text,
+        label.box.center,
         s,
-        selected: army.id == selectedArmyId,
+        fill: colorOf(state, label.ownerId),
+        textColor: Colors.white,
+        // The white border keeps the box visible on roads and cities.
+        border: selected ? _selectionColor : Colors.white,
+        borderWidth: (selected ? 3 : 1.5) * s,
       );
     }
-  }
-
-  /// An army: a box in the owner's colour, with a white border (yellow and
-  /// thicker when [selected]) and its men ("10k").
-  void _drawArmy(
-    Canvas canvas,
-    Army army,
-    Offset center,
-    Color color,
-    double s, {
-    required bool selected,
-  }) {
-    _drawBadge(
-      canvas,
-      formatMen(troopCount(army.units)),
-      center,
-      s,
-      fill: color,
-      textColor: Colors.white,
-      // The white border keeps the box visible on roads and on city circles.
-      border: selected ? _selectionColor : Colors.white,
-      borderWidth: (selected ? 3 : 1.5) * s,
-    );
   }
 
   /// Two crossed swords, red with a white outline, centred on [c].
@@ -295,5 +319,6 @@ class MapPainter extends CustomPainter {
       oldDelegate.state != state ||
       oldDelegate.transform != transform ||
       oldDelegate.selectedArmyId != selectedArmyId ||
-      oldDelegate.selectedProvinceId != selectedProvinceId;
+      oldDelegate.selectedProvinceId != selectedProvinceId ||
+      oldDelegate.playerId != playerId;
 }
