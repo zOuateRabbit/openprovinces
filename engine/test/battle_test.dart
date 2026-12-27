@@ -219,6 +219,26 @@ void main() {
     });
   });
 
+  test('battleSides: men, morale averaged by size, losses', () {
+    // Southfen (Eastholm's): a 2,000-man garrison at morale 100, and
+    // Eastholm's 1st Army moved in; Westmark attacks with two armies.
+    var state = withGarrison(placed(game(), 'army-2', 'D'), 'D', 2000);
+    state = placed(state, 'army-1', 'D');
+    state = withArmy(state, 'army-9', 'p1', 5000, 'D', morale: 40);
+    state = startBattles(state);
+    final battle = state.battles.single;
+    final withLosses = state.copyWith(
+      battles: [
+        battle.copyWith(lossesTotal: {'p1': 300}),
+      ],
+    );
+    final sides = battleSides(withLosses, withLosses.battles.single);
+    expect(sides, [
+      (playerId: 'p2', men: 12000, morale: 100.0, lost: 0), // garrison first
+      (playerId: 'p1', men: 15000, morale: 80.0, lost: 300),
+    ]);
+  });
+
   group('end of battle', () {
     /// [state] advanced hour by hour until no battle is left (at most 10
     /// days).

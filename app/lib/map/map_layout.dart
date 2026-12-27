@@ -99,19 +99,32 @@ class MapLayout {
   /// How close (pixels at zoom 1) to a counter's centre counts as on it.
   static const armyHitRadius = 10.0;
 
-  /// Where [army]'s counter is drawn: at the top right of its city's circle,
-  /// or on its point on the road. The painter and armyAt both use this.
-  Offset armyCenter(Army army) {
+  /// Space between two stacked army counters, before symbolScale.
+  static const armyStackStep = 16.0;
+
+  /// Where [army]'s counter is drawn: on its point on the road, or at the
+  /// top right of its city's circle; several armies in one city (all of
+  /// [armies] standing there) are stacked upwards, in list order. The
+  /// painter and armyAt both use this.
+  Offset armyCenter(Army army, List<Army> armies) {
     final at = toScreen(positionOf(army, map));
     if (army.roadId != null) return at;
-    return at + const Offset(1, -1) * radiusOf(map.province(army.provinceId));
+    final inCity = [
+      for (final a in armies)
+        if (a.roadId == null && a.provinceId == army.provinceId) a.id,
+    ];
+    final corner =
+        at + const Offset(1, -1) * radiusOf(map.province(army.provinceId));
+    final level = inCity.indexOf(army.id);
+    return corner - Offset(0, level * armyStackStep * symbolScale);
   }
 
   /// The army whose counter is under [pos], or null. Later armies are drawn
   /// on top, so they are tested first.
   Army? armyAt(Offset pos, List<Army> armies) {
     for (final army in armies.reversed) {
-      if ((armyCenter(army) - pos).distance <= armyHitRadius * symbolScale) {
+      final center = armyCenter(army, armies);
+      if ((center - pos).distance <= armyHitRadius * symbolScale) {
         return army;
       }
     }

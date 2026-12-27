@@ -17,7 +17,7 @@ const terrainBonus = {
   Terrain.urban: 1.3,
   Terrain.mountains: 1.4,
 };
-const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 × x morale
+const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 Ã— x morale
 const breakMorale = 25.0; // below this an army breaks and leaves
 const pullOutMorale = 10.0; // the cost of leaving a battle by order
 
@@ -77,7 +77,7 @@ GameState fightBattles(GameState state, GameMap map) {
   var next = state;
   for (final provinceId in [for (final b in state.battles) b.provinceId]) {
     while (true) {
-      final battle = _battleIn(next, provinceId);
+      final battle = battleIn(next, provinceId);
       if (battle == null || battle.nextStepAt.isAfter(next.gameTime)) break;
       next = _step(next, map, battle);
     }
@@ -199,11 +199,33 @@ GameState _endBattle(GameState state, String provinceId) {
 }
 
 /// The battle in [provinceId]'s city, or null.
-Battle? _battleIn(GameState state, String provinceId) {
+Battle? battleIn(GameState state, String provinceId) {
   for (final b in state.battles) {
     if (b.provinceId == provinceId) return b;
   }
   return null;
+}
+
+/// One side of a battle, as shown to players.
+typedef BattleSide = ({String playerId, int men, double morale, int lost});
+
+/// The sides fighting in [battle]: men now, morale (averaged over its
+/// troops by their size; a garrison counts with its province's morale) and
+/// men lost since the battle began. The garrison's owner comes first.
+List<BattleSide> battleSides(GameState state, Battle battle) {
+  final troops = _troopsIn(state, battle.provinceId);
+  final players = {for (final t in troops) t.ownerId};
+  return [
+    for (final p in players) _side(p, troops, battle.lossesTotal[p] ?? 0),
+  ];
+}
+
+/// [playerId]'s side among [troops], with [lost] men lost so far.
+BattleSide _side(String playerId, List<_Troop> troops, int lost) {
+  final own = troops.where((t) => t.ownerId == playerId);
+  final men = own.fold(0, (n, t) => n + t.men);
+  final morale = own.fold(0.0, (m, t) => m + t.morale * t.men) / men;
+  return (playerId: playerId, men: men, morale: morale, lost: lost);
 }
 
 /// The troops fighting in [provinceId]'s city: its garrison first (if it has
