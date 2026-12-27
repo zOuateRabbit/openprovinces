@@ -118,6 +118,57 @@ void main() {
     });
   });
 
+  group('restArmies', () {
+    /// [state] with Westmark's army at [morale], moved to [provinceId].
+    GameState tired(GameState state, String provinceId, double morale) =>
+        state.copyWith(
+          armies: [
+            state.armies[0].enterCity(provinceId).copyWith(morale: morale),
+            ...state.armies.skip(1),
+          ],
+        );
+
+    test('in an own city: +10 a day', () {
+      final state = tired(game(), 'B', 50);
+      final after = restArmies(state, const Duration(hours: 12));
+      expect(after.armies[0].morale, closeTo(55, 1e-9));
+    });
+
+    test('up to 100', () {
+      final state = tired(game(), 'A', 98);
+      final after = restArmies(state, const Duration(days: 1));
+      expect(after.armies[0].morale, 100);
+    });
+
+    test('not in a neutral or enemy city, nor on a road', () {
+      final inNeutral = tired(game(), 'C', 50);
+      expect(
+        restArmies(inNeutral, const Duration(days: 1)).armies[0].morale,
+        50,
+      );
+      final start = game();
+      final onRoad = start.copyWith(
+        armies: [
+          start.armies[0].copyWith(roadId: 'r2', morale: 50),
+          ...start.armies.skip(1),
+        ],
+      );
+      expect(restArmies(onRoad, const Duration(days: 1)).armies[0].morale, 50);
+    });
+
+    test('not while fighting', () {
+      // Eastholm's army in Westmark's capital: a battle there.
+      final start = tired(game(), 'A', 50);
+      final state = startBattles(
+        start.copyWith(
+          armies: [start.armies[0], start.armies[1].enterCity('A')],
+        ),
+      );
+      expect(state.battles, isNotEmpty);
+      expect(restArmies(state, const Duration(days: 1)).armies[0].morale, 50);
+    });
+  });
+
   group('rebelChance', () {
     test('captured, morale 20, unguarded: 10 % a day', () {
       final state = withoutP2(captureC(game()));

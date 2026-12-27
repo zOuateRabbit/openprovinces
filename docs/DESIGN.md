@@ -281,13 +281,15 @@ display next):
   sends them to the spot to join. Its armies read "Fighting on the road
   near Midvale" (", then to Eastholm" if it stopped them on their way).
   Road battle events carry their road and say "near Midvale".
+- An army **rests**: standing in one of its owner's cities, not fighting,
+  it regains 10 morale a day *(placeholder)*, up to 100.
 
 **Later**:
 
 - **Buildings** in cities, paid for with the economy, including
   **fortresses** that raise the city bonus (as in Supremacy 1914).
-- Army morale also drops on long marches far from home and rises while
-  resting in friendly provinces.
+- Army morale also drops on long marches far from home.
+
 ## 8. Match settings
 
 Chosen by the match creator:

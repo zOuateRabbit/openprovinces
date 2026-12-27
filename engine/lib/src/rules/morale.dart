@@ -72,6 +72,31 @@ GameState driftMorale(GameState state, GameMap map, Duration elapsed) {
   );
 }
 
+/// How fast an army regains morale while it rests, per story day.
+/// (placeholder)
+const restMoralePerDay = 10.0;
+
+/// [state] after [elapsed] story time of rest: every army standing in one
+/// of its owner's cities, not fighting, regains [restMoralePerDay], up to
+/// 100.
+GameState restArmies(GameState state, Duration elapsed) {
+  final gain =
+      restMoralePerDay * elapsed.inMicroseconds / Duration.microsecondsPerDay;
+  bool resting(Army a) =>
+      a.roadId == null &&
+      a.morale < 100 &&
+      state.provinces[a.provinceId]!.ownerId == a.ownerId &&
+      battleOf(state, a) == null;
+  return state.copyWith(
+    armies: [
+      for (final a in state.armies)
+        resting(a)
+            ? a.copyWith(morale: (a.morale + gain).clamp(0.0, 100.0))
+            : a,
+    ],
+  );
+}
+
 /// Below this morale a captured province may rebel. (placeholder)
 const rebelMorale = 30.0;
 
