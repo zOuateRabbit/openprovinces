@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:engine/engine.dart' show Point;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/main.dart';
@@ -60,6 +61,59 @@ void main() {
     await tester.pump();
     expect(find.text('Stop'), findsNothing);
     expect(find.text('Stopped on the road'), findsOneWidget);
+  });
+
+  group('dragging an army', () {
+    /// Where Westmark's army box is drawn on the first frame, on screen.
+    Future<Offset> westmarkBox(WidgetTester tester) async {
+      final view = find.byType(MapView);
+      final game = tester.widget<MapView>(view).game;
+      final layout = MapLayout(game.map, tester.getSize(view));
+      final box = placeLabels(
+        layout,
+        game.state,
+        playerId: game.playerId,
+      ).firstWhere((l) => l.armies.first.id == 'army-1').box;
+      return tester.getTopLeft(view) + box.center;
+    }
+
+    testWidgets('dropped on a road: it marches to that spot', (tester) async {
+      await startApp(tester);
+      final view = find.byType(MapView);
+      final game = tester.widget<MapView>(view).game;
+      final layout = MapLayout(game.map, tester.getSize(view));
+      // Halfway along r7, Midvale (50, 50) to Eastholm (100, 50).
+      final target =
+          tester.getTopLeft(view) + layout.toScreen(const Point(75, 50));
+
+      final drag = await tester.startGesture(await westmarkBox(tester));
+      await drag.moveTo(target - const Offset(40, 0));
+      await tester.pump();
+      await drag.moveTo(target);
+      await tester.pump();
+      await drag.up();
+      await tester.pump();
+
+      final army = game.state.armies.firstWhere((a) => a.id == 'army-1');
+      expect(army.moving, isTrue);
+      expect(army.path, ['r7']);
+      expect(army.stopKm, closeTo(25, 1));
+      expect(game.selectedArmy?.id, 'army-1'); // selected by the drop
+    });
+
+    testWidgets('dropped on nothing: no order', (tester) async {
+      await startApp(tester);
+      final game = tester.widget<MapView>(find.byType(MapView)).game;
+      final topLeft = tester.getTopLeft(find.byType(MapView));
+
+      final drag = await tester.startGesture(await westmarkBox(tester));
+      await drag.moveTo(topLeft + const Offset(4, 4)); // an empty corner
+      await tester.pump();
+      await drag.up();
+      await tester.pump();
+
+      expect(game.state.armies.any((a) => a.moving), isFalse);
+    });
   });
 
   testWidgets('hovering shows in the panel over the selection, then leaves', (

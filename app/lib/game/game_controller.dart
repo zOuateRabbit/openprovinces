@@ -160,6 +160,49 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// [army] as it would be if sent to [province], or to [road] at [km]
+  /// from its provinceA end: for the preview while it is dragged. Null if
+  /// that gives no order (not ours, nothing there, no route).
+  Army? plannedMove(
+    Army army, {
+    MapProvince? province,
+    Road? road,
+    double? km,
+  }) {
+    final next = _ordered(army, province: province, road: road, km: km);
+    return next?.armies.firstWhere((a) => a.id == army.id);
+  }
+
+  /// A dragged [army] dropped on [province], or on [road] at [km]: sent
+  /// there, and selected. Nothing happens if that gives no order.
+  void dropArmy(Army army, {MapProvince? province, Road? road, double? km}) {
+    final next = _ordered(army, province: province, road: road, km: km);
+    if (next == null) return;
+    _state = next;
+    _selectedArmyId = army.id;
+    _selectedProvinceId = null;
+    _selectedGroupIds = const [];
+    notifyListeners();
+  }
+
+  /// The state after sending [army] to [province] or to [road] at [km];
+  /// null if there is no such order.
+  GameState? _ordered(
+    Army army, {
+    MapProvince? province,
+    Road? road,
+    double? km,
+  }) {
+    if (army.ownerId != playerId) return null;
+    if (province != null) {
+      return orderMove(_state, map, playerId, army.id, province.id);
+    }
+    if (road != null && km != null) {
+      return orderMoveTo(_state, map, playerId, army.id, road.id, km);
+    }
+    return null;
+  }
+
   /// Speeds on offer. 1× = 1 story day per real hour; 1000× is for
   /// developers (a story day in about 4 s), hidden later.
   static const speeds = [1, 10, 60, 1000];

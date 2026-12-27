@@ -112,8 +112,8 @@ be balanced by playtesting.
   battle keeps the rest of its route and its stop.
 - In the app: with an army selected, a click on a city or a road spot
   orders it there (built); its route is drawn to the stop and the panel
-  says "To the Midvale–Eastholm road". **Drag and drop** (next): a drag
-  that starts on an army
+  says "To the Midvale–Eastholm road". **Drag and drop** (built): a drag
+  that starts on one of the player's armies
   (dot or label) drags it, showing its route and arrival time; it drops
   on a city, or snaps to the nearest road spot within a few pixels; a drop
   elsewhere cancels. A drag anywhere else pans the map. Later, dragging a

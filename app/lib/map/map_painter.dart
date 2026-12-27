@@ -21,7 +21,12 @@ class MapPainter extends CustomPainter {
     this.hoveredArmyIds = const {},
     this.playerId,
     this.memory,
+    this.drag,
   }) : super(repaint: transform);
+
+  /// An army being dragged: its route to where it would be dropped, and a
+  /// note by the pointer.
+  final DragPreview? drag;
 
   /// The armies of a selected group box: its box is drawn highlighted.
   final Set<String> selectedGroupIds;
@@ -91,6 +96,10 @@ class MapPainter extends CustomPainter {
         .firstOrNull;
     if (selected != null) {
       _drawRoute(canvas, selected, toScreen, s, alpha: 0.6, width: 6);
+    }
+    final dragged = drag?.army;
+    if (dragged != null) {
+      _drawRoute(canvas, dragged, toScreen, s, alpha: 0.6, width: 6);
     }
 
     // 3. Cities: a circle filled with the owner's colour (it hides the road
@@ -195,6 +204,36 @@ class MapPainter extends CustomPainter {
         borderWidth: (selected ? 3 : 1.5) * s,
       );
     }
+
+    // 5. On top of everything: a dragged army's note, by the pointer.
+    final preview = drag;
+    final note = preview?.note;
+    if (preview != null && note != null) {
+      _drawNote(canvas, note, preview.pointer);
+    }
+  }
+
+  /// [note] in a dark box, just above and right of [pointer].
+  void _drawNote(Canvas canvas, String note, Offset pointer) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: note,
+        style: const TextStyle(color: Colors.white, fontSize: 12),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final topLeft = pointer + Offset(14, -14 - text.height);
+    final box = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        topLeft.dx - 6,
+        topLeft.dy - 3,
+        text.width + 12,
+        text.height + 6,
+      ),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(box, Paint()..color = Colors.black87);
+    text.paint(canvas, topLeft);
   }
 
   /// [army]'s route if it is moving: a line [width] × s wide in its owner's
@@ -354,5 +393,11 @@ class MapPainter extends CustomPainter {
       oldDelegate.selectedProvinceId != selectedProvinceId ||
       !setEquals(oldDelegate.selectedGroupIds, selectedGroupIds) ||
       !setEquals(oldDelegate.hoveredArmyIds, hoveredArmyIds) ||
-      oldDelegate.playerId != playerId;
+      oldDelegate.playerId != playerId ||
+      oldDelegate.drag != drag;
 }
+
+/// An army being dragged: [army] as it would be after the order its drop
+/// gives (null: no order there), [pointer] where the pointer is, and
+/// [note] what to show by it (null: nothing).
+typedef DragPreview = ({Army? army, Offset pointer, String? note});
