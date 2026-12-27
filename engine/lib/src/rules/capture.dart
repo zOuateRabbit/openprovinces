@@ -30,6 +30,7 @@ GameState captureIfFree(
           provinceId: ProvinceState(
             ownerId: army.ownerId,
             previousOwnerId: province.ownerId, // null if it was neutral
+            homeOwnerId: province.homeOwnerId,
             morale: capturedMorale,
           ),
         },

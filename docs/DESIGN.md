@@ -170,9 +170,17 @@ economy (see Open questions).
   none). Provinces passed through on the way are taken too. A defended
   province needs combat first.
 - Its recruitment in progress is lost (reset to 0).
-- A newly taken province starts at **low morale** (e.g. 20 *(placeholder)*)
-  that rises slowly towards a target: higher next to its owner's territory,
-  lower with enemy armies nearby.
+- A newly taken province starts at **low morale** (20 *(placeholder)*).
+- Every owned province's morale **drifts toward a target**, 5 points per
+  story day *(placeholder)*, without passing it. Neutral provinces don't
+  drift.
+  - A **home** province (its owner held it when the match began) aims at
+    100.
+  - A **captured** one aims at 40 + 60 × the share of its neighbours (the
+    provinces across its roads) its owner holds *(placeholders)*: 40 alone
+    in enemy land, 100 surrounded by its owner's provinces.
+  - Either aims 20 lower *(placeholder)* while an enemy army stands in it,
+    in a neighbouring city or on one of its roads.
 - Each day, a province below a threshold (e.g. 30 *(placeholder)*) may
   **rebel**, with a chance that grows as morale falls. A rebel province goes
   **back to its previous owner**. (Later: rebel armies, independence.)
@@ -467,6 +475,7 @@ class Player {
 class ProvinceState {
   String? ownerId;          // null = neutral
   String? previousOwnerId;  // where a rebellion sends it back
+  String? homeOwnerId;      // its owner when the match began; null = neutral
   double morale;            // 0–100
   double recruitment;       // recruits gathered, not yet a whole man
 }

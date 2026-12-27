@@ -19,14 +19,20 @@ class Player {
 class ProvinceState {
   final String? ownerId; // null = neutral
   final String? previousOwnerId; // where a rebellion sends it back
+  final String? homeOwnerId; // its owner when the match began; null = neutral
   final double morale; // 0–100
   final double recruitment; // recruits gathered, not yet a whole man
   final Map<String, int> garrison; // the city's own troops: men per unit type
+
+  /// Whether it belongs to the player who owned it when the match began:
+  /// a home province, not a conquest.
+  bool get isHome => ownerId != null && ownerId == homeOwnerId;
 
   // Not `const`: the garrison is copied into an unmodifiable map.
   ProvinceState({
     this.ownerId,
     this.previousOwnerId,
+    this.homeOwnerId,
     this.morale = 100,
     this.recruitment = 0,
     Map<String, int> garrison = const {},
@@ -41,6 +47,7 @@ class ProvinceState {
   }) => ProvinceState(
     ownerId: ownerId,
     previousOwnerId: previousOwnerId,
+    homeOwnerId: homeOwnerId,
     morale: morale ?? this.morale,
     recruitment: recruitment ?? this.recruitment,
     garrison: garrison ?? this.garrison,

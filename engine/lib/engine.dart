@@ -15,6 +15,7 @@ export 'src/rules/armies.dart';
 export 'src/rules/battle.dart';
 export 'src/rules/capture.dart';
 export 'src/rules/luck.dart';
+export 'src/rules/morale.dart';
 export 'src/rules/movement.dart';
 export 'src/rules/new_game.dart';
 export 'src/rules/orders.dart';

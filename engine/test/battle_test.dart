@@ -303,7 +303,8 @@ void main() {
       final southfen = state.provinces['D']!;
       expect(southfen.ownerId, 'p1');
       expect(southfen.previousOwnerId, 'p2');
-      expect(southfen.morale, capturedMorale);
+      // Taken at capturedMorale, then drifting (see morale_test).
+      expect(southfen.morale, closeTo(capturedMorale, 1));
     });
 
     test('an army halted on its way wins, takes the city and goes on', () {

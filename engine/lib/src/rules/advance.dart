@@ -3,6 +3,7 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
 import 'capture.dart';
+import 'morale.dart';
 import 'movement.dart';
 import 'recruitment.dart';
 import 'road_meetings.dart';
@@ -67,7 +68,10 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    at once).
   next = fightBattles(startBattles(next), map);
 
-  // 4. Every owned province recruits.
+  // 4. Every owned province's morale drifts toward its target.
+  next = driftMorale(next, map, elapsed);
+
+  // 5. Every owned province recruits.
   return recruit(next, map, elapsed);
 }
 

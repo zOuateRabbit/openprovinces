@@ -33,7 +33,8 @@ void main() {
     final midvale = sendWest('C', 3).provinces['C']!; // 50 km: 2 days
     expect(midvale.ownerId, 'p1');
     expect(midvale.previousOwnerId, isNull);
-    expect(midvale.morale, capturedMorale);
+    // Taken at capturedMorale on day 2, then drifting up (see morale_test).
+    expect(midvale.morale, inInclusiveRange(capturedMorale, 30));
   });
 
   test('a neutral province passed through on the way is taken', () {
@@ -68,7 +69,8 @@ void main() {
   test('entering an own province changes nothing', () {
     final northwood = sendWest('B', 4).provinces['B']!; // 70.7 km: 2.8 days
     expect(northwood.ownerId, 'p1');
-    expect(northwood.morale, 100);
+    expect(northwood.previousOwnerId, isNull);
+    expect(northwood.isHome, isTrue);
   });
 
   test('a province with an enemy army standing in it is not taken', () {

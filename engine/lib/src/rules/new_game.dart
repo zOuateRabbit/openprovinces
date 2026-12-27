@@ -38,6 +38,7 @@ GameState newGame({
       for (final p in map.provinces)
         p.id: ProvinceState(
           ownerId: owners[p.id],
+          homeOwnerId: owners[p.id],
           garrison: capitals.contains(p.id)
               ? {'infantry': startingGarrison}
               : const {},
