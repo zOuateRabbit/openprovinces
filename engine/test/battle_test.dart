@@ -33,8 +33,9 @@ void main() {
     String id,
     String ownerId,
     int men,
-    String provinceId,
-  ) => state.copyWith(
+    String provinceId, {
+    double morale = 100,
+  }) => state.copyWith(
     armies: [
       ...state.armies,
       Army(
@@ -43,6 +44,7 @@ void main() {
         ownerId: ownerId,
         units: {'infantry': men},
         provinceId: provinceId,
+        morale: morale,
       ),
     ],
   );
@@ -162,6 +164,58 @@ void main() {
       final after = advance(state, map, Duration.zero);
       expect(after.armies.map((a) => a.id), isNot(contains('army-9')));
       expect(after.battles, isEmpty);
+    });
+  });
+
+  group('morale', () {
+    test('losing x % of its men costs 1.5 × x morale', () {
+      final state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      final a = army(advance(state, map, Duration.zero), 'army-1');
+      final lostPercent = (10000 - troopCount(a.units)) / 10000 * 100;
+      expect(a.morale, closeTo(100 - 1.5 * lostPercent, 1e-9));
+    });
+
+    test('an army below 25 breaks and retreats to its nearest province', () {
+      var state = placed(game(), 'army-1', 'C');
+      state = withArmy(state, 'army-9', 'p2', 5000, 'C', morale: 20);
+      final after = advance(state, map, Duration.zero);
+      final broken = army(after, 'army-9');
+      expect(broken.roadId, isNotNull); // left the city
+      expect(broken.moving, isTrue);
+      expect(after.provinces[destinationOf(broken, map)]!.ownerId, 'p2');
+      expect(after.battles, isEmpty); // one side left
+    });
+
+    test('an army with no province to retreat to surrenders', () {
+      var state = placed(game(), 'army-1', 'C');
+      // p3 owns no province at all.
+      state = withArmy(state, 'army-9', 'p3', 5000, 'C', morale: 20);
+      final after = advance(state, map, Duration.zero);
+      expect(after.armies.map((a) => a.id), isNot(contains('army-9')));
+      expect(after.battles, isEmpty);
+    });
+
+    test('surrendered men count in their side\'s losses', () {
+      var state = placed(game(), 'army-1', 'C');
+      state = withArmy(state, 'army-9', 'p3', 5000, 'C', morale: 20);
+      state = withArmy(state, 'army-8', 'p3', 5000, 'C'); // keeps p3 fighting
+      final after = advance(state, map, Duration.zero);
+      expect(after.battles.single.lossesTotal['p3'], greaterThan(5000));
+    });
+
+    test('10k against 10k: one side breaks within 4 days', () {
+      var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      // The battle starts at the first advance, so test after each one.
+      for (var h = 0; h < 4 * 24; h++) {
+        state = advance(state, map, const Duration(hours: 1));
+        if (state.battles.isEmpty) break;
+      }
+      expect(state.battles, isEmpty);
+      final onRoad = [
+        for (final a in state.armies)
+          if (a.roadId != null) a.id,
+      ];
+      expect(onRoad, hasLength(1)); // the loser, retreating
     });
   });
 }

@@ -4,6 +4,7 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'luck.dart';
+import 'pathfinding.dart';
 
 const battleStep = Duration(hours: 1);
 const damagePerDay = 0.25; // share of its strength a side kills per story day
@@ -15,6 +16,8 @@ const terrainBonus = {
   Terrain.urban: 1.3,
   Terrain.mountains: 1.4,
 };
+const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 × x morale
+const breakMorale = 25.0; // below this an army breaks and leaves
 
 /// One body of troops in a battle: the city's garrison (armyId null) or an
 /// army.
@@ -133,7 +136,28 @@ GameState _step(GameState state, GameMap map, Battle battle) {
     }
   }
 
-  // 3. The battle goes on next hour, or ends with one side left.
+  // 3. Armies whose morale broke leave the battle: they retreat to the
+  //    nearest province of their own, or surrender if they have none.
+  final broken = [
+    for (final a in next.armies)
+      if (a.roadId == null && a.provinceId == id && a.morale < breakMorale) a,
+  ];
+  for (final a in broken) {
+    final path = _retreatPath(next, map, a);
+    next = next.copyWith(
+      armies: [
+        for (final b in next.armies)
+          if (b.id != a.id)
+            b
+          else if (path != null)
+            a.startRoad(path.first, path.sublist(1)), // on a road: out of it
+        // no path: surrendered, gone
+      ],
+    );
+    if (path == null) lost[a.ownerId] = lost[a.ownerId]! + troopCount(a.units);
+  }
+
+  // 4. The battle goes on next hour, or ends with one side left.
   //    (Capture and armies moving on: step 9.3a part 2c.)
   final going = sidesIn(next, id).length >= 2;
   return next.copyWith(
@@ -205,9 +229,31 @@ GameState _lose(GameState state, String provinceId, _Troop troop, int men) {
         else if (troopCount(a.units) > men)
           a.copyWith(
             units: {...a.units, 'infantry': (a.units['infantry'] ?? 0) - men},
+            morale: max(
+              0.0,
+              a.morale - moraleLossFactor * 100 * men / troopCount(a.units),
+            ),
           ),
     ],
   );
+}
+
+/// The way from [army]'s city to the nearest other province of its owner,
+/// by marching time, or null if it has none it can reach.
+List<String>? _retreatPath(GameState state, GameMap map, Army army) {
+  List<String>? best;
+  var bestCost = double.infinity;
+  for (final MapEntry(key: id, value: p) in state.provinces.entries) {
+    if (p.ownerId != army.ownerId || id == army.provinceId) continue;
+    final path = findPath(map, army.provinceId, id);
+    if (path == null) continue;
+    final cost = pathCost(map, path);
+    if (cost < bestCost) {
+      best = path;
+      bestCost = cost;
+    }
+  }
+  return best;
 }
 
 /// [a] and [b] added up, player by player.
