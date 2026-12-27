@@ -9,7 +9,14 @@ const capitalFactor = 3.0;
 const occupiedFactor = 0.25;
 
 /// Men per story day that [provinceId] recruits; 0 if neutral.
-double recruitsPerDay(GameState state, GameMap map, String provinceId) {
+double recruitsPerDay(GameState state, GameMap map, String provinceId) =>
+    map.province(provinceId).baseRecruitment *
+    provinceFactor(state, provinceId);
+
+/// What multiplies [provinceId]'s recruitment and production: × 3 for its
+/// owner's own capital, × morale / 100, × 0.25 while an enemy army stands
+/// in the city; 0 if neutral.
+double provinceFactor(GameState state, String provinceId) {
   final province = state.provinces[provinceId]!;
   final owner = province.ownerId;
   if (owner == null) return 0;
@@ -19,8 +26,7 @@ double recruitsPerDay(GameState state, GameMap map, String provinceId) {
   final occupied = state.armies.any(
     (a) => a.ownerId != owner && a.roadId == null && a.provinceId == provinceId,
   );
-  return map.province(provinceId).baseRecruitment *
-      (ownCapital ? capitalFactor : 1) *
+  return (ownCapital ? capitalFactor : 1) *
       province.morale /
       100 *
       (occupied ? occupiedFactor : 1);

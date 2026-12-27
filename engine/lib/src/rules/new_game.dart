@@ -2,12 +2,14 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_settings.dart';
 import '../model/match_state.dart';
+import 'economy.dart';
 
 /// A new match on [map]. Each player owns their capital, plus the provinces
 /// [extraOwners] gives them (province id -> player id). Each capital has a
 /// garrison of [startingGarrison] men and one army of [startingInfantry]
 /// men. Every other province is neutral, and no province but the capitals
-/// has a garrison.
+/// has a garrison. Each nation's stock starts with [startingStockDays] of
+/// its production.
 GameState newGame({
   required GameMap map,
   required List<Player> players,
@@ -28,7 +30,7 @@ GameState newGame({
       throw ArgumentError('No province $id on map ${map.id}');
     }
   }
-  return GameState(
+  final state = GameState(
     mapId: map.id,
     settings: settings,
     gameTime: start,
@@ -56,4 +58,18 @@ GameState newGame({
         ),
     ],
   );
+  return state.copyWith(
+    stocks: {
+      for (final p in players)
+        p.id: {
+          for (final MapEntry(key: r, value: perDay)
+              in nationalProductionPerDay(state, map, p.id).entries)
+            r: perDay * startingStockDays,
+        },
+    },
+  );
 }
+
+/// How many days of its production a nation's stock starts with.
+/// (placeholder)
+const startingStockDays = 3;

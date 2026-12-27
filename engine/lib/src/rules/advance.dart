@@ -3,6 +3,7 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
 import 'capture.dart';
+import 'economy.dart';
 import 'morale.dart';
 import 'movement.dart';
 import 'recruitment.dart';
@@ -76,8 +77,8 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   final midnight = nextMidnight(before.gameTime);
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 
-  // 5. Every owned province recruits.
-  return recruit(next, map, elapsed);
+  // 5. Every owned province recruits, and produces for its owner's stock.
+  return produce(recruit(next, map, elapsed), map, elapsed);
 }
 
 /// [state] with [before] (the army as it was before marching) stopped in

@@ -1,3 +1,6 @@
+/// The raw resources a nation produces and spends.
+enum Resource { money, food, materials }
+
 /// A player in a match: a human or a bot.
 class Player {
   final String id;

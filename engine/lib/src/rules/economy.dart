@@ -1,0 +1,91 @@
+import '../model/game_map.dart';
+import '../model/game_state.dart';
+import '../model/match_state.dart';
+import 'recruitment.dart';
+
+/// What each terrain produces per story day, per man of the province's base
+/// recruitment. A plains province with a base of 500 men gives 6,000 food,
+/// 2,000 materials and 3,000 money a day, before [provinceFactor].
+/// (placeholders)
+const terrainMix = {
+  Terrain.plains: {
+    Resource.food: 12.0,
+    Resource.materials: 4.0,
+    Resource.money: 6.0,
+  },
+  Terrain.hills: {
+    Resource.food: 6.0,
+    Resource.materials: 10.0,
+    Resource.money: 6.0,
+  },
+  Terrain.mountains: {
+    Resource.food: 3.0,
+    Resource.materials: 14.0,
+    Resource.money: 4.0,
+  },
+  Terrain.forest: {
+    Resource.food: 6.0,
+    Resource.materials: 12.0,
+    Resource.money: 4.0,
+  },
+  Terrain.urban: {
+    Resource.food: 3.0,
+    Resource.materials: 4.0,
+    Resource.money: 14.0,
+  },
+};
+
+/// What [provinceId] produces per story day for its owner: its terrain's
+/// mix × its base × [provinceFactor] (the same as recruitment). Nothing if
+/// neutral.
+Map<Resource, double> productionPerDay(
+  GameState state,
+  GameMap map,
+  String provinceId,
+) {
+  final province = map.province(provinceId);
+  final factor = province.baseRecruitment * provinceFactor(state, provinceId);
+  return {
+    for (final MapEntry(key: resource, value: perMan)
+        in terrainMix[province.terrain]!.entries)
+      resource: perMan * factor,
+  };
+}
+
+/// What [playerId] produces per story day, all provinces together.
+Map<Resource, double> nationalProductionPerDay(
+  GameState state,
+  GameMap map,
+  String playerId,
+) {
+  final total = {for (final r in Resource.values) r: 0.0};
+  for (final MapEntry(key: id, value: p) in state.provinces.entries) {
+    if (p.ownerId != playerId) continue;
+    for (final MapEntry(key: r, value: amount) in productionPerDay(
+      state,
+      map,
+      id,
+    ).entries) {
+      total[r] = total[r]! + amount;
+    }
+  }
+  return total;
+}
+
+/// [state] after [elapsed] story time of production: every player's stock
+/// grows by what their provinces produce.
+GameState produce(GameState state, GameMap map, Duration elapsed) {
+  final days = elapsed.inMicroseconds / Duration.microsecondsPerDay;
+  if (days == 0) return state;
+  return state.copyWith(
+    stocks: {
+      ...state.stocks,
+      for (final p in state.players)
+        p.id: {
+          for (final MapEntry(key: r, value: perDay)
+              in nationalProductionPerDay(state, map, p.id).entries)
+            r: state.stockOf(p.id, r) + perDay * days,
+        },
+    },
+  );
+}

@@ -15,6 +15,10 @@ class GameState {
   final List<Battle> battles;
   final int nextArmyNumber; // the next army gets id "army-<n>": never reused
 
+  /// Each player's national stock of every resource, by player id. A
+  /// player or resource missing has 0.
+  final Map<String, Map<Resource, double>> stocks;
+
   /// What happened so far in the match, oldest first (within one advance,
   /// battle by battle).
   final List<GameEvent> events;
@@ -31,7 +35,12 @@ class GameState {
     required this.nextArmyNumber,
     List<Battle> battles = const [],
     List<GameEvent> events = const [],
-  }) : players = List.unmodifiable(players),
+    Map<String, Map<Resource, double>> stocks = const {},
+  }) : stocks = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in stocks.entries)
+           key: Map<Resource, double>.unmodifiable(value),
+       }),
+       players = List.unmodifiable(players),
        provinces = Map.unmodifiable(provinces),
        armies = List.unmodifiable(armies),
        battles = List.unmodifiable(battles),
@@ -51,6 +60,7 @@ class GameState {
     List<Battle>? battles,
     int? nextArmyNumber,
     List<GameEvent>? events,
+    Map<String, Map<Resource, double>>? stocks,
   }) => GameState(
     mapId: mapId,
     settings: settings,
@@ -62,5 +72,10 @@ class GameState {
     battles: battles ?? this.battles,
     nextArmyNumber: nextArmyNumber ?? this.nextArmyNumber,
     events: events ?? this.events,
+    stocks: stocks ?? this.stocks,
   );
+
+  /// How much of [resource] [playerId] has in stock.
+  double stockOf(String playerId, Resource resource) =>
+      stocks[playerId]?[resource] ?? 0;
 }

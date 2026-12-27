@@ -181,8 +181,14 @@ economy (see Open questions).
   (the same base as recruitment), with the **same modifiers as
   recruitment**: × morale / 100, × 0.25 while an enemy army stands in the
   city, × 3 for its owner's own capital *(placeholders)*.
-- Still open: the terrain mixes (numbers), which buildings and what they
-  cost.
+- Terrain mixes, per man of base, per day *(placeholders)*: plains food 12
+  · materials 4 · money 6; hills 6 · 10 · 6; mountains 3 · 14 · 4; forest
+  6 · 12 · 4; urban 3 · 4 · 14. A plains capital with a base of 500 makes
+  18k food, 6k materials and 9k money a day.
+- A nation's stock starts with **3 days of its production**
+  *(placeholder)*.
+- Built: stocks and production (`GameState.stocks`, `rules/economy.dart`).
+  Still open: which buildings and what they cost.
 
 ## 6. Capture, morale and rebellion
 
