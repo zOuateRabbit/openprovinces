@@ -82,6 +82,24 @@ void main() {
       expect(game.selectedArmy?.moving, isTrue);
     });
 
+    testWidgets('own army, then a road spot: it marches there to stop', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]); // Westmark's army
+      game.clickOn(road: map.road('r7'), km: 10);
+      final army = game.selectedArmy!; // still selected
+      expect(army.moving, isTrue);
+      expect(army.path, ['r7']);
+      expect(army.stopKm, 10);
+    });
+
+    testWidgets('a road spot with nothing selected: no order', (tester) async {
+      final game = await newController(tester);
+      game.clickOn(road: map.road('r7'), km: 10);
+      expect(game.state.armies.any((a) => a.moving), isFalse);
+    });
+
     testWidgets('enemy army, then a city: the city is selected, no order', (
       tester,
     ) async {

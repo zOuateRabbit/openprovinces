@@ -63,6 +63,24 @@ void main() {
     expect(armyStatus(peace, map, state.armies[1]), 'In Midvale');
   });
 
+  test('destinationName: a city, or the road it will stop on', () {
+    final army = Army(
+      id: 'a',
+      name: 'Test Army',
+      ownerId: 'p1',
+      units: const {'infantry': 10},
+      provinceId: 'A',
+      roadId: 'r2',
+      path: const ['r7'],
+      moving: true,
+    );
+    expect(destinationName(army, map), 'Eastholm');
+    expect(
+      destinationName(army.withStop(10), map),
+      'the Midvale–Eastholm road',
+    );
+  });
+
   testWidgets('a group shows its total, owner and each army', (tester) async {
     final state = battleInMidvale();
     final westmark = state.armies.where((a) => a.ownerId == 'p1').toList();

@@ -84,4 +84,29 @@ void main() {
       expect(layout.roadAt(const Offset(86, 156)), isNull); // 20 px off
     });
   });
+
+  group('roadSpotAt', () {
+    test('the km along the road of the nearest point, from its A end', () {
+      final layout = MapLayout(map, size); // 2 px per km
+      final onR2 = layout.roadSpotAt(const Offset(86, 141))!; // 5 px off
+      expect(onR2.road.id, 'r2');
+      expect(onR2.km, closeTo(25, 1e-9)); // Westmark (A) at x 36
+      final onR7 = layout.roadSpotAt(const Offset(206, 136))!;
+      expect(onR7.road.id, 'r7');
+      expect(onR7.km, closeTo(35, 1e-9)); // Midvale (A end) at x 136
+    });
+
+    test('on the curved r8, past its bend', () {
+      // The bend (85, 95) is 35.36 km from Southfen (50, 100), r8's A end;
+      // 1 km further toward Eastholm (100, 50) is (85.32, 94.05).
+      final layout = MapLayout(map, size);
+      final point = layout.toScreen(const Point(85.32, 94.05));
+      expect(layout.roadSpotAt(point)!.km, closeTo(35.36 + 1, 0.01));
+    });
+
+    test('misses far from any road', () {
+      final layout = MapLayout(map, size);
+      expect(layout.roadSpotAt(const Offset(86, 156)), isNull);
+    });
+  });
 }

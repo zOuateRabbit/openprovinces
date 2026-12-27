@@ -64,7 +64,7 @@ class DetailLines extends StatelessWidget {
           '${formatMen(n)} $type',
         'Morale: ${a.morale.round()}',
         if (a.moving)
-          'To ${map.province(destinationOf(a, map)).name}, '
+          'To ${destinationName(a, map)}, '
               'arrives ${formatStoryTime(_arrival(a))}'
         else if (a.roadId != null)
           'Stopped on the road'
@@ -122,8 +122,19 @@ String armyStatus(GameState state, GameMap map, Army a) {
   final city = map.province(a.provinceId).name;
   if (battleIn(state, a.provinceId) == null) return 'In $city';
   if (a.path.isEmpty) return 'Fighting at $city';
-  return 'Fighting at $city, then to '
-      '${map.province(destinationOf(a, map)).name}';
+  return 'Fighting at $city, then to ${destinationName(a, map)}';
+}
+
+/// Where [a] is going, after "To": its destination city ("Eastholm"),
+/// or the road it will stop on ("the Midvale–Eastholm road").
+String destinationName(Army a, GameMap map) {
+  final roads = [?a.roadId, ...a.path];
+  if (a.stopKm == null || roads.isEmpty) {
+    return map.province(destinationOf(a, map)).name;
+  }
+  final road = map.road(roads.last);
+  return 'the ${map.province(road.provinceA).name}–'
+      '${map.province(road.provinceB).name} road';
 }
 
 /// All the men of [armies].

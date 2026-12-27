@@ -1,5 +1,6 @@
 import '../model/game_map.dart';
 import '../model/match_state.dart';
+import 'movement.dart';
 
 /// Where [army] is on the map, in km: its city, or a point along its road.
 Point positionOf(Army army, GameMap map) {
@@ -27,29 +28,58 @@ Point positionOf(Army army, GameMap map) {
 
 /// The points [army] still has to march through, in km: from where it is,
 /// along the rest of its road and the roads of its path, to its
-/// destination. Just its position when it is not moving.
+/// destination, or to its stop on the last road. Just its position when it
+/// is not moving.
 List<Point> routeOf(Army army, GameMap map) {
   final route = [positionOf(army, map)];
   if (!army.moving) return route;
+  final stop = army.stopKm == null ? null : stopProgress(army, map);
 
   // The bends of the current road that are still ahead of the army.
   final road = map.road(army.roadId!);
-  final points = _pointsFrom(road, army.provinceId);
-  final walked = army.progress * road.length; // km
-  var along = 0.0;
-  for (var i = 1; i < points.length; i++) {
-    along += points[i - 1].distanceTo(points[i]);
-    if (along > walked) route.add(points[i]);
-  }
+  final last = army.path.isEmpty;
+  route.addAll(
+    _stretch(
+      road,
+      army.provinceId,
+      army.progress * road.length,
+      last && stop != null ? stop * road.length : null,
+    ),
+  );
 
   // Then each road of the path, walked from the city it starts at.
   var at = road.otherEnd(army.provinceId);
-  for (final id in army.path) {
+  for (final (i, id) in army.path.indexed) {
     final next = map.road(id);
-    route.addAll(_pointsFrom(next, at).skip(1)); // skip: the shared city
+    final isLast = i == army.path.length - 1;
+    route.addAll(
+      _stretch(next, at, 0, isLast && stop != null ? stop * next.length : null),
+    );
     at = next.otherEnd(at);
   }
   return route;
+}
+
+/// The bends of [road], walked from [from]'s city, that come after
+/// [afterKm] along it, up to [untilKm] (null: to the far city), which ends
+/// the list exactly.
+List<Point> _stretch(Road road, String from, double afterKm, double? untilKm) {
+  final points = _pointsFrom(road, from);
+  final stretch = <Point>[];
+  var along = 0.0;
+  for (var i = 1; i < points.length; i++) {
+    final a = points[i - 1];
+    final b = points[i];
+    final segment = a.distanceTo(b);
+    final end = along + segment;
+    if (untilKm != null && untilKm <= end) {
+      final t = segment == 0 ? 0.0 : (untilKm - along) / segment;
+      return [...stretch, Point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)];
+    }
+    if (end > afterKm) stretch.add(b);
+    along = end;
+  }
+  return stretch;
 }
 
 /// [road]'s points, starting at [provinceId]'s city.

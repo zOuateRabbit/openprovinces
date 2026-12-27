@@ -36,12 +36,7 @@ class _MapViewState extends State<MapView> {
   /// What is under [pos]: an Army, a group box's `List<Army>`, a
   /// MapProvince, a Road, or null. Armies first: their boxes are drawn on top.
   Object? _hitAt(Size size, Offset pos) {
-    // Built now, so hit testing uses the current zoom and pan.
-    final layout = MapLayout.fromMatrix(
-      widget.game.map,
-      size,
-      _transform.value,
-    );
+    final layout = _layout(size);
     final label = labelAt(_labels.labels, pos, layout.symbolScale);
     if (label != null) return label.isGroup ? label.armies : label.armies.first;
     return layout.provinceAt(pos) ?? layout.roadAt(pos);
@@ -50,16 +45,23 @@ class _MapViewState extends State<MapView> {
   /// The side panel shows what the pointer is on (see GameController.hover).
   void _hover(Size size, Offset pos) => widget.game.hover(_hitAt(size, pos));
 
+  /// The layout now: built at each use, so hit testing follows the current
+  /// zoom and pan.
+  MapLayout _layout(Size size) =>
+      MapLayout.fromMatrix(widget.game.map, size, _transform.value);
+
   void _tap(Size size, Offset pos) {
     final hit = _hitAt(size, pos);
     if (hit is List<Army>) return widget.game.clickOnGroup(hit);
+    final spot = hit is Road ? _layout(size).roadSpotAt(pos) : null;
     widget.game.clickOn(
       army: hit is Army ? hit : null,
       province: hit is MapProvince ? hit : null,
+      road: spot?.road,
+      km: spot?.km,
     );
   }
 
-  @override
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {

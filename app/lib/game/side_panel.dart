@@ -196,7 +196,7 @@ class SidePanel extends StatelessWidget {
   /// "Fighting at Midvale"...).
   String _where(Army a) {
     if (a.moving) {
-      return 'To ${game.map.province(destinationOf(a, game.map)).name}';
+      return 'To ${destinationName(a, game.map)}';
     }
     if (a.roadId != null) return 'On the road';
     return armyStatus(game.state, game.map, a);

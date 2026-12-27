@@ -68,6 +68,24 @@ void main() {
       expectPoint(route[2], 100, 50);
     });
 
+    test('with a stop: ends at it, not at the far city', () {
+      // Halfway along r2, then 20 km along r7 from Midvale (50, 50).
+      final onR2 = marching(armyOn('A', 'r2', 0.5), ['r7']).withStop(20);
+      expectRoute(routeOf(onR2, map), [(25, 50), (50, 50), (70, 50)]);
+      // Already on its last road: from its position to the stop.
+      final onR7 = marching(armyOn('C', 'r7', 0.2), []).withStop(40);
+      expectRoute(routeOf(onR7, map), [(60, 50), (90, 50)]);
+    });
+
+    test('with a stop past the bend of the curved r8', () {
+      // r8 from Eastholm (100, 50): 60 km in, past the bend 47.43 km away.
+      final army = marching(armyOn('E', 'r8', 0), []).withStop(82.79 - 60);
+      final route = routeOf(army, map);
+      expect(route, hasLength(3));
+      expectPoint(route[1], 85, 95);
+      expectPoint(route[2], 85 - 35 * 12.57 / 35.36, 95 + 5 * 12.57 / 35.36);
+    });
+
     test('an army standing still: just its position', () {
       expectRoute(routeOf(armyOn('C', null, 0), map), [(50, 50)]);
     });

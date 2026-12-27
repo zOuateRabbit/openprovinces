@@ -134,8 +134,9 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A click on the map: on [army], on [province], or on nothing.
-  void clickOn({Army? army, MapProvince? province}) {
+  /// A click on the map: on [army], on [province], on [road] at [km] from
+  /// its provinceA end, or on nothing.
+  void clickOn({Army? army, MapProvince? province, Road? road, double? km}) {
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
     _selectedGroupIds = const []; // any click ends a group selection
     if (army != null) {
@@ -146,6 +147,9 @@ class GameController extends ChangeNotifier {
       // A city while one of our armies is selected: march there at once.
       // The army stays selected, so it can be redirected.
       _state = orderMove(_state, map, playerId, mine.id, province.id);
+    } else if (road != null && km != null && mine != null) {
+      // A spot on a road: march there and stop, still selected.
+      _state = orderMoveTo(_state, map, playerId, mine.id, road.id, km);
     } else if (province != null) {
       _selectedArmyId = null;
       _selectedProvinceId = province.id;

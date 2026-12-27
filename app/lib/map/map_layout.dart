@@ -97,30 +97,49 @@ class MapLayout {
   }
 
   /// The road closest to [pos] if within [roadTolerance], or null.
-  Road? roadAt(Offset pos) {
-    Road? best;
+  Road? roadAt(Offset pos) => roadSpotAt(pos)?.road;
+
+  /// The spot of the road closest to [pos] (the point of the road nearest
+  /// to it, in km from the road's provinceA end) if within [roadTolerance],
+  /// or null.
+  RoadSpot? roadSpotAt(Offset pos) {
+    RoadSpot? best;
     var bestDistance = roadTolerance;
     for (final road in map.roads) {
       final screen = road.points.map(toScreen).toList();
+      var before = 0.0; // km along the road where this segment starts
       for (var i = 0; i < screen.length - 1; i++) {
-        final d = _distanceToSegment(pos, screen[i], screen[i + 1]);
-        if (d <= bestDistance) {
-          best = road;
-          bestDistance = d;
+        final (:distance, :t) = _closestOnSegment(
+          pos,
+          screen[i],
+          screen[i + 1],
+        );
+        final km = road.points[i].distanceTo(road.points[i + 1]);
+        if (distance <= bestDistance) {
+          best = (road: road, km: before + t * km);
+          bestDistance = distance;
         }
+        before += km;
       }
     }
     return best;
   }
 
-  /// Distance from [p] to the segment from [a] to [b].
-  static double _distanceToSegment(Offset p, Offset a, Offset b) {
+  /// How far [p] is from the segment from [a] to [b], and where the closest
+  /// point is along it ([t]: 0 at a, 1 at b).
+  static ({double distance, double t}) _closestOnSegment(
+    Offset p,
+    Offset a,
+    Offset b,
+  ) {
     final ab = b - a;
     final lengthSquared = ab.dx * ab.dx + ab.dy * ab.dy;
-    if (lengthSquared == 0) return (p - a).distance;
-    // t: where the closest point is along the segment, 0 at a, 1 at b.
+    if (lengthSquared == 0) return (distance: (p - a).distance, t: 0);
     final ap = p - a;
     final t = ((ap.dx * ab.dx + ap.dy * ab.dy) / lengthSquared).clamp(0.0, 1.0);
-    return (p - (a + ab * t)).distance;
+    return (distance: (p - (a + ab * t)).distance, t: t);
   }
 }
+
+/// A spot on a road: [km] along it from its provinceA end.
+typedef RoadSpot = ({Road road, double km});

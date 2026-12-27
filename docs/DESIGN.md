@@ -110,8 +110,10 @@ be balanced by playtesting.
   that road by whichever end is quicker (or straight along it if it is
   already on it), and stops there. An army halted on its way by a city
   battle keeps the rest of its route and its stop.
-- In the app (next): with an army selected, a click on a city or a road
-  spot orders it there. **Drag and drop**: a drag that starts on an army
+- In the app: with an army selected, a click on a city or a road spot
+  orders it there (built); its route is drawn to the stop and the panel
+  says "To the Midvale–Eastholm road". **Drag and drop** (next): a drag
+  that starts on an army
   (dot or label) drags it, showing its route and arrival time; it drops
   on a city, or snaps to the nearest road spot within a few pixels; a drop
   elsewhere cancels. A drag anywhere else pans the map. Later, dragging a
