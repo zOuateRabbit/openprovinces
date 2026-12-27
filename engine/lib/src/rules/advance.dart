@@ -9,11 +9,11 @@ import 'recruitment.dart';
 
 /// The match after [elapsed] story time: every army has marched, the cities
 /// they entered are taken if free (armies stop at defended ones), battles
-/// have started, provinces have recruited, and the clock has moved on. The
-/// state given is left unchanged.
+/// have started and fought, provinces have recruited, and the clock has
+/// moved on. The state given is left unchanged.
 ///
-/// MVP: movement, capture, battle start and recruitment. Fighting and
-/// morale join here one by one (step 9), processed as events in time order.
+/// MVP: movement, capture, battles and recruitment. Morale and the rest
+/// join here one by one (step 9), processed as events in time order.
 GameState advance(GameState state, GameMap map, Duration elapsed) {
   if (map.id != state.mapId) {
     throw ArgumentError('State is for map ${state.mapId}, not ${map.id}');
@@ -40,8 +40,10 @@ GameState advance(GameState state, GameMap map, Duration elapsed) {
     }
   }
 
-  // 3. A battle starts wherever enemies now stand together.
-  next = startBattles(next);
+  // 3. A battle starts wherever enemies now stand together, and every
+  //    battle fights the hourly steps that are due (a new one: its first
+  //    at once).
+  next = fightBattles(startBattles(next), map);
 
   // 4. Every owned province recruits.
   return recruit(next, map, elapsed);

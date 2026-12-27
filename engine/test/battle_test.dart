@@ -27,57 +27,141 @@ void main() {
         ],
       );
 
-  /// Westmark's army sent to [destination], then [days] of advance, one
-  /// story hour at a time.
-  GameState sendWest(GameState state, String destination, int days) {
+  /// [state] with one more army: [men] of [ownerId]'s, in [provinceId].
+  GameState withArmy(
+    GameState state,
+    String id,
+    String ownerId,
+    int men,
+    String provinceId,
+  ) => state.copyWith(
+    armies: [
+      ...state.armies,
+      Army(
+        id: id,
+        name: 'Test Army',
+        ownerId: ownerId,
+        units: {'infantry': men},
+        provinceId: provinceId,
+      ),
+    ],
+  );
+
+  /// [state] with [men] in [provinceId]'s garrison.
+  GameState withGarrison(GameState state, String provinceId, int men) =>
+      state.copyWith(
+        provinces: {
+          ...state.provinces,
+          provinceId: state.provinces[provinceId]!.copyWith(
+            garrison: {'infantry': men},
+          ),
+        },
+      );
+
+  Army army(GameState state, String id) =>
+      state.armies.firstWhere((a) => a.id == id);
+
+  /// Westmark's army sent to [destination], then advanced one story hour at
+  /// a time until it stops in [stopsIn]'s city (at most 10 days).
+  GameState sendWestUntil(GameState state, String destination, String stopsIn) {
     var next = orderMove(state, map, 'p1', 'army-1', destination);
-    for (var h = 0; h < days * 24; h++) {
+    for (var h = 0; h < 240; h++) {
       next = advance(next, map, const Duration(hours: 1));
+      final a = army(next, 'army-1');
+      if (a.roadId == null && a.provinceId == stopsIn) return next;
     }
-    return next;
+    fail('army-1 never stopped in $stopsIn');
   }
 
-  test('an army reaching a garrisoned enemy city stops and fights', () {
-    // Southfen (p2) has recruited a garrison long before the army arrives.
-    final state = sendWest(game(), 'D', 5);
-    final army = state.armies[0];
-    expect(army.provinceId, 'D');
-    expect(army.roadId, isNull);
-    expect(state.battles.map((b) => b.provinceId), ['D']);
+  group('battles start', () {
+    test('an army reaching a garrisoned enemy city stops and fights', () {
+      // Southfen (p2) has recruited a garrison long before the army arrives.
+      final state = sendWestUntil(game(), 'D', 'D');
+      expect(state.battles.map((b) => b.provinceId), ['D']);
+    });
+
+    test('an army passing through a defended city stops there, keeping its '
+        'route', () {
+      // Eastholm's army waits in Midvale, on Westmark's way to Eastholm.
+      final state = sendWestUntil(placed(game(), 'army-2', 'C'), 'E', 'C');
+      final a = army(state, 'army-1');
+      expect(a.moving, isFalse);
+      expect(a.path, ['r7']); // still on its way to Eastholm
+      expect(state.provinces['C']!.ownerId, isNull); // not taken
+      expect(state.battles.map((b) => b.provinceId), ['C']);
+    });
+
+    test('an undefended city is taken without a battle', () {
+      final state = sendWestUntil(game(), 'C', 'C');
+      expect(state.provinces['C']!.ownerId, 'p1');
+      expect(state.battles, isEmpty);
+    });
+
+    test('enemy armies standing in the same city start a battle', () {
+      final state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      final after = startBattles(state);
+      expect(after.battles, hasLength(1));
+      final battle = after.battles.single;
+      expect(battle.provinceId, 'C');
+      expect(battle.startedAt, state.gameTime);
+      expect(battle.nextStepAt, state.gameTime); // first step at once
+      expect(startBattles(after).battles, hasLength(1)); // not started twice
+    });
+
+    test('a city holding only one side has no battle', () {
+      // Each capital holds its own garrison and army: one side each.
+      expect(startBattles(game()).battles, isEmpty);
+    });
   });
 
-  test('an army passing through a defended city stops there, keeping its '
-      'route', () {
-    // Eastholm's army waits in Midvale, on Westmark's way to Eastholm.
-    final state = sendWest(placed(game(), 'army-2', 'C'), 'E', 5);
-    final army = state.armies[0];
-    expect(army.provinceId, 'C');
-    expect(army.roadId, isNull);
-    expect(army.moving, isFalse);
-    expect(army.path, ['r7']); // still on its way to Eastholm
-    expect(state.provinces['C']!.ownerId, isNull); // not taken
-    expect(state.battles.map((b) => b.provinceId), ['C']);
-  });
+  group('fighting', () {
+    test('the first step is fought at once: both sides lose men', () {
+      final state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      final after = advance(state, map, Duration.zero);
+      final lost1 = 10000 - troopCount(army(after, 'army-1').units);
+      final lost2 = 10000 - troopCount(army(after, 'army-2').units);
+      expect(lost1, greaterThan(0));
+      expect(lost2, greaterThan(0));
+      final battle = after.battles.single;
+      expect(battle.nextStepAt, state.gameTime.add(battleStep));
+      expect(battle.lossesTotal, {'p1': lost1, 'p2': lost2});
+    });
 
-  test('an undefended city is taken without a battle', () {
-    final state = sendWest(game(), 'C', 3);
-    expect(state.provinces['C']!.ownerId, 'p1');
-    expect(state.battles, isEmpty);
-  });
+    test('over a day, the defender loses fewer men than an equal attacker', () {
+      // Both armies in Northwood, Westmark's: Westmark gets the bonuses.
+      var state = placed(placed(game(), 'army-1', 'B'), 'army-2', 'B');
+      for (var h = 0; h < 24; h++) {
+        state = advance(state, map, const Duration(hours: 1));
+      }
+      final lost = state.battles.single.lossesTotal;
+      expect(lost['p1'], lessThan(lost['p2']!));
+    });
 
-  test('enemy armies standing in the same city start a battle', () {
-    final state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
-    final after = startBattles(state);
-    expect(after.battles, hasLength(1));
-    final battle = after.battles.single;
-    expect(battle.provinceId, 'C');
-    expect(battle.startedAt, state.gameTime);
-    expect(battle.nextStepAt, state.gameTime); // first step at once
-    expect(startBattles(after).battles, hasLength(1)); // not started twice
-  });
+    test('losses are shared over a side\'s armies by their size', () {
+      var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      state = withArmy(state, 'army-9', 'p1', 5000, 'C');
+      final after = advance(state, map, Duration.zero);
+      final lostBig = 10000 - troopCount(army(after, 'army-1').units);
+      final lostSmall = 5000 - troopCount(army(after, 'army-9').units);
+      expect(lostSmall, greaterThan(0));
+      expect(lostBig, closeTo(2 * lostSmall, 1));
+    });
 
-  test('a city holding only one side has no battle', () {
-    // Each capital holds its own garrison and army: one side each.
-    expect(startBattles(game()).battles, isEmpty);
+    test('a small garrison is wiped out and the battle ends', () {
+      var state = withGarrison(game(), 'D', 50); // Southfen, Eastholm's
+      state = placed(state, 'army-1', 'D');
+      final after = advance(state, map, Duration.zero);
+      expect(troopCount(after.provinces['D']!.garrison), 0);
+      expect(after.battles, isEmpty);
+      expect(troopCount(army(after, 'army-1').units), lessThan(10000));
+    });
+
+    test('an army with no men left is gone', () {
+      var state = placed(game(), 'army-1', 'C');
+      state = withArmy(state, 'army-9', 'p2', 50, 'C');
+      final after = advance(state, map, Duration.zero);
+      expect(after.armies.map((a) => a.id), isNot(contains('army-9')));
+      expect(after.battles, isEmpty);
+    });
   });
 }

@@ -148,4 +148,17 @@ class Battle {
     Map<String, int> lossesTotal = const {},
   }) : lossesToday = Map.unmodifiable(lossesToday),
        lossesTotal = Map.unmodifiable(lossesTotal);
+
+  /// A copy of this battle with the given fields changed.
+  Battle copyWith({
+    DateTime? nextStepAt,
+    Map<String, int>? lossesToday,
+    Map<String, int>? lossesTotal,
+  }) => Battle(
+    provinceId: provinceId,
+    startedAt: startedAt,
+    nextStepAt: nextStepAt ?? this.nextStepAt,
+    lossesToday: lossesToday ?? this.lossesToday,
+    lossesTotal: lossesTotal ?? this.lossesTotal,
+  );
 }
