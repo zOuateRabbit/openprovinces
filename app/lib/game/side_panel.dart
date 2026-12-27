@@ -1,4 +1,5 @@
 import 'package:engine/engine.dart';
+import 'package:flutter/foundation.dart' show listEquals; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart';
@@ -28,6 +29,19 @@ class SidePanel extends StatelessWidget {
     final province = game.selectedProvince;
     final group = game.selectedGroup;
     final Object? item = army ?? province;
+    final hovered = game.hovered;
+    // Hovering what is already selected shows the selection as usual.
+    final hovering =
+        hovered != null &&
+        !switch (hovered) {
+          Army a => a.id == army?.id,
+          MapProvince p => p.id == province?.id,
+          List<Army> g => listEquals(
+            [for (final a in g) a.id],
+            [for (final a in group) a.id],
+          ),
+          _ => false,
+        };
     final ourArmy = army != null && army.ownerId == game.playerId;
     // Our army standing in one of our cities: it can trade men with it.
     final inOurCity =
@@ -47,83 +61,104 @@ class SidePanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. The selection.
-              if (group.isNotEmpty) ...[
-                // A group box: pick one of its armies.
-                Text('SELECTED', style: heading),
-                const SizedBox(height: 8),
-                Text(
-                  '${group.length} armies · ${formatMen(groupMen(group))}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+              // 0. What the pointer is on, over the selection (which comes
+              //    back when the pointer leaves it).
+              if (hovering)
+                _HoverBox(
+                  child: DetailLines(
+                    map: game.map,
+                    state: game.state,
+                    item: hovered, // known non-null: `hovering` checks it
+                  ),
                 ),
-                Text('Owner: ${_playerName(group.first.ownerId)}'),
-                const SizedBox(height: 8),
-                Text('Click one to select it:', style: hint),
-                for (final a in group) _armyTile(a, selected: false),
-              ] else if (item == null)
-                Text(
-                  'Click an army to give orders, or a city to see it.',
-                  style: hint,
-                )
-              else ...[
-                Text('SELECTED', style: heading),
-                const SizedBox(height: 8),
-                DetailLines(map: game.map, state: game.state, item: item),
-              ],
+              // Hidden, not removed, while hovering: sliders keep their
+              // position.
+              Visibility(
+                visible: !hovering,
+                maintainState: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. The selection.
+                    if (group.isNotEmpty) ...[
+                      // A group box: pick one of its armies.
+                      Text('SELECTED', style: heading),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${group.length} armies · ${formatMen(groupMen(group))}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text('Owner: ${_playerName(group.first.ownerId)}'),
+                      const SizedBox(height: 8),
+                      Text('Click one to select it:', style: hint),
+                      for (final a in group) _armyTile(a, selected: false),
+                    ] else if (item == null)
+                      Text(
+                        'Click an army to give orders, or a city to see it.',
+                        style: hint,
+                      )
+                    else ...[
+                      Text('SELECTED', style: heading),
+                      const SizedBox(height: 8),
+                      DetailLines(map: game.map, state: game.state, item: item),
+                    ],
 
-              // 2. Its orders.
-              if (province != null &&
-                  _isOurs(province.id) &&
-                  _garrison(province.id) > 0) ...[
-                const SizedBox(height: 16),
-                Text('Raise an army from the garrison:', style: hint),
-                _MenPicker(
-                  key: ValueKey('raise-${province.id}'),
-                  max: _garrison(province.id),
-                  label: 'Raise',
-                  onPick: game.raiseArmyFromSelected,
+                    // 2. Its orders.
+                    if (province != null &&
+                        _isOurs(province.id) &&
+                        _garrison(province.id) > 0) ...[
+                      const SizedBox(height: 16),
+                      Text('Raise an army from the garrison:', style: hint),
+                      _MenPicker(
+                        key: ValueKey('raise-${province.id}'),
+                        max: _garrison(province.id),
+                        label: 'Raise',
+                        onPick: game.raiseArmyFromSelected,
+                      ),
+                    ],
+                    if (ourArmy) ...[
+                      const SizedBox(height: 16),
+                      Text('Click a city to send it there.', style: hint),
+                      if (army.roadId == null &&
+                          battleIn(game.state, army.provinceId) != null)
+                        Text(
+                          'Leaving the battle costs ${pullOutMorale.round()} '
+                          'morale.',
+                          style: hint,
+                        ),
+                      if (army.moving) ...[
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: game.stopSelected,
+                          icon: const Icon(Icons.stop),
+                          label: const Text('Stop'),
+                        ),
+                      ],
+                    ],
+                    if (inOurCity && _garrison(army.provinceId) > 0) ...[
+                      const SizedBox(height: 16),
+                      Text('Reinforce from the garrison:', style: hint),
+                      _MenPicker(
+                        key: ValueKey('reinforce-${army.id}'),
+                        max: _garrison(army.provinceId),
+                        label: 'Reinforce',
+                        onPick: game.reinforceSelected,
+                      ),
+                    ],
+                    if (inOurCity) ...[
+                      const SizedBox(height: 16),
+                      Text('Leave men in the garrison:', style: hint),
+                      _MenPicker(
+                        key: ValueKey('leave-${army.id}'),
+                        max: troopCount(army.units),
+                        label: 'Leave',
+                        labelAtMax: 'Disband',
+                        onPick: game.leaveGarrisonFromSelected,
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-              if (ourArmy) ...[
-                const SizedBox(height: 16),
-                Text('Click a city to send it there.', style: hint),
-                if (army.roadId == null &&
-                    battleIn(game.state, army.provinceId) != null)
-                  Text(
-                    'Leaving the battle costs ${pullOutMorale.round()} '
-                    'morale.',
-                    style: hint,
-                  ),
-                if (army.moving) ...[
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: game.stopSelected,
-                    icon: const Icon(Icons.stop),
-                    label: const Text('Stop'),
-                  ),
-                ],
-              ],
-              if (inOurCity && _garrison(army.provinceId) > 0) ...[
-                const SizedBox(height: 16),
-                Text('Reinforce from the garrison:', style: hint),
-                _MenPicker(
-                  key: ValueKey('reinforce-${army.id}'),
-                  max: _garrison(army.provinceId),
-                  label: 'Reinforce',
-                  onPick: game.reinforceSelected,
-                ),
-              ],
-              if (inOurCity) ...[
-                const SizedBox(height: 16),
-                Text('Leave men in the garrison:', style: hint),
-                _MenPicker(
-                  key: ValueKey('leave-${army.id}'),
-                  max: troopCount(army.units),
-                  label: 'Leave',
-                  labelAtMax: 'Disband',
-                  onPick: game.leaveGarrisonFromSelected,
-                ),
-              ],
+              ),
 
               // 3. Our armies, by name: click one to select it.
               const Divider(height: 32),
@@ -159,6 +194,35 @@ class SidePanel extends StatelessWidget {
     }
     if (a.roadId != null) return 'On the road';
     return armyStatus(game.state, game.map, a);
+  }
+}
+
+/// What the pointer is on: a "HOVER" heading and its details, on a tinted
+/// background, so it reads as temporary.
+class _HoverBox extends StatelessWidget {
+  const _HoverBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('HOVER', style: theme.textTheme.labelSmall),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
   }
 }
 

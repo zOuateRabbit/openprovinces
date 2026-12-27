@@ -1,4 +1,5 @@
 import 'package:engine/engine.dart';
+import 'package:flutter/foundation.dart' show listEquals; // not in material_ui
 import 'package:flutter/scheduler.dart' show Ticker; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
@@ -41,6 +42,40 @@ class GameController extends ChangeNotifier {
     for (final a in state.armies)
       if (_selectedGroupIds.contains(a.id)) a,
   ];
+
+  // What the pointer is on, shown in the side panel over the selection:
+  // an army's id, a group's ids, a MapProvince, a Road, or null. Armies by
+  // id, like the selection.
+  Object? _hover;
+
+  /// What the pointer is on: an Army, a group (`List<Army>`), a
+  /// MapProvince, a Road, or null (also when the hovered armies are gone).
+  Object? get hovered => switch (_hover) {
+    String id => state.armies.where((a) => a.id == id).firstOrNull,
+    List<String> ids => _armiesOrNull([
+      for (final a in state.armies)
+        if (ids.contains(a.id)) a,
+    ]),
+    final other => other,
+  };
+
+  static List<Army>? _armiesOrNull(List<Army> armies) =>
+      armies.isEmpty ? null : armies;
+
+  /// The pointer moved onto [item] (see [hovered]), or off everything.
+  void hover(Object? item) {
+    final next = switch (item) {
+      Army a => a.id,
+      List<Army> group => [for (final a in group) a.id],
+      final other => other,
+    };
+    final same = next is List<String> && _hover is List<String>
+        ? listEquals(next, _hover as List<String>)
+        : next == _hover;
+    if (same) return; // the panel doesn't need to rebuild
+    _hover = next;
+    notifyListeners();
+  }
 
   /// A click on a box grouping several armies: selects the group, so the
   /// side panel lists them. One army: same as clickOn(army:).

@@ -142,6 +142,51 @@ void main() {
     });
   });
 
+  group('hover', () {
+    testWidgets('an army stays hovered as it moves (by id)', (tester) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]);
+      game.clickOn(province: map.province('E')); // it marches
+      game.hover(game.state.armies[0]);
+      await frames(tester, 3, const Duration(milliseconds: 100));
+      final hovered = game.hovered as Army;
+      expect(hovered.id, 'army-1');
+      expect(hovered, same(game.state.armies[0])); // this frame's object
+    });
+
+    testWidgets('a city, then nothing', (tester) async {
+      final game = await newController(tester);
+      game.hover(map.province('C'));
+      expect(game.hovered, map.province('C'));
+      game.hover(null);
+      expect(game.hovered, isNull);
+    });
+
+    testWidgets('hovering the same thing again does not notify', (
+      tester,
+    ) async {
+      final game = await newController(tester)
+        ..togglePause(); // no frames notifying either
+      var notified = 0;
+      game.addListener(() => notified++);
+      game.hover([game.state.armies[0], game.state.armies[1]]);
+      game.hover([game.state.armies[0], game.state.armies[1]]);
+      expect(notified, 1);
+    });
+
+    testWidgets('a hovered army that is gone is no longer hovered', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(province: map.province('A'));
+      game.raiseArmyFromSelected(4000); // army-3
+      final raised = game.selectedArmy!;
+      game.hover(raised);
+      game.leaveGarrisonFromSelected(4000); // disbands it
+      expect(game.hovered, isNull);
+    });
+  });
+
   testWidgets('raising an army selects it', (tester) async {
     final game = await newController(tester);
     game.clickOn(province: map.province('A')); // Westmark: garrison 10k

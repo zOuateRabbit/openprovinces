@@ -18,12 +18,17 @@ class MapPainter extends CustomPainter {
     this.selectedArmyId,
     this.selectedProvinceId,
     this.selectedGroupIds = const {},
+    this.hoveredArmyIds = const {},
     this.playerId,
     this.memory,
   }) : super(repaint: transform);
 
   /// The armies of a selected group box: its box is drawn highlighted.
   final Set<String> selectedGroupIds;
+
+  /// The armies under the pointer: their routes are drawn, lighter than the
+  /// selected army's.
+  final Set<String> hoveredArmyIds;
 
   /// The player at this screen: their army boxes are placed first.
   final String? playerId;
@@ -73,27 +78,19 @@ class MapPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
-    // 2b. After the roads, under the cities: the selected army's route, a
-    //     wide line in its owner's colour, half transparent over the road.
+    // 2b. After the roads, under the cities: routes, a wide line in the
+    //     owner's colour over the road. The hovered armies' first, lighter
+    //     and thinner, then the selected army's.
+    for (final army in state.armies) {
+      if (hoveredArmyIds.contains(army.id) && army.id != selectedArmyId) {
+        _drawRoute(canvas, army, toScreen, s, alpha: 0.3, width: 4);
+      }
+    }
     final selected = state.armies
         .where((a) => a.id == selectedArmyId)
         .firstOrNull;
-    if (selected != null && selected.moving) {
-      final points = routeOf(selected, map).map(toScreen).toList();
-      final route = Path()..moveTo(points.first.dx, points.first.dy);
-      for (final p in points.skip(1)) {
-        route.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(
-        route,
-        Paint()
-          ..color = colorOf(state, selected.ownerId).withValues(alpha: 0.6)
-          ..strokeWidth = 6 * s
-          ..strokeCap = StrokeCap.round
-          // Smooth corners at the bends.
-          ..strokeJoin = StrokeJoin.round
-          ..style = PaintingStyle.stroke,
-      );
+    if (selected != null) {
+      _drawRoute(canvas, selected, toScreen, s, alpha: 0.6, width: 6);
     }
 
     // 3. Cities: a circle filled with the owner's colour (it hides the road
@@ -198,6 +195,34 @@ class MapPainter extends CustomPainter {
         borderWidth: (selected ? 3 : 1.5) * s,
       );
     }
+  }
+
+  /// [army]'s route if it is moving: a line [width] × s wide in its owner's
+  /// colour, at [alpha] opacity, from where it is to where it goes.
+  void _drawRoute(
+    Canvas canvas,
+    Army army,
+    Offset Function(Point) toScreen,
+    double s, {
+    required double alpha,
+    required double width,
+  }) {
+    if (!army.moving) return;
+    final points = routeOf(army, map).map(toScreen).toList();
+    final route = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final p in points.skip(1)) {
+      route.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      route,
+      Paint()
+        ..color = colorOf(state, army.ownerId).withValues(alpha: alpha)
+        ..strokeWidth = width * s
+        ..strokeCap = StrokeCap.round
+        // Smooth corners at the bends.
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   /// Two crossed swords, red with a white outline, centred on [c].
@@ -328,5 +353,6 @@ class MapPainter extends CustomPainter {
       oldDelegate.selectedArmyId != selectedArmyId ||
       oldDelegate.selectedProvinceId != selectedProvinceId ||
       !setEquals(oldDelegate.selectedGroupIds, selectedGroupIds) ||
+      !setEquals(oldDelegate.hoveredArmyIds, hoveredArmyIds) ||
       oldDelegate.playerId != playerId;
 }

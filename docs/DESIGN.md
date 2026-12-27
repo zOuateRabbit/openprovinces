@@ -327,14 +327,12 @@ side panel becomes a bottom sheet):
   again when zoomed in.
 - **Battles**: red crossed swords on the city; its card and the side panel
   show how long it has lasted and, per side, men, morale and losses.
-- **Hover** (or tap on a phone) a city, road or army: a small card with its
-  details. **Click** it: it becomes the selection, shown in full in the side
-  panel.
-- Next (step 9.3d piece 4): **hover shows in the side panel**, over the
-  selection (a "HOVER" heading, a slightly different background), and the
-  selection comes back when the pointer leaves; the floating card goes
-  away. A hovered army's **route** is drawn like the selected one's, but
-  lighter.
+- **Hover** a city, road, army or group box: its details show in the
+  **side panel**, over the selection (a "HOVER" heading, a tinted
+  background); the selection comes back when the pointer leaves (no
+  floating card). A hovered army's **route** is drawn like the selected
+  one's, but lighter. **Click** it: it becomes the selection. (Phones: no
+  hover, a tap selects.)
 - **Side panel**: what is selected (army or province) and the events list.
 - **Top bar**: game clock, speed (locally with pause), night pause.
 - **Bottom bar**: totals, diplomacy, menu.

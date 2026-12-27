@@ -3,12 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
 import 'army_labels.dart';
-import 'details.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
 
 /// Shows a game in the graph view, filling the space it's given.
-/// Hovering an army, a city or a road shows a card with its details;
+/// Hovering an army, a city or a road shows its details in the side panel;
 /// clicking selects, and gives orders to the selected army.
 class MapView extends StatefulWidget {
   const MapView({super.key, required this.game});
@@ -21,12 +20,6 @@ class MapView extends StatefulWidget {
 }
 
 class _MapViewState extends State<MapView> {
-  /// What the pointer is on: an Army, a MapProvince, a Road, or null.
-  Object? _hovered;
-
-  /// Where the pointer is, in pixels: the card is placed next to it.
-  Offset _pointer = Offset.zero;
-
   /// Zoom and pan: InteractiveViewer writes them, the painter reads them.
   final _transform = TransformationController();
 
@@ -54,14 +47,8 @@ class _MapViewState extends State<MapView> {
     return layout.provinceAt(pos) ?? layout.roadAt(pos);
   }
 
-  void _hover(Size size, Offset pos) {
-    final hit = _hitAt(size, pos);
-    if (hit == null && _hovered == null) return; // nothing changes
-    setState(() {
-      _hovered = hit;
-      _pointer = pos;
-    });
-  }
+  /// The side panel shows what the pointer is on (see GameController.hover).
+  void _hover(Size size, Offset pos) => widget.game.hover(_hitAt(size, pos));
 
   void _tap(Size size, Offset pos) {
     final hit = _hitAt(size, pos);
@@ -73,17 +60,20 @@ class _MapViewState extends State<MapView> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final size = constraints.biggest;
       final game = widget.game;
-      // Keep the card on screen: in the right half, put it left of the
-      // pointer; in the bottom half, above it.
-      final onRight = _pointer.dx > size.width / 2;
-      final onBottom = _pointer.dy > size.height / 2;
+      // The hovered armies: their routes are drawn too, lighter.
+      final hoveredArmyIds = switch (game.hovered) {
+        Army a => {a.id},
+        List<Army> group => {for (final a in group) a.id},
+        _ => const <String>{},
+      };
       return MouseRegion(
         onHover: (e) => _hover(size, e.localPosition),
-        onExit: (_) => setState(() => _hovered = null),
+        onExit: (_) => game.hover(null),
         child: GestureDetector(
           onTapUp: (e) => _tap(size, e.localPosition),
           child: Stack(
@@ -99,6 +89,7 @@ class _MapViewState extends State<MapView> {
                     selectedGroupIds: {
                       for (final a in game.selectedGroup) a.id,
                     },
+                    hoveredArmyIds: hoveredArmyIds,
                     playerId: game.playerId,
                     memory: _labels,
                   ),
@@ -112,43 +103,10 @@ class _MapViewState extends State<MapView> {
                 maxScale: 8,
                 child: SizedBox.fromSize(size: size),
               ),
-              if (_hovered != null)
-                Positioned(
-                  left: onRight ? null : _pointer.dx + 12,
-                  right: onRight ? size.width - _pointer.dx + 12 : null,
-                  top: onBottom ? null : _pointer.dy + 12,
-                  bottom: onBottom ? size.height - _pointer.dy + 12 : null,
-                  // The card must not catch the mouse, or it would "exit"
-                  // the map and flicker.
-                  child: IgnorePointer(
-                    child: _InfoCard(
-                      map: game.map,
-                      state: game.state,
-                      item: _hovered!,
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
       );
     },
-  );
-}
-
-/// The hover card: the details of an army, a province or a road.
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.map, required this.state, required this.item});
-
-  final GameMap map;
-  final GameState state;
-  final Object item;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(8),
-      child: DetailLines(map: map, state: state, item: item),
-    ),
   );
 }

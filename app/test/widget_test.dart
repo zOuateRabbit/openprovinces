@@ -62,28 +62,39 @@ void main() {
     expect(find.text('Stopped on the road'), findsOneWidget);
   });
 
-  testWidgets('hovering a city shows its card, moving away hides it', (
+  testWidgets('hovering shows in the panel over the selection, then leaves', (
     tester,
   ) async {
     await startApp(tester);
 
-    // The same layout the map uses, to know where Midvale is drawn.
+    // The same layout the map uses, to know where cities are drawn.
     final view = find.byType(MapView);
-    final map = tester.widget<MapView>(view).game.map;
+    final game = tester.widget<MapView>(view).game;
+    final map = game.map;
     final layout = MapLayout(map, tester.getSize(view));
     final topLeft = tester.getTopLeft(view);
 
-    // A mouse, not a finger: only a mouse hovers.
+    // Westmark selected: its details in the panel.
+    game.clickOn(province: map.province('A'));
+    await tester.pump();
+    expect(find.text('Westmark (capital)'), findsOneWidget);
+
+    // A mouse, not a finger: only a mouse hovers. Over Midvale: its
+    // details take the selection's place.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: topLeft + const Offset(2, 2));
     await mouse.moveTo(topLeft + layout.toScreen(map.province('C').city));
     await tester.pump();
+    expect(find.text('HOVER'), findsOneWidget);
     expect(find.text('Recruits: 0/day (base 400)'), findsOneWidget);
-    expect(find.text('Neutral'), findsOneWidget);
+    expect(find.text('Westmark (capital)'), findsNothing); // hidden
 
+    // Away from everything: the selection is back.
     await mouse.moveTo(topLeft + const Offset(2, 2)); // an empty corner
     await tester.pump();
+    expect(find.text('HOVER'), findsNothing);
     expect(find.text('Recruits: 0/day (base 400)'), findsNothing);
+    expect(find.text('Westmark (capital)'), findsOneWidget);
   });
 }
