@@ -98,6 +98,7 @@ void main() {
       },
     );
     state = advance(placed(state, 'army-1', 'D'), map, Duration.zero);
+    state = advance(state, map, const Duration(hours: 1));
     expect(state.events.map((e) => e.runtimeType), [
       BattleStarted,
       BattleEnded,
@@ -126,13 +127,13 @@ void main() {
     state = advance(state, map, Duration.zero);
     final surrendered = state.events.whereType<ArmySurrendered>().single;
     expect(surrendered.ownerId, 'p3');
-    expect(surrendered.men, inInclusiveRange(4000, 4999)); // after losses
+    expect(surrendered.men, 5000); // broke at once, before any loss
   });
 
   test('an army fought to its last man: destroyed', () {
     var state = placed(game(), 'army-1', 'C');
     state = withArmy(state, 'p2', 50, 'C');
-    state = advance(state, map, Duration.zero);
+    state = hours(advance(state, map, Duration.zero), 1);
     final destroyed = state.events.whereType<ArmyDestroyed>().single;
     expect(destroyed.armyName, 'Test Army');
     expect(destroyed.provinceId, 'C');

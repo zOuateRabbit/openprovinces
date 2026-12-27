@@ -130,12 +130,36 @@ class Army {
   );
 }
 
+/// One troop's losses planned for a battle's current hour, taken off
+/// gradually as the hour goes by.
+class PlannedLoss {
+  final int men; // the troop's men when the hour began
+  final double morale; // its morale then (an army's; unused for a garrison)
+  final int loss; // men it loses over the whole hour
+  final int applied; // of those, lost so far
+
+  const PlannedLoss({
+    required this.men,
+    required this.morale,
+    required this.loss,
+    this.applied = 0,
+  });
+
+  PlannedLoss withApplied(int applied) =>
+      PlannedLoss(men: men, morale: morale, loss: loss, applied: applied);
+}
+
 /// A battle in a city: everything standing there fights, the city's
-/// garrison for its owner. (Road battles come later, step 9.3c.)
+/// garrison for its owner. (Road battles come later, step 9.3c.) Losses
+/// are planned hour by hour and taken off gradually within the hour.
 class Battle {
   final String provinceId;
   final DateTime startedAt; // story time the battle began
-  final DateTime nextStepAt; // story time of the next hourly step
+  final DateTime nextStepAt; // story time the next hour's plan is due
+  final DateTime? stepStartedAt; // when the current hour began (null: none)
+
+  /// This hour's planned losses, by troop: an army's id, or "garrison".
+  final Map<String, PlannedLoss> plan;
   final Map<String, int> lossesToday; // men lost this story day, per player
   final Map<String, int> lossesTotal; // men lost since the start, per player
   final int day; // 1 on the battle's first (story) day, then 2, 3...
@@ -147,15 +171,20 @@ class Battle {
     required this.startedAt,
     required this.nextStepAt,
     required this.dayEndsAt,
+    this.stepStartedAt,
+    Map<String, PlannedLoss> plan = const {},
     this.day = 1,
     Map<String, int> lossesToday = const {},
     Map<String, int> lossesTotal = const {},
-  }) : lossesToday = Map.unmodifiable(lossesToday),
+  }) : plan = Map.unmodifiable(plan),
+       lossesToday = Map.unmodifiable(lossesToday),
        lossesTotal = Map.unmodifiable(lossesTotal);
 
   /// A copy of this battle with the given fields changed.
   Battle copyWith({
     DateTime? nextStepAt,
+    DateTime? stepStartedAt,
+    Map<String, PlannedLoss>? plan,
     DateTime? dayEndsAt,
     int? day,
     Map<String, int>? lossesToday,
@@ -164,6 +193,8 @@ class Battle {
     provinceId: provinceId,
     startedAt: startedAt,
     nextStepAt: nextStepAt ?? this.nextStepAt,
+    stepStartedAt: stepStartedAt ?? this.stepStartedAt,
+    plan: plan ?? this.plan,
     dayEndsAt: dayEndsAt ?? this.dayEndsAt,
     day: day ?? this.day,
     lossesToday: lossesToday ?? this.lossesToday,

@@ -19,13 +19,18 @@ const terrainBonus = {
   Terrain.urban: 1.3,
   Terrain.mountains: 1.4,
 };
-const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 Ã— x morale
+const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 × x morale
 const breakMorale = 25.0; // below this an army breaks and leaves
 const pullOutMorale = 10.0; // the cost of leaving a battle by order
 
 /// One body of troops in a battle: the city's garrison (armyId null) or an
 /// army.
 typedef _Troop = ({String ownerId, String? armyId, int men, double morale});
+
+/// A battle plan's key for the city's garrison (armies use their id).
+const _garrisonKey = 'garrison';
+
+String _keyOf(_Troop t) => t.armyId ?? _garrisonKey;
 
 /// Whether [provinceId]'s city holds troops hostile to [playerId]: a
 /// garrison of another player, or another player's army standing there.
@@ -57,7 +62,7 @@ Set<String> sidesIn(GameState state, String provinceId) {
 }
 
 /// [state] with a battle in every city that holds two or more sides and has
-/// none yet. Its first step is due at once.
+/// none yet. Its first hour is planned at once.
 GameState startBattles(GameState state) {
   final fighting = {for (final b in state.battles) b.provinceId};
   final now = state.gameTime;
@@ -83,39 +88,46 @@ GameState startBattles(GameState state) {
 DateTime _nextMidnight(DateTime time) =>
     DateTime.utc(time.year, time.month, time.day + 1);
 
-/// [state] with every battle's steps fought up to the current story time,
-/// and a recap at every story midnight passed.
+/// [state] with every battle fought up to the current story time: losses
+/// taken off gradually as the hours go by, a new plan every hour (or as
+/// soon as the troops change), a recap at every story midnight.
 GameState fightBattles(GameState state, GameMap map) {
   var next = state;
+  final now = state.gameTime;
   for (final provinceId in [for (final b in state.battles) b.provinceId]) {
     while (true) {
       final battle = battleIn(next, provinceId);
-      if (battle == null || battle.nextStepAt.isAfter(next.gameTime)) break;
-      // Midnight before this step: the day's recap first.
-      next = !battle.dayEndsAt.isAfter(battle.nextStepAt)
-          ? _endDay(next, battle)
-          : _step(next, map, battle);
+      if (battle == null) break; // over
+      // The next moment that matters: the end of this hour, a midnight, or
+      // now, whichever comes first.
+      var t = battle.nextStepAt.isBefore(now) ? battle.nextStepAt : now;
+      if (battle.dayEndsAt.isBefore(t)) t = battle.dayEndsAt;
+      next = _lossesUntil(next, battle, t);
+      next = _afterLosses(next, map, provinceId, t);
+      final after = battleIn(next, provinceId);
+      if (after == null) break; // over
+      if (!after.dayEndsAt.isAfter(t)) {
+        next = _endDay(next, after);
+      } else if (!after.nextStepAt.isAfter(t)) {
+        next = _plan(next, map, after, t);
+      } else {
+        break; // nothing more due before now
+      }
     }
   }
   return next;
 }
 
 /// [state] with [battle]'s day closed: its recap, and a new day begun.
-GameState _endDay(GameState state, Battle battle) => state
-    .copyWith(
-      battles: [
-        for (final b in state.battles)
-          if (b.provinceId != battle.provinceId)
-            b
-          else
-            b.copyWith(
-              day: b.day + 1,
-              dayEndsAt: _nextMidnight(b.dayEndsAt),
-              lossesToday: const {},
-            ),
-      ],
-    )
-    .withEvents([
+GameState _endDay(GameState state, Battle battle) =>
+    _withBattle(
+      state,
+      battle.copyWith(
+        day: battle.day + 1,
+        dayEndsAt: _nextMidnight(battle.dayEndsAt),
+        lossesToday: const {},
+      ),
+    ).withEvents([
       BattleDay(
         battle.dayEndsAt,
         battle.provinceId,
@@ -124,8 +136,10 @@ GameState _endDay(GameState state, Battle battle) => state
       ),
     ]);
 
-/// One hour of fighting in [battle]'s city.
-GameState _step(GameState state, GameMap map, Battle battle) {
+/// [state] with the next hour of [battle] planned, from story time [t]:
+/// what each troop will lose over the hour, taken off gradually by
+/// [_lossesUntil].
+GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
   final id = battle.provinceId;
   final owner = state.provinces[id]!.ownerId;
   final troops = _troopsIn(state, id);
@@ -135,7 +149,8 @@ GameState _step(GameState state, GameMap map, Battle battle) {
       s: troops.where((t) => t.ownerId == s).fold(0, (n, t) => n + t.men),
   };
 
-  // 1. What each side kills, shared over its enemies by their size.
+  // 1. What each side kills over the hour, shared over its enemies by
+  //    their size.
   final perStep =
       damagePerDay * battleStep.inMicroseconds / Duration.microsecondsPerDay;
   final hit = <String, int>{};
@@ -148,7 +163,7 @@ GameState _step(GameState state, GameMap map, Battle battle) {
         : 1.0;
     final roll = luck(
       state.randomSeed,
-      '$id|${battle.nextStepAt.microsecondsSinceEpoch}|$side',
+      '$id|${t.microsecondsSinceEpoch}|$side',
     );
     // At least 1 man: tiny forces still end their battle.
     final kills = max(1, (strength * bonus * roll * perStep).round());
@@ -162,30 +177,132 @@ GameState _step(GameState state, GameMap map, Battle battle) {
     }
   }
 
-  // 2. Each side's losses, shared over its troops by their size.
-  var next = state;
-  final lost = <String, int>{};
+  // 2. Each side's losses, shared over its troops by their size. Not
+  //    capped at the men they have now: men joining during the hour (a
+  //    garrison recruiting) are cut down too. [_lossesUntil] never takes
+  //    more than a troop has.
+  final plan = <String, PlannedLoss>{};
   for (final side in sides) {
-    lost[side] = min(hit[side] ?? 0, menOf[side]!);
     final own = [
       for (final t in troops)
         if (t.ownerId == side) t,
     ];
-    final shares = _share(lost[side]!, [for (final t in own) t.men]);
+    final shares = _share(hit[side] ?? 0, [for (final t in own) t.men]);
     for (final (i, t) in own.indexed) {
-      next = _lose(next, id, t, shares[i]);
+      plan[_keyOf(t)] = PlannedLoss(
+        men: t.men,
+        morale: t.morale,
+        loss: shares[i],
+      );
     }
   }
-  final at = battle.nextStepAt; // when this step happens
-  final events = <GameEvent>[
-    for (final a in state.armies)
-      if (troops.any((t) => t.armyId == a.id) &&
-          !next.armies.any((b) => b.id == a.id))
-        ArmyDestroyed(at, id, a.ownerId, a.name),
-  ];
+  return _withBattle(
+    state,
+    battle.copyWith(
+      plan: plan,
+      stepStartedAt: t,
+      nextStepAt: t.add(battleStep),
+    ),
+  );
+}
 
-  // 3. Armies whose morale broke leave the battle: they retreat to the
+/// [state] with [battle]'s planned losses taken off up to story time [t].
+/// Each troop has then lost round(planned × the share of the hour gone by):
+/// the result at a given time doesn't depend on how often this runs (frame
+/// sizes). An army's morale follows from its losses since the hour began;
+/// an army left with no men is gone.
+GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
+  final started = battle.stepStartedAt;
+  if (started == null || battle.plan.isEmpty) return state;
+  final gone =
+      (t.difference(started).inMicroseconds / battleStep.inMicroseconds).clamp(
+        0.0,
+        1.0,
+      );
+  final id = battle.provinceId;
+  var next = state;
+  final plan = {...battle.plan};
+  final lost = <String, int>{};
+  final events = <GameEvent>[];
+
+  for (final MapEntry(key: key, value: p) in battle.plan.entries) {
+    final target = (p.loss * gone).round();
+    final due = target - p.applied;
+    if (due <= 0) continue;
+    plan[key] = p.withApplied(target);
+
+    if (key == _garrisonKey) {
+      final province = next.provinces[id]!;
+      final owner = province.ownerId;
+      final men = min(due, troopCount(province.garrison));
+      if (owner == null || men == 0) continue;
+      lost[owner] = (lost[owner] ?? 0) + men;
+      next = next.copyWith(
+        provinces: {
+          ...next.provinces,
+          id: province.copyWith(
+            garrison: {
+              ...province.garrison,
+              'infantry': (province.garrison['infantry'] ?? 0) - men,
+            },
+          ),
+        },
+      );
+      continue;
+    }
+
+    final army = next.armies
+        .where((a) => a.id == key && a.roadId == null && a.provinceId == id)
+        .firstOrNull;
+    if (army == null) continue; // it left the battle
+    final men = min(due, troopCount(army.units));
+    lost[army.ownerId] = (lost[army.ownerId] ?? 0) + men;
+    final left = troopCount(army.units) - men;
+    if (left == 0) events.add(ArmyDestroyed(t, id, army.ownerId, army.name));
+    next = next.copyWith(
+      armies: [
+        for (final a in next.armies)
+          if (a.id != army.id)
+            a
+          else if (left > 0)
+            a.copyWith(
+              units: {...a.units, 'infantry': (a.units['infantry'] ?? 0) - men},
+              morale: max(
+                0.0,
+                p.morale - moraleLossFactor * 100 * target / p.men,
+              ),
+            ),
+      ],
+    );
+  }
+
+  return _withBattle(
+    next,
+    battle.copyWith(
+      plan: plan,
+      lossesToday: _sum(battle.lossesToday, lost),
+      lossesTotal: _sum(battle.lossesTotal, lost),
+    ),
+  ).withEvents(events);
+}
+
+/// [state] after the losses up to story time [t] in [provinceId]'s battle:
+/// broken armies leave (retreat, or surrender if they have nowhere to go),
+/// the battle ends if one side is left, and a new plan is due at once if
+/// the troops changed (an army gone, broken, arrived or pulled out).
+GameState _afterLosses(
+  GameState state,
+  GameMap map,
+  String provinceId,
+  DateTime t,
+) {
+  final id = provinceId;
+  var next = state;
+
+  // 1. Armies whose morale broke leave the battle: they retreat to the
   //    nearest province of their own, or surrender if they have none.
+  final events = <GameEvent>[];
+  final surrendered = <String, int>{};
   final broken = [
     for (final a in next.armies)
       if (a.roadId == null && a.provinceId == id && a.morale < breakMorale) a,
@@ -202,46 +319,59 @@ GameState _step(GameState state, GameMap map, Battle battle) {
           if (b.id != a.id) b else ?retreating, // none: surrendered, gone
       ],
     );
+    final men = troopCount(a.units);
     if (retreating == null) {
-      lost[a.ownerId] = lost[a.ownerId]! + troopCount(a.units);
-      events.add(
-        ArmySurrendered(at, id, a.ownerId, a.name, troopCount(a.units)),
-      );
+      surrendered[a.ownerId] = (surrendered[a.ownerId] ?? 0) + men;
+      events.add(ArmySurrendered(t, id, a.ownerId, a.name, men));
     } else {
       events.add(
-        ArmyBroke(at, id, a.ownerId, a.name, destinationOf(retreating, map)),
+        ArmyBroke(t, id, a.ownerId, a.name, destinationOf(retreating, map)),
       );
     }
   }
+  var battle = battleIn(next, id)!;
+  if (surrendered.isNotEmpty) {
+    // Surrendered men count as lost.
+    battle = battle.copyWith(
+      lossesToday: _sum(battle.lossesToday, surrendered),
+      lossesTotal: _sum(battle.lossesTotal, surrendered),
+    );
+    next = _withBattle(next, battle);
+  }
   next = next.withEvents(events);
 
-  // 4. The battle goes on next hour, or ends with one side left.
-  final going = sidesIn(next, id).length >= 2;
-  if (!going) {
+  // 2. One side left (or none): the battle is over.
+  final sides = sidesIn(next, id);
+  if (sides.length < 2) {
     next = next.withEvents([
-      BattleEnded(
-        at,
-        id,
-        sidesIn(next, id).singleOrNull,
-        _sum(battle.lossesTotal, lost),
-      ),
+      BattleEnded(t, id, sides.singleOrNull, battle.lossesTotal),
     ]);
-    next = _endBattle(next, id, at);
+    next = _endBattle(next, id, t);
+    return next.copyWith(
+      battles: [
+        for (final b in next.battles)
+          if (b.provinceId != id) b,
+      ],
+    );
   }
-  return next.copyWith(
-    battles: [
-      for (final b in next.battles)
-        if (b.provinceId != id)
-          b
-        else if (going)
-          b.copyWith(
-            nextStepAt: b.nextStepAt.add(battleStep),
-            lossesToday: _sum(b.lossesToday, lost),
-            lossesTotal: _sum(b.lossesTotal, lost),
-          ),
-    ],
-  );
+
+  // 3. Not the troops the plan was made for: plan again now.
+  final keys = {for (final troop in _troopsIn(next, id)) _keyOf(troop)};
+  final planned = battle.plan.keys.toSet();
+  final changed = keys.length != planned.length || !keys.containsAll(planned);
+  if (battle.plan.isNotEmpty && changed) {
+    next = _withBattle(next, battle.copyWith(nextStepAt: t));
+  }
+  return next;
 }
+
+/// [state] with [battle] in place of the battle in the same city.
+GameState _withBattle(GameState state, Battle battle) => state.copyWith(
+  battles: [
+    for (final b in state.battles)
+      b.provinceId == battle.provinceId ? battle : b,
+  ],
+);
 
 /// [state] after the battle in [provinceId]'s city ended (at story time
 /// [at]): the side left takes the city if it isn't theirs yet, and its
@@ -312,41 +442,6 @@ List<_Troop> _troopsIn(GameState state, String provinceId) {
           morale: a.morale,
         ),
   ];
-}
-
-/// [state] with [men] of [troop] killed. An army left with no men is gone.
-GameState _lose(GameState state, String provinceId, _Troop troop, int men) {
-  if (men == 0) return state;
-  final armyId = troop.armyId;
-  if (armyId == null) {
-    final province = state.provinces[provinceId]!;
-    return state.copyWith(
-      provinces: {
-        ...state.provinces,
-        provinceId: province.copyWith(
-          garrison: {
-            ...province.garrison,
-            'infantry': (province.garrison['infantry'] ?? 0) - men,
-          },
-        ),
-      },
-    );
-  }
-  return state.copyWith(
-    armies: [
-      for (final a in state.armies)
-        if (a.id != armyId)
-          a
-        else if (troopCount(a.units) > men)
-          a.copyWith(
-            units: {...a.units, 'infantry': (a.units['infantry'] ?? 0) - men},
-            morale: max(
-              0.0,
-              a.morale - moraleLossFactor * 100 * men / troopCount(a.units),
-            ),
-          ),
-    ],
-  );
 }
 
 /// The way from [army]'s city to the nearest other province of its owner,

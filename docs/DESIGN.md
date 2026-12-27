@@ -171,10 +171,17 @@ economy (see Open questions).
 - An army **entering** a defended city (enemy garrison or enemy army)
   **stops there**, even if it was only passing through. It **keeps its
   route** and carries on by itself once the battle is won.
-- Fighting is **continuous**, worked out in fixed **steps of 1 story hour**
-  (the first step at once): men fall all day long, not once a day. Fixed
-  steps, not frame lengths, so every device and the server get the same
-  result.
+- Fighting is **continuous**, planned in fixed **steps of 1 story hour**
+  (the first planned at once): at the start of each hour the engine works
+  out what every troop will lose over it, then takes those men off
+  **gradually**, so numbers drop smoothly on the map like a march. After
+  x % of the hour a troop has lost round(x % of its planned loss): the
+  same men at the same story time whatever the frame sizes, so every
+  device and the server get the same result. The planned loss is not
+  capped at the men there now (men recruited during the hour fall too); no
+  troop ever loses more men than it has.
+- The hour is **planned again at once** when the troops change: an army
+  arrives, is destroyed, breaks or is pulled out.
 - At each step, every side deals damage from its **strength**:
   `men × morale / 100 × defender bonuses × luck`. An army uses its own
   morale, a garrison its province's morale (a freshly taken city defends
@@ -189,8 +196,9 @@ economy (see Open questions).
   the others, its damage split over them by size (alliances later, with
   diplomacy).
 - Losses lower **army morale**: losing x % of its men costs 1.5 × x points
-  *(placeholder)*, step by step. Below **25** an army **breaks**, at the
-  step it happens: it leaves the battle and
+  *(placeholder)*, falling along with its men. Below **25** an army
+  **breaks**, at the moment it happens (mid-hour too): it leaves the battle
+  and
   retreats to the nearest province of its own, or surrenders (is removed) if
   it has none. Garrisons never retreat: they fight to the last man.
 - A player can **pull an army out** of a battle with a move order, for a

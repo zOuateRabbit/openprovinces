@@ -60,6 +60,13 @@ void main() {
         },
       );
 
+  /// [state] with its battles started, then fought for one story hour.
+  GameState fought(GameState state) => advance(
+    advance(state, map, Duration.zero),
+    map,
+    const Duration(hours: 1),
+  );
+
   Army army(GameState state, String id) =>
       state.armies.firstWhere((a) => a.id == id);
 
@@ -117,15 +124,15 @@ void main() {
   });
 
   group('fighting', () {
-    test('the first step is fought at once: both sides lose men', () {
+    test('after an hour, both sides have lost men', () {
       final state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
-      final after = advance(state, map, Duration.zero);
+      final after = fought(state);
       final lost1 = 10000 - troopCount(army(after, 'army-1').units);
       final lost2 = 10000 - troopCount(army(after, 'army-2').units);
       expect(lost1, greaterThan(0));
       expect(lost2, greaterThan(0));
       final battle = after.battles.single;
-      expect(battle.nextStepAt, state.gameTime.add(battleStep));
+      expect(battle.nextStepAt, after.gameTime.add(battleStep)); // next hour
       expect(battle.lossesTotal, {'p1': lost1, 'p2': lost2});
     });
 
@@ -133,7 +140,7 @@ void main() {
       // Both armies in Northwood, Westmark's: Westmark gets the bonuses.
       var state = placed(placed(game(), 'army-1', 'B'), 'army-2', 'B');
       for (var h = 0; h < 24; h++) {
-        state = advance(state, map, const Duration(hours: 1));
+        state = fought(state);
       }
       final lost = state.battles.single.lossesTotal;
       expect(lost['p1'], lessThan(lost['p2']!));
@@ -142,7 +149,7 @@ void main() {
     test('losses are shared over a side\'s armies by their size', () {
       var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
       state = withArmy(state, 'army-9', 'p1', 5000, 'C');
-      final after = advance(state, map, Duration.zero);
+      final after = fought(state);
       final lostBig = 10000 - troopCount(army(after, 'army-1').units);
       final lostSmall = 5000 - troopCount(army(after, 'army-9').units);
       expect(lostSmall, greaterThan(0));
@@ -152,25 +159,65 @@ void main() {
     test('a small garrison is wiped out and the battle ends', () {
       var state = withGarrison(game(), 'D', 50); // Southfen, Eastholm's
       state = placed(state, 'army-1', 'D');
-      final after = advance(state, map, Duration.zero);
-      expect(troopCount(after.provinces['D']!.garrison), 0);
+      final after = fought(state);
       expect(after.battles, isEmpty);
+      expect(after.provinces['D']!.ownerId, 'p1'); // its 50 men all fell
+      final ended = after.events.whereType<BattleEnded>().single;
+      expect(ended.losses['p2'], 50);
       expect(troopCount(army(after, 'army-1').units), lessThan(10000));
     });
 
     test('an army with no men left is gone', () {
       var state = placed(game(), 'army-1', 'C');
       state = withArmy(state, 'army-9', 'p2', 50, 'C');
-      final after = advance(state, map, Duration.zero);
+      final after = fought(state);
       expect(after.armies.map((a) => a.id), isNot(contains('army-9')));
       expect(after.battles, isEmpty);
+    });
+
+    test("men fall gradually through the hour, not all at the hour's end", () {
+      var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      state = advance(state, map, Duration.zero); // the hour is planned
+      final planned = state.battles.single.plan['army-1']!.loss;
+      final third = advance(state, map, const Duration(minutes: 20));
+      final lostThird = 10000 - troopCount(army(third, 'army-1').units);
+      expect(lostThird, (planned / 3).round());
+      final hour = fought(state);
+      expect(10000 - troopCount(army(hour, 'army-1').units), planned);
+    });
+
+    test('the same losses whatever the frame sizes', () {
+      var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      state = advance(state, map, Duration.zero); // the battle starts
+      final once = advance(state, map, const Duration(hours: 3));
+      var minutes = state;
+      for (var m = 0; m < 180; m++) {
+        minutes = advance(minutes, map, const Duration(minutes: 1));
+      }
+      for (final id in ['army-1', 'army-2']) {
+        expect(
+          troopCount(army(minutes, id).units),
+          troopCount(army(once, id).units),
+        );
+        expect(army(minutes, id).morale, closeTo(army(once, id).morale, 1e-9));
+      }
+    });
+
+    test('an army joining mid-hour: the hour is planned again at once', () {
+      var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      state = advance(state, map, const Duration(minutes: 30));
+      state = withArmy(state, 'army-9', 'p1', 5000, 'C');
+      state = advance(state, map, const Duration(minutes: 1));
+      final battle = state.battles.single;
+      expect(battle.plan.keys, containsAll(['army-1', 'army-2', 'army-9']));
+      expect(battle.stepStartedAt, state.gameTime);
     });
   });
 
   group('morale', () {
     test('losing x % of its men costs 1.5 × x morale', () {
       final state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
-      final a = army(advance(state, map, Duration.zero), 'army-1');
+      final a = army(fought(state), 'army-1');
       final lostPercent = (10000 - troopCount(a.units)) / 10000 * 100;
       expect(a.morale, closeTo(100 - 1.5 * lostPercent, 1e-9));
     });
@@ -199,7 +246,7 @@ void main() {
       var state = placed(game(), 'army-1', 'C');
       state = withArmy(state, 'army-9', 'p3', 5000, 'C', morale: 20);
       state = withArmy(state, 'army-8', 'p3', 5000, 'C'); // keeps p3 fighting
-      final after = advance(state, map, Duration.zero);
+      final after = fought(state);
       expect(after.battles.single.lossesTotal['p3'], greaterThan(5000));
     });
 
@@ -207,7 +254,7 @@ void main() {
       var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
       // The battle starts at the first advance, so test after each one.
       for (var h = 0; h < 4 * 24; h++) {
-        state = advance(state, map, const Duration(hours: 1));
+        state = fought(state);
         if (state.battles.isEmpty) break;
       }
       expect(state.battles, isEmpty);
