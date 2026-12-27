@@ -130,19 +130,22 @@ class Army {
   );
 }
 
-/// A battle: in a city, or at a point on a road (like an army's position).
+/// A battle in a city: everything standing there fights, the city's
+/// garrison for its owner. (Road battles come later, step 9.3c.)
 class Battle {
   final String provinceId;
-  final String? roadId; // null = in the city of provinceId
-  final double progress; // where on the road, as for an army
-  final List<String> armyIds; // every army fighting here
-  final DateTime nextRoundAt; // story time of the next round
+  final DateTime startedAt; // story time the battle began
+  final DateTime nextStepAt; // story time of the next hourly step
+  final Map<String, int> lossesToday; // men lost this story day, per player
+  final Map<String, int> lossesTotal; // men lost since the start, per player
 
+  // Not `const`: the maps are copied into unmodifiable ones.
   Battle({
     required this.provinceId,
-    required List<String> armyIds,
-    required this.nextRoundAt,
-    this.roadId,
-    this.progress = 0,
-  }) : armyIds = List.unmodifiable(armyIds);
+    required this.startedAt,
+    required this.nextStepAt,
+    Map<String, int> lossesToday = const {},
+    Map<String, int> lossesTotal = const {},
+  }) : lossesToday = Map.unmodifiable(lossesToday),
+       lossesTotal = Map.unmodifiable(lossesTotal);
 }

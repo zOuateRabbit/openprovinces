@@ -1,5 +1,6 @@
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'battle.dart';
 
 /// Morale of a province just taken. (placeholder)
 const capturedMorale = 20.0;
@@ -12,15 +13,8 @@ GameState captureIfFree(GameState state, Army army, String provinceId) {
   final province = state.provinces[provinceId]!;
   if (province.ownerId == army.ownerId) return state;
 
-  final defended =
-      troopCount(province.garrison) > 0 ||
-      state.armies.any(
-        (a) =>
-            a.ownerId != army.ownerId &&
-            a.roadId == null && // standing in a city, not passing on a road
-            a.provinceId == provinceId,
-      );
-  if (defended) return state; // combat (step 9.3) decides that one
+  // Defended: a battle decides that one.
+  if (hasEnemiesIn(state, provinceId, army.ownerId)) return state;
 
   return state.copyWith(
     provinces: {

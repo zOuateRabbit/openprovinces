@@ -162,30 +162,68 @@ economy (see Open questions).
 
 ## 7. Combat
 
-- A battle starts **when an army arrives** in a province held by an enemy
-  army, or when **enemy armies meet on a road**: at each advance, every army
-  on a road gets **x;y coordinates**, computed from its progress along the
+**In a city** (built first):
+
+- A battle starts in a city that holds **two or more sides**: the city's
+  garrison fights for its owner, and every army standing there for its
+  player. Everything standing in the city at each step takes part:
+  reinforcements join, armies that leave drop out.
+- An army **entering** a defended city (enemy garrison or enemy army)
+  **stops there**, even if it was only passing through. It **keeps its
+  route** and carries on by itself once the battle is won.
+- Fighting is **continuous**, worked out in fixed **steps of 1 story hour**
+  (the first step at once): men fall all day long, not once a day. Fixed
+  steps, not frame lengths, so every device and the server get the same
+  result.
+- At each step, every side deals damage from its **strength**:
+  `men × morale / 100 × defender bonuses × luck`. An army uses its own
+  morale, a garrison its province's morale (a freshly taken city defends
+  badly). Defender bonuses, for the city's owner only: city ×1.25, terrain
+  plains ×1, forest ×1.1, hills ×1.2, urban ×1.3, mountains ×1.4. Luck ×0.8
+  to ×1.2, drawn for each side at every step. *(all placeholders)*
+- A side kills **25 % of its strength** in enemy men per story day, so
+  1/24 of that per step *(placeholder)*: 10k against 10k lasts 2 to 3
+  days. Losses are shared
+  out over the enemy's troops in the city (armies and garrison) in
+  proportion to their size. With three or more sides, each side fights all
+  the others, its damage split over them by size (alliances later, with
+  diplomacy).
+- Losses lower **army morale**: losing x % of its men costs 1.5 × x points
+  *(placeholder)*, step by step. Below **25** an army **breaks**, at the
+  step it happens: it leaves the battle and
+  retreats to the nearest province of its own, or surrenders (is removed) if
+  it has none. Garrisons never retreat: they fight to the last man.
+- A player can **pull an army out** of a battle with a move order, for a
+  morale cost (−10 *(placeholder)*).
+- The battle ends when one side is left. If it is an attacker, the city is
+  now undefended and is captured as usual.
+- A battle adds up the losses of each side: a **recap** once per story day
+  and when it ends ("Day 2 at Midvale: you lost 2.4k, enemy lost 3.1k"),
+  for the events list.
+- Luck uses the match's **random seed**, so the same state and orders always
+  give the same result (replays, tests, bots).
+- MVP timing: a battle starts at the end of the advance in which the armies
+  met; its steps then run at their exact story times. Exact event order
+  within one advance (needed on the server at high speed) comes later.
+
+**On a road** (later, step 9.3c):
+
+- When **enemy armies meet on a road**: at each advance, every army on a
+  road gets **x;y coordinates**, computed from its progress along the
   road's points. Two armies at war whose coordinates are within a
   **radius** (an engine parameter) stop and fight there, moving or stopped.
   The engine works out *when* they came within the radius, not only whether
   they are at the end of the advance: at high speed, two armies could
-  otherwise pass each other between two advances. On a road, the side that
-  owns the province where the battle happens gets a small bonus (terrain
-  bonuses on roads later). Each battle has
-  its own clock: one **round every day** after that.
-- In each round both sides deal damage from their **strength**:
-  `troops × morale factor × terrain bonus × city bonus`, with some luck
-  (±20 % *(placeholder)*). Terrain and city bonuses help the defender only:
-  an army defending its own city fights better.
-- Later: **buildings** in cities, paid for with **resources**, including
-  **fortresses** that raise the city bonus (as in Supremacy 1914).
-- Losses lower both troops and **army morale**. Army morale also drops on
-  long marches far from home and rises while resting in friendly provinces.
-- An army whose morale **breaks** retreats to a neighbouring friendly
-  province instead of fighting to the last man.
-- Luck uses the match's **random seed**, so the same state and orders always
-  give the same result (replays, tests, bots).
+  otherwise pass each other between two advances. The side that owns the
+  province where the battle happens gets a small bonus (terrain bonuses on
+  roads later).
 
+**Later**:
+
+- **Buildings** in cities, paid for with the economy, including
+  **fortresses** that raise the city bonus (as in Supremacy 1914).
+- Army morale also drops on long marches far from home and rises while
+  resting in friendly provinces.
 ## 8. Match settings
 
 Chosen by the match creator:
@@ -410,3 +448,6 @@ class Battle {
   game setup passes them in)
 - Road battles: the radius value, and which province a point on a road
   belongs to (e.g. the nearer one) for the owner bonus
+
+technology tree, for increased range, strength, defense etc...
+canon range is not binary like supremacy, it should be a continuous value, possibly affected by technology upgrades and terrain. The closer the stronger damage (but they are at risk too so it's a balance to get)
