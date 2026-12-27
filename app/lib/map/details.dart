@@ -33,6 +33,18 @@ class DetailLines extends StatelessWidget {
     return 'Garrison: ${[for (final MapEntry(key: type, value: n) in garrison.entries) '${formatMen(n)} $type'].join(', ')}';
   }
 
+  /// "Battle: 1d 14h", then one line per side, or nothing if no battle.
+  List<String> _battleLines(String provinceId) {
+    final battle = battleIn(state, provinceId);
+    if (battle == null) return const [];
+    return [
+      'Battle: ${formatDuration(state.gameTime.difference(battle.startedAt))}',
+      for (final side in battleSides(state, battle))
+        '${_playerName(side.playerId)}: ${formatMen(side.men)}, '
+            'morale ${side.morale.round()}, lost ${formatMen(side.lost)}',
+    ];
+  }
+
   /// Story time when [a] arrives: now + daysToArrive.
   DateTime _arrival(Army a) => state.gameTime.add(
     Duration(
@@ -57,7 +69,8 @@ class DetailLines extends StatelessWidget {
         else if (a.roadId != null)
           'Stopped on the road'
         else
-          'In ${map.province(a.provinceId).name}',
+          armyStatus(state, map, a),
+        if (a.roadId == null) ..._battleLines(a.provinceId),
       ],
       MapProvince p => [
         p.isCapital ? '${p.name} (capital)' : p.name,
@@ -67,6 +80,7 @@ class DetailLines extends StatelessWidget {
         _garrisonLine(p),
         'Recruits: ${_number(recruitsPerDay(state, map, p.id))}/day '
             '(base ${_number(p.baseRecruitment)})',
+        ..._battleLines(p.id),
       ],
       Road r => [
         '${map.province(r.provinceA).name} – ${map.province(r.provinceB).name}',
@@ -94,6 +108,21 @@ class DetailLines extends StatelessWidget {
   double _infantryDays(Road r) =>
       r.length / (unitSpeedsKmPerDay['infantry']! * r.quality);
 }
+
+/// Where an army standing in a city is: "In Westmark", "Fighting at
+/// Midvale", or "Fighting at Midvale, then to Eastholm" when a battle
+/// stopped it on its way.
+String armyStatus(GameState state, GameMap map, Army a) {
+  final city = map.province(a.provinceId).name;
+  if (battleIn(state, a.provinceId) == null) return 'In $city';
+  if (a.path.isEmpty) return 'Fighting at $city';
+  return 'Fighting at $city, then to '
+      '${map.province(destinationOf(a, map)).name}';
+}
+
+/// 38 hours -> "1d 14h", 5 hours -> "5h".
+String formatDuration(Duration d) =>
+    d.inDays > 0 ? '${d.inDays}d ${d.inHours % 24}h' : '${d.inHours}h';
 
 /// Men, short: 850, 9.6k, 10k, 11.5k, 120k.
 String formatMen(int men) {

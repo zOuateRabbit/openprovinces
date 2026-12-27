@@ -145,6 +145,12 @@ void main() {
     test('an army in a city: that city', () {
       expect(destinationOf(westArmy(game()), map), 'A');
     });
+
+    test('an army stopped in a city on its way: the end of its kept route', () {
+      // Stopped in Midvale by a battle, still holding r7 to Eastholm.
+      final halted = westArmy(game()).enterCity('C').copyWith(path: ['r7']);
+      expect(destinationOf(halted, map), 'E');
+    });
   });
 
   group('daysToArrive', () {

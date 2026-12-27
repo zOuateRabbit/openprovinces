@@ -74,6 +74,13 @@ class SidePanel extends StatelessWidget {
               if (ourArmy) ...[
                 const SizedBox(height: 16),
                 Text('Click a city to send it there.', style: hint),
+                if (army.roadId == null &&
+                    battleIn(game.state, army.provinceId) != null)
+                  Text(
+                    'Leaving the battle costs ${pullOutMorale.round()} '
+                    'morale.',
+                    style: hint,
+                  ),
                 if (army.moving) ...[
                   const SizedBox(height: 8),
                   FilledButton.icon(
@@ -127,13 +134,14 @@ class SidePanel extends StatelessWidget {
     );
   }
 
-  /// "In Westmark", "To Eastholm" or "On the road".
+  /// "To Eastholm", "On the road", or where it stands ("In Westmark",
+  /// "Fighting at Midvale"...).
   String _where(Army a) {
     if (a.moving) {
       return 'To ${game.map.province(destinationOf(a, game.map)).name}';
     }
     if (a.roadId != null) return 'On the road';
-    return 'In ${game.map.province(a.provinceId).name}';
+    return armyStatus(game.state, game.map, a);
   }
 }
 

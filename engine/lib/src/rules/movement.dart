@@ -20,12 +20,15 @@ double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
   return slowest;
 }
 
-/// The province [army] is heading for: the far end of its last road, or
-/// the city it stands in.
+/// The province [army] is heading for: the far end of its last road. For an
+/// army in a city, the end of the route it kept (stopped by a battle on its
+/// way), or that city itself.
 String destinationOf(Army army, GameMap map) {
   final roadId = army.roadId;
-  if (roadId == null) return army.provinceId;
-  var at = map.road(roadId).otherEnd(army.provinceId);
+  // In a city, its kept route (if any) starts there.
+  var at = roadId == null
+      ? army.provinceId
+      : map.road(roadId).otherEnd(army.provinceId);
   for (final id in army.path) {
     at = map.road(id).otherEnd(at);
   }

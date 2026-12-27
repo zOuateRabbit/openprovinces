@@ -316,7 +316,17 @@ side panel becomes a bottom sheet):
 - **Army counters**: MVP, a small box in the owner's colour with the unit
   count, next to the city circle or on the road. Later, **icons** (per unit
   type): they take little room and can be customised (a cosmetic, see
-  "Nation look").
+  "Nation look"). Armies in one city are stacked upwards for now.
+- **Army labels** (next, step 9.3d): a **dot** where the army is, and a
+  short line to a **box** with its men; dot and box both clickable. Boxes
+  never overlap: each tries ~8 **slots** around its dot (nearest first)
+  and takes the first free one, placing the selected army, then the
+  player's, then the biggest first; a box **keeps last frame's slot** while
+  it stays free (no jumping); armies too close to all fit are **grouped**
+  in one box ("3 armies · 25k") that lists them when clicked, and split
+  again when zoomed in.
+- **Battles**: red crossed swords on the city; its card and the side panel
+  show how long it has lasted and, per side, men, morale and losses.
 - **Hover** (or tap on a phone) a city, road or army: a small card with its
   details. **Click** it: it becomes the selection, shown in full in the side
   panel.
