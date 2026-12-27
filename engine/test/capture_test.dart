@@ -42,11 +42,18 @@ void main() {
     expect(state.provinces['C']!.ownerId, 'p1');
   });
 
-  test('an enemy province with a garrison is not taken', () {
-    // Southfen (p2) has recruited a garrison long before the army arrives.
-    final state = sendWest('D', 5);
-    expect(state.armies[0].provinceId, 'D'); // arrived
-    expect(state.provinces['D']!.ownerId, 'p2');
+  test('an enemy province with a garrison is not taken on entering', () {
+    // A battle decides that one (see battle_test).
+    final state = game();
+    final withGarrison = state.copyWith(
+      provinces: {
+        ...state.provinces,
+        'D': state.provinces['D']!.copyWith(garrison: {'infantry': 300}),
+      },
+    );
+    final army = state.armies[0].enterCity('D');
+    final after = captureIfFree(withGarrison, army, 'D');
+    expect(after.provinces['D']!.ownerId, 'p2');
   });
 
   test('an enemy province with no garrison and no army is taken', () {

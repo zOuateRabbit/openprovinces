@@ -3,6 +3,7 @@ import 'dart:math';
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'capture.dart';
 import 'luck.dart';
 import 'pathfinding.dart';
 
@@ -18,6 +19,7 @@ const terrainBonus = {
 };
 const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 × x morale
 const breakMorale = 25.0; // below this an army breaks and leaves
+const pullOutMorale = 10.0; // the cost of leaving a battle by order
 
 /// One body of troops in a battle: the city's garrison (armyId null) or an
 /// army.
@@ -158,8 +160,8 @@ GameState _step(GameState state, GameMap map, Battle battle) {
   }
 
   // 4. The battle goes on next hour, or ends with one side left.
-  //    (Capture and armies moving on: step 9.3a part 2c.)
   final going = sidesIn(next, id).length >= 2;
+  if (!going) next = _endBattle(next, id);
   return next.copyWith(
     battles: [
       for (final b in next.battles)
@@ -171,6 +173,27 @@ GameState _step(GameState state, GameMap map, Battle battle) {
             lossesToday: _sum(b.lossesToday, lost),
             lossesTotal: _sum(b.lossesTotal, lost),
           ),
+    ],
+  );
+}
+
+/// [state] after the battle in [provinceId]'s city ended: the side left
+/// takes the city if it isn't theirs yet, and its armies that were only
+/// passing through go on along their route.
+GameState _endBattle(GameState state, String provinceId) {
+  final standing = [
+    for (final a in state.armies)
+      if (a.roadId == null && a.provinceId == provinceId) a,
+  ];
+  if (standing.isEmpty) return state; // the garrison held, or nobody is left
+  final next = captureIfFree(state, standing.first, provinceId);
+  return next.copyWith(
+    armies: [
+      for (final a in next.armies)
+        if (a.roadId == null && a.provinceId == provinceId && a.path.isNotEmpty)
+          a.startRoad(a.path.first, a.path.sublist(1))
+        else
+          a,
     ],
   );
 }

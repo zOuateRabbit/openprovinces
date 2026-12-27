@@ -218,4 +218,59 @@ void main() {
       expect(onRoad, hasLength(1)); // the loser, retreating
     });
   });
+
+  group('end of battle', () {
+    /// [state] advanced hour by hour until no battle is left (at most 10
+    /// days).
+    GameState untilPeace(GameState state) {
+      var next = state;
+      for (var h = 0; h < 240; h++) {
+        next = advance(next, map, const Duration(hours: 1));
+        if (next.battles.isEmpty) return next;
+      }
+      fail('the battle never ended');
+    }
+
+    test('beating a garrison takes the city', () {
+      final state = untilPeace(sendWestUntil(game(), 'D', 'D'));
+      final southfen = state.provinces['D']!;
+      expect(southfen.ownerId, 'p1');
+      expect(southfen.previousOwnerId, 'p2');
+      expect(southfen.morale, capturedMorale);
+    });
+
+    test('an army halted on its way wins, takes the city and goes on', () {
+      // A weak Eastholm army in Midvale, on Westmark's way to Eastholm.
+      var state = withArmy(game(), 'army-9', 'p2', 5000, 'C', morale: 30);
+      state = untilPeace(sendWestUntil(state, 'E', 'C'));
+      final a = army(state, 'army-1');
+      expect(state.provinces['C']!.ownerId, 'p1');
+      expect(a.roadId, 'r7');
+      expect(a.moving, isTrue);
+      expect(destinationOf(a, map), 'E');
+    });
+
+    test('a garrison that holds keeps its city', () {
+      var state = withGarrison(game(), 'D', 5000); // Southfen, Eastholm's
+      state = withArmy(state, 'army-9', 'p1', 500, 'D');
+      state = untilPeace(state);
+      final left = army(state, 'army-9'); // broke and went home
+      expect(left.roadId, isNotNull);
+      expect(state.provinces['D']!.ownerId, 'p2');
+    });
+
+    test('pulling an army out of a battle costs morale', () {
+      var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
+      state = advance(state, map, Duration.zero); // the battle starts
+      final before = army(state, 'army-1').morale;
+      final after = army(orderMove(state, map, 'p1', 'army-1', 'A'), 'army-1');
+      expect(after.roadId, isNotNull);
+      expect(after.morale, before - pullOutMorale);
+    });
+
+    test('an order outside any battle costs nothing', () {
+      final state = orderMove(game(), map, 'p1', 'army-1', 'C');
+      expect(army(state, 'army-1').morale, 100);
+    });
+  });
 }

@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'battle.dart';
 import 'pathfinding.dart';
 
 /// [state] with army [armyId] sent to province [destination] along the
@@ -14,9 +17,19 @@ GameState orderMove(
   String destination,
 ) {
   final army = _ownArmy(state, playerId, armyId);
-  final routed = _route(army, map, destination);
-  return routed == null ? state : _replace(state, routed);
+  var routed = _route(army, map, destination);
+  if (routed == null) return state;
+  // Leaving a battle by order costs morale.
+  if (_inBattle(state, army) && routed.roadId != null) {
+    routed = routed.copyWith(morale: max(0.0, routed.morale - pullOutMorale));
+  }
+  return _replace(state, routed);
 }
+
+/// Whether [army] stands in a city where a battle is going on.
+bool _inBattle(GameState state, Army army) =>
+    army.roadId == null &&
+    state.battles.any((b) => b.provinceId == army.provinceId);
 
 /// [state] with army [armyId] halted where it is on its road.
 GameState orderStop(GameState state, String playerId, String armyId) {
