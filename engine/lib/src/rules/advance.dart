@@ -8,6 +8,7 @@ import 'morale.dart';
 import 'movement.dart';
 import 'recruitment.dart';
 import 'road_meetings.dart';
+import 'upkeep.dart';
 
 /// The longest slice of story time [advance] handles in one go. A long
 /// advance (a big frame at high speed, a server catching up) is cut into
@@ -77,8 +78,10 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   final midnight = nextMidnight(before.gameTime);
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 
-  // 5. Every owned province recruits, and produces for its owner's stock.
-  return produce(recruit(next, map, elapsed), map, elapsed);
+  // 5. Every owned province recruits, and produces for its owner's stock;
+  //    then the armies eat from it.
+  next = produce(recruit(next, map, elapsed), map, elapsed);
+  return feedArmies(next, elapsed);
 }
 
 /// [state] with [before] (the army as it was before marching) stopped in

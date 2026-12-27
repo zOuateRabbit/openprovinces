@@ -187,8 +187,13 @@ economy (see Open questions).
   18k food, 6k materials and 9k money a day.
 - A nation's stock starts with **3 days of its production**
   *(placeholder)*.
-- Built: stocks and production (`GameState.stocks`, `rules/economy.dart`).
-  Still open: which buildings and what they cost.
+- Hunger is gradual: armies lose 10 morale a day × the share of the food
+  they need that the stock can't cover (half missing: −5 a day). Every
+  army of that nation, wherever it is; resting in a city (+10) at best
+  makes up for it.
+- Built: stocks and production (`GameState.stocks`, `rules/economy.dart`),
+  food upkeep (`rules/upkeep.dart`). Still open: which buildings and what
+  they cost.
 
 ## 6. Capture, morale and rebellion
 

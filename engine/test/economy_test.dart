@@ -84,7 +84,7 @@ void main() {
       final state = advance(start, map, const Duration(days: 1));
       expect(
         state.stockOf('p1', Resource.food) - start.stockOf('p1', Resource.food),
-        closeTo(18000, 1e-6),
+        closeTo(18000 - 10000, 1e-6), // its 10k army ate the rest
       );
     });
   });
