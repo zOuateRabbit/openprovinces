@@ -7,18 +7,36 @@ import 'movement.dart';
 import 'pathfinding.dart';
 import 'recruitment.dart';
 
+/// The longest slice of story time [advance] handles in one go. A long
+/// advance (a big frame at high speed, a server catching up) is cut into
+/// slices, so what happens in it keeps its order: two armies can't pass
+/// each other unseen, a city taken early in the advance recruits for the
+/// rest of it.
+const maxSlice = Duration(hours: 1);
+
 /// The match after [elapsed] story time: every army has marched, the cities
 /// they entered are taken if free (armies stop at defended ones), battles
 /// have started and fought, provinces have recruited, and the clock has
 /// moved on. The state given is left unchanged.
 ///
-/// MVP: movement, capture, battles and recruitment. Morale and the rest
-/// join here one by one (step 9), processed as events in time order.
+/// Worked out in slices of at most [maxSlice], one after the other.
 GameState advance(GameState state, GameMap map, Duration elapsed) {
   if (map.id != state.mapId) {
     throw ArgumentError('State is for map ${state.mapId}, not ${map.id}');
   }
+  var next = state;
+  var left = elapsed;
+  // At least one slice, even for 0: it starts the battles due now.
+  do {
+    final slice = left < maxSlice ? left : maxSlice;
+    next = _advanceSlice(next, map, slice);
+    left -= slice;
+  } while (left > Duration.zero);
+  return next;
+}
 
+/// One slice of [advance]: [elapsed] is at most [maxSlice].
+GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   // 1. Every army marches.
   final moves = [for (final a in state.armies) advanceArmy(a, map, elapsed)];
   var next = state.copyWith(
@@ -28,8 +46,8 @@ GameState advance(GameState state, GameMap map, Duration elapsed) {
 
   // 2. Cities entered, army by army in list order, each army's in the order
   //    it entered them: a defended city halts the army there (it keeps its
-  //    route for after the battle); a free one is taken.
-  //    (Strict time order between armies comes later.)
+  //    route for after the battle); a free one is taken. (Within a slice,
+  //    army by army; between slices, in time order.)
   for (final (i, m) in moves.indexed) {
     for (final provinceId in m.entered) {
       if (hasEnemiesIn(next, provinceId, m.army.ownerId)) {

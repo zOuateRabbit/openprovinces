@@ -51,6 +51,35 @@ void main() {
     expect(state.armies[0].progress, closeTo(1 / 48, 1e-9));
   });
 
+  test('one long advance gives the same as hour by hour', () {
+    var hourly = marching();
+    for (var h = 0; h < 72; h++) {
+      hourly = advance(hourly, map, const Duration(hours: 1));
+    }
+    final once = advance(marching(), map, const Duration(days: 3));
+    expect(once.gameTime, hourly.gameTime);
+    expect(once.armies[0].provinceId, hourly.armies[0].provinceId);
+    expect(once.armies[0].progress, closeTo(hourly.armies[0].progress, 1e-9));
+    for (final id in once.provinces.keys) {
+      expect(once.provinces[id]!.ownerId, hourly.provinces[id]!.ownerId);
+      expect(once.provinces[id]!.garrison, hourly.provinces[id]!.garrison);
+    }
+    expect(once.events.length, hourly.events.length);
+  });
+
+  test('in a long advance, a city taken early recruits for the rest', () {
+    // Westmark's army reaches Midvale (50 km) after 2 days, in one 3-day
+    // advance: taken then, it recruits for the third day.
+    final after = advance(marching(), map, const Duration(days: 3));
+    final captured = after.events.whereType<ProvinceCaptured>().single;
+    expect(captured.provinceId, 'C');
+    expect(
+      captured.time.difference(DateTime.utc(1914, 6, 3)).inMinutes.abs(),
+      lessThanOrEqualTo(60), // within the slice it happened in
+    );
+    expect(troopCount(after.provinces['C']!.garrison), greaterThan(0));
+  });
+
   test('a state advanced with the wrong map throws', () {
     final other = GameMap(id: 'other', name: 'Other', provinces: [], roads: []);
     expect(

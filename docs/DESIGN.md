@@ -218,9 +218,14 @@ economy (see Open questions).
   **radius** (an engine parameter) stop and fight there, moving or stopped.
   The engine works out *when* they came within the radius, not only whether
   they are at the end of the advance: at high speed, two armies could
-  otherwise pass each other between two advances. The side that owns the
-  province where the battle happens gets a small bonus (terrain bonuses on
-  roads later).
+  otherwise pass each other between two advances. To keep that exact, an
+  advance is worked out in **slices of at most 1 story hour** (built).
+- The **owner of the nearer province** (the road's end closer to the
+  battle) gets a ×1.1 bonus *(placeholder)*; no city or terrain bonus on
+  roads for now.
+- Any army reaching a road battle's spot on that road (friend or enemy)
+  **stops and joins** it. The winner carries on along its route; a broken
+  army retreats either way along the road, toward its nearest own city.
 
 **Later**:
 
