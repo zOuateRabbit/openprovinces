@@ -163,6 +163,27 @@ economy (see Open questions).
 - Recruits join the **province's garrison**. Neutral provinces don't
   recruit.
 
+## 5b. Economy (decided, not built yet)
+
+- Three **raw resources**: **money**, **food** and **materials**.
+- **Every province produces a bit of each**, per story day, in different
+  amounts. Continuous, like recruitment.
+- **One national stock** per resource and player: what every province
+  produces goes into it, and it is spent anywhere at once (no transport).
+- **Men stay free**: recruitment doesn't cost resources. Resources buy the
+  rest: **buildings first** (in the MVP), later other unit types and
+  technology.
+- **Upkeep from the start**: each man in an army eats **1 food per story
+  day** (garrisons are fed by their city), so amounts read directly: a 10k
+  army eats 10k food a day. With an empty food stock, armies lose morale
+  every day (−10 a day *(placeholder)*).
+- A province's daily amounts come from its **terrain's mix × its base**
+  (the same base as recruitment), with the **same modifiers as
+  recruitment**: × morale / 100, × 0.25 while an enemy army stands in the
+  city, × 3 for its owner's own capital *(placeholders)*.
+- Still open: the terrain mixes (numbers), which buildings and what they
+  cost.
+
 ## 6. Capture, morale and rebellion
 
 - An army entering a province takes it if it is **undefended**: no enemy
@@ -546,10 +567,7 @@ class Battle {
 ## 11. Open questions
 
 - Combat, recruitment and morale formulas: real numbers, by playtesting
-- Economy ("production"): Supremacy-like raw resources, or Civilization-like
-  yields per city (food, production for a build queue of units and
-  buildings, maybe money later). Leaning towards simple (Civ-like), for
-  phones. To discuss after combat
+- Economy: decided in §5b; its numbers and buildings are still open
 - Score formula for time-limit victories
 - How Postgres stores a match: one row per province and army (fog of war by
   Row Level Security) or one JSON document per match (same as the save file)
