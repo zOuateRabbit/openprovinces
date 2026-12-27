@@ -456,9 +456,11 @@ Orders:
   (aggressive, defensive…) later.
   - In the engine (`engine/lib/src/bots/`), pure Dart:
     `botOrders(state, map, playerId)` gives a bot's orders through the same
-    order functions as a human. It runs every 6 story hours
-    *(placeholder)*. Deterministic: any random choice uses the match's seeded
-    dice.
+    order functions as a human. Bots think at every 6 story hours
+    *(placeholder)*, from 00:00 on (`botsDue`, `runBots`): the caller runs
+    them after `advance` (the app after each frame; later the server).
+    Deterministic: any random choice uses the match's seeded dice. In the
+    local test game, Eastholm is a bot.
   - **Raise**: a city with 2,000 men or more in its garrison *(placeholder)*,
     not under attack, puts all but 20 % *(placeholder)* of them into an army:
     the idle one standing there, or a new one.

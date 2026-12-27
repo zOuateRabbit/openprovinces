@@ -194,6 +194,25 @@ void main() {
     });
   });
 
+  group('when', () {
+    DateTime at(int hour, [int minute = 0]) =>
+        DateTime.utc(1914, 6, 1, hour, minute);
+
+    test('botsDue: a 6-hour mark in [from, to)', () {
+      expect(botsDue(at(0), at(0, 1)), isTrue); // the match's first frame
+      expect(botsDue(at(0, 1), at(5, 59)), isFalse);
+      expect(botsDue(at(5, 59), at(6)), isFalse); // 06:00 not yet included
+      expect(botsDue(at(6), at(6, 1)), isTrue);
+      expect(botsDue(at(17), at(19)), isTrue); // 18:00
+    });
+
+    test('runBots: only bot players give orders', () {
+      final after = runBots(game(), map);
+      expect(after.armies.firstWhere((a) => a.ownerId == 'p1').moving, isFalse);
+      expect(eastArmy(after).moving, isTrue);
+    });
+  });
+
   test('defenceOf: men × morale, with the city bonus if owned', () {
     final state = game(garrison: 10000);
     expect(defenceOf(state, map, 'C', 'p2'), 0); // neutral and empty

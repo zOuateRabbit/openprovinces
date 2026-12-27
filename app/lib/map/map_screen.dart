@@ -41,7 +41,7 @@ class _MapScreenState extends State<MapScreen>
       map: map,
       players: const [
         Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
-        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E', isBot: true),
       ],
       start: DateTime.utc(1914, 6, 1), // placeholder until eras
       extraOwners: {'B': 'p1', 'D': 'p2'},

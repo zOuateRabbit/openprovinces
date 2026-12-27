@@ -295,7 +295,10 @@ class GameController extends ChangeNotifier {
     if (_paused) return;
     if (real > maxFrame) real = maxFrame;
     // 1× = 24 story minutes per real minute.
+    final from = _state.gameTime;
     _state = advance(_state, map, real * (24 * _speed));
+    // Every few story hours, the bots look at the game and give orders.
+    if (botsDue(from, _state.gameTime)) _state = runBots(_state, map);
     notifyListeners();
   }
 

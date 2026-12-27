@@ -23,6 +23,32 @@ const botAttackRatio = 1.5;
 /// again. (placeholder)
 const botReadyMorale = 50.0;
 
+/// How often bots look at the game and give orders, in story time: at
+/// every multiple of it (00:00, 06:00...). (placeholder)
+const botInterval = Duration(hours: 6);
+
+/// Whether bots are due to think between story times [from] (included)
+/// and [to] (not included): a multiple of [botInterval] falls in between.
+/// So a match's first advance, from 00:00, counts.
+bool botsDue(DateTime from, DateTime to) {
+  final step = botInterval.inMicroseconds;
+  final start = from.microsecondsSinceEpoch;
+  // The first mark ≥ from. Story dates are before 1970 (negative), and
+  // Dart's % is never negative, unlike ~/ which rounds toward zero.
+  final firstMark = start + (step - start % step) % step;
+  return firstMark < to.microsecondsSinceEpoch;
+}
+
+/// [state] with every bot's orders given (see [botOrders]), bot by bot in
+/// player order; eliminated players give none.
+GameState runBots(GameState state, GameMap map) {
+  var next = state;
+  for (final p in state.players) {
+    if (p.isBot && !p.eliminated) next = botOrders(next, map, p.id);
+  }
+  return next;
+}
+
 /// [state] with bot [playerId]'s orders given: the same orders a human
 /// gives, through the same functions.
 ///
