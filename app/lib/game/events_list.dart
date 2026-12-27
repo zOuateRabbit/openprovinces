@@ -66,28 +66,30 @@ String eventText(GameState state, GameMap map, GameEvent e) {
       '${player(p)} lost ${formatMen(n)}',
   ].join(', ');
   final at = city(e.provinceId);
+  // In the city, or on a road near it.
+  final where = e.roadId == null ? 'at $at' : 'near $at';
 
   return switch (e) {
     BattleStarted(:final playerIds) =>
-      'Battle at $at: ${playerIds.map(player).join(' vs ')}',
+      'Battle $where: ${playerIds.map(player).join(' vs ')}',
     BattleDay(:final day, losses: final lost) =>
-      '$at, day $day: ${losses(lost)}',
+      '${e.roadId == null ? at : 'Near $at'}, day $day: ${losses(lost)}',
     BattleEnded(:final winnerId, losses: final lost) =>
       winnerId == null
-          ? 'Battle at $at over, nobody left: ${losses(lost)}'
-          : '${player(winnerId)} won at $at: ${losses(lost)}',
+          ? 'Battle $where over, nobody left: ${losses(lost)}'
+          : '${player(winnerId)} won $where: ${losses(lost)}',
     ProvinceCaptured(:final ownerId, :final previousOwnerId) =>
       previousOwnerId == null
           ? '${player(ownerId)} took $at'
           : '${player(ownerId)} took $at from ${player(previousOwnerId)}',
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
-      "${player(ownerId)}'s $armyName broke at $at, "
+      "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',
     ArmySurrendered(:final ownerId, :final armyName, :final men) =>
       "${player(ownerId)}'s $armyName surrendered at $at "
           '(${formatMen(men)} men)',
     ArmyDestroyed(:final ownerId, :final armyName) =>
-      "${player(ownerId)}'s $armyName was destroyed at $at",
+      "${player(ownerId)}'s $armyName was destroyed $where",
   };
 }
 

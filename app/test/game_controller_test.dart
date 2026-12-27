@@ -186,6 +186,41 @@ void main() {
     });
   });
 
+  group('clickOnBattle', () {
+    /// A road battle on r7 at 25 km, between two other players' armies.
+    Battle roadBattle() => Battle(
+      id: 'road:x',
+      provinceId: 'C',
+      roadId: 'r7',
+      atKm: 25,
+      startedAt: start,
+      nextStepAt: start,
+      dayEndsAt: start.add(const Duration(days: 1)),
+    );
+
+    testWidgets('nothing of ours selected: the battle is selected', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOnBattle(roadBattle());
+      expect(game.selectedArmy, isNull);
+      expect(game.selectedProvince, isNull);
+      // Selected by id: gone from the state, so nothing is shown.
+      expect(game.selectedBattle, isNull);
+    });
+
+    testWidgets('our army selected: it marches to the battle spot', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]);
+      game.clickOnBattle(roadBattle());
+      final army = game.selectedArmy!;
+      expect(army.path, ['r7']);
+      expect(army.stopKm, 25);
+    });
+  });
+
   group('dropArmies', () {
     testWidgets('a group dropped: each sent there, the group selected', (
       tester,

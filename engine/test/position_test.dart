@@ -41,6 +41,26 @@ void main() {
     expectPoint(positionOf(armyOn('D', 'r8', 0.5), map), 86.91, 89.27);
   });
 
+  test('battleSpot: a road battle at its km, a city battle at the city', () {
+    final road = Battle(
+      id: 'road:x',
+      provinceId: 'C',
+      roadId: 'r7', // Midvale (50, 50) -> Eastholm (100, 50)
+      atKm: 25,
+      startedAt: DateTime.utc(1914),
+      nextStepAt: DateTime.utc(1914),
+      dayEndsAt: DateTime.utc(1914, 1, 2),
+    );
+    expectPoint(battleSpot(road, map), 75, 50);
+    final city = Battle(
+      provinceId: 'D',
+      startedAt: DateTime.utc(1914),
+      nextStepAt: DateTime.utc(1914),
+      dayEndsAt: DateTime.utc(1914, 1, 2),
+    );
+    expectPoint(battleSpot(city, map), 50, 100);
+  });
+
   group('routeOf', () {
     /// [army] marching, with [path] still to take after its road.
     Army marching(Army army, List<String> path) =>

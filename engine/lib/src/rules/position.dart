@@ -8,11 +8,24 @@ Point positionOf(Army army, GameMap map) {
   if (roadId == null) return map.province(army.provinceId).city;
 
   final road = map.road(roadId);
-  // The road's points, starting from the city the army left.
-  final points = _pointsFrom(road, army.provinceId);
+  return pointOnRoad(road, army.provinceId, army.progress * road.length);
+}
 
-  // Walk the segments until the distance travelled is used up.
-  var left = army.progress * road.length; // km
+/// Where a battle is: its city, or its spot on its road.
+Point battleSpot(Battle battle, GameMap map) {
+  final roadId = battle.roadId;
+  if (roadId == null) return map.province(battle.provinceId).city;
+  final road = map.road(roadId);
+  return pointOnRoad(road, road.provinceA, battle.atKm);
+}
+
+/// The point [km] along [road] from [fromProvinceId]'s city, in km.
+Point pointOnRoad(Road road, String fromProvinceId, double km) {
+  // The road's points, starting from that city.
+  final points = _pointsFrom(road, fromProvinceId);
+
+  // Walk the segments until the distance is used up.
+  var left = km;
   for (var i = 0; i < points.length - 1; i++) {
     final a = points[i];
     final b = points[i + 1];

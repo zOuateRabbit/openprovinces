@@ -187,6 +187,12 @@ class MapPainter extends CustomPainter {
         );
       }
     }
+    // Road battles: red crossed swords on their spot, over the label lines
+    // and dots, under the boxes (which keep clear of them).
+    for (final b in state.battles) {
+      if (b.roadId == null) continue;
+      _drawSwords(canvas, roadSwordsRect(layout, b).center, s);
+    }
     for (final label in labels) {
       final selected = label.armies.any(
         (a) => a.id == selectedArmyId || selectedGroupIds.contains(a.id),

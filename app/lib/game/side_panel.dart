@@ -29,7 +29,7 @@ class SidePanel extends StatelessWidget {
     final army = game.selectedArmy;
     final province = game.selectedProvince;
     final group = game.selectedGroup;
-    final Object? item = army ?? province;
+    final Object? item = army ?? province ?? game.selectedBattle;
     final hovered = game.hovered;
     // Hovering what is already selected shows the selection as usual.
     final hovering =
@@ -131,8 +131,7 @@ class SidePanel extends StatelessWidget {
                         'Click a city or a road to send it there, or drag it.',
                         style: hint,
                       ),
-                      if (army.roadId == null &&
-                          battleIn(game.state, army.provinceId) != null)
+                      if (battleOf(game.state, army) != null)
                         Text(
                           'Leaving the battle costs ${pullOutMorale.round()} '
                           'morale.',
@@ -203,13 +202,12 @@ class SidePanel extends StatelessWidget {
   String _playerName(String id) =>
       game.state.players.firstWhere((p) => p.id == id).name;
 
-  /// "To Eastholm", "On the road", or where it stands ("In Westmark",
-  /// "Fighting at Midvale"...).
+  /// "To Eastholm", or where it stands ("In Westmark", "Stopped on the
+  /// road", "Fighting on the road near Midvale"...).
   String _where(Army a) {
     if (a.moving) {
       return 'To ${destinationName(a, game.map)}';
     }
-    if (a.roadId != null) return 'On the road';
     return armyStatus(game.state, game.map, a);
   }
 }

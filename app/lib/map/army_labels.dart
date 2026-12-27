@@ -201,6 +201,8 @@ List<Obstacle> obstacles(MapLayout layout, GameState state) {
         Obstacle.rect(garrisonRect(layout, p, state)),
       if (battleIn(state, p.id) != null) Obstacle.rect(swordsRect(layout, p)),
     ],
+    for (final b in state.battles)
+      if (b.roadId != null) Obstacle.rect(roadSwordsRect(layout, b)),
   ];
 }
 
@@ -265,6 +267,12 @@ Rect swordsRect(MapLayout layout, MapProvince p) {
       layout.toScreen(p.city) + const Offset(1, 0.7) * layout.radiusOf(p);
   return Rect.fromCircle(center: center, radius: 8 * layout.symbolScale);
 }
+
+/// The swords of road battle [battle], centred on its spot.
+Rect roadSwordsRect(MapLayout layout, Battle battle) => Rect.fromCircle(
+  center: layout.toScreen(battleSpot(battle, layout.map)),
+  radius: 8 * layout.symbolScale,
+);
 
 /// The size of a badge (army box, garrison) showing [label]: its text at
 /// 10 × [s] bold, with 4 × [s] of room left and right, 1 × [s] above and

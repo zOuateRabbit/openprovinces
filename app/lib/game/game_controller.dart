@@ -25,14 +25,19 @@ class GameController extends ChangeNotifier {
   GameState _state;
   GameState get state => _state;
 
-  // What is selected, by id: armies are new objects after every frame, so
-  // the id is what stays the same. At most one of the three is set.
+  // What is selected, by id: armies and battles are new objects after every
+  // frame, so the id is what stays the same. At most one of the four is set.
   String? _selectedArmyId;
   String? _selectedProvinceId;
   List<String> _selectedGroupIds = const [];
+  String? _selectedBattleId;
 
   Army? get selectedArmy =>
       state.armies.where((a) => a.id == _selectedArmyId).firstOrNull;
+
+  /// The selected road battle (from a click on its swords), while it lasts.
+  Battle? get selectedBattle =>
+      state.battles.where((b) => b.id == _selectedBattleId).firstOrNull;
   MapProvince? get selectedProvince =>
       _selectedProvinceId == null ? null : map.province(_selectedProvinceId!);
 
@@ -48,14 +53,17 @@ class GameController extends ChangeNotifier {
   // id, like the selection.
   Object? _hover;
 
-  /// What the pointer is on: an Army, a group (`List<Army>`), a
-  /// MapProvince, a Road, or null (also when the hovered armies are gone).
+  /// What the pointer is on: an Army, a group (`List<Army>`), a Battle, a
+  /// MapProvince, a Road, or null (also when the hovered armies or battle
+  /// are gone).
   Object? get hovered => switch (_hover) {
     String id => state.armies.where((a) => a.id == id).firstOrNull,
     List<String> ids => _armiesOrNull([
       for (final a in state.armies)
         if (ids.contains(a.id)) a,
     ]),
+    (battleId: final String id) =>
+      state.battles.where((b) => b.id == id).firstOrNull,
     final other => other,
   };
 
@@ -67,6 +75,7 @@ class GameController extends ChangeNotifier {
     final next = switch (item) {
       Army a => a.id,
       List<Army> group => [for (final a in group) a.id],
+      Battle b => (battleId: b.id),
       final other => other,
     };
     final same = next is List<String> && _hover is List<String>
@@ -81,7 +90,28 @@ class GameController extends ChangeNotifier {
   /// with an army selected): for lists, such as the events list.
   void selectProvince(MapProvince province) {
     _selectedProvinceId = province.id;
+    _selectedBattleId = null;
     _selectedArmyId = null;
+    _selectedGroupIds = const [];
+    notifyListeners();
+  }
+
+  /// A click on a road battle's swords: with one of our armies or groups
+  /// selected, they march to the battle's spot (to join it); otherwise the
+  /// battle is selected, to see it.
+  void clickOnBattle(Battle battle) {
+    final roadId = battle.roadId;
+    final army = selectedArmy;
+    final group = selectedGroup;
+    final ours =
+        (army != null && army.ownerId == playerId) ||
+        (group.isNotEmpty && group.first.ownerId == playerId);
+    if (ours && roadId != null) {
+      return clickOn(road: map.road(roadId), km: battle.atKm);
+    }
+    _selectedBattleId = battle.id;
+    _selectedArmyId = null;
+    _selectedProvinceId = null;
     _selectedGroupIds = const [];
     notifyListeners();
   }
@@ -93,6 +123,7 @@ class GameController extends ChangeNotifier {
     _selectedGroupIds = [for (final a in armies) a.id];
     _selectedArmyId = null;
     _selectedProvinceId = null;
+    _selectedBattleId = null;
     notifyListeners();
   }
 
@@ -105,6 +136,7 @@ class GameController extends ChangeNotifier {
     _state = raiseArmy(_state, playerId, province.id, men);
     _selectedArmyId = newId;
     _selectedProvinceId = null;
+    _selectedBattleId = null;
     _selectedGroupIds = const [];
     notifyListeners();
   }
@@ -154,6 +186,7 @@ class GameController extends ChangeNotifier {
       // Any army: select it (an enemy's only to read its details).
       _selectedArmyId = army.id;
       _selectedProvinceId = null;
+      _selectedBattleId = null;
     } else if (province != null && mine != null) {
       // A city while one of our armies is selected: march there at once.
       // The army stays selected, so it can be redirected.
@@ -164,9 +197,11 @@ class GameController extends ChangeNotifier {
     } else if (province != null) {
       _selectedArmyId = null;
       _selectedProvinceId = province.id;
+      _selectedBattleId = null;
     } else {
       _selectedArmyId = null;
       _selectedProvinceId = null;
+      _selectedBattleId = null;
     }
     notifyListeners();
   }
@@ -205,6 +240,7 @@ class GameController extends ChangeNotifier {
     _selectedArmyId = single ? armies.single.id : null;
     _selectedGroupIds = single ? const [] : [for (final a in armies) a.id];
     _selectedProvinceId = null;
+    _selectedBattleId = null;
     notifyListeners();
   }
 

@@ -261,8 +261,13 @@ display next):
   **stops and joins** it at the exact moment the battle's spot comes
   within its own reach (built). If it was marching, it marches on after
   the battle; the hour is planned again from that moment, with it.
-- Road battle events carry their road, so the events list can say "near
-  Midvale" (display: next).
+- **Shown** (built): red crossed swords on the road at the battle's spot
+  (army boxes keep clear of them). Hovering them shows the battle in the
+  panel ("Battle near Midvale", the road, its sides); clicking them
+  selects it, or, with one of the player's armies or groups selected,
+  sends them to the spot to join. Its armies read "Fighting on the road
+  near Midvale" (", then to Eastholm" if it stopped them on their way).
+  Road battle events carry their road and say "near Midvale".
 
 **Later**:
 

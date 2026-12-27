@@ -34,8 +34,7 @@ class DetailLines extends StatelessWidget {
   }
 
   /// "Battle: 1d 14h", then one line per side, or nothing if no battle.
-  List<String> _battleLines(String provinceId) {
-    final battle = battleIn(state, provinceId);
+  List<String> _battleLines(Battle? battle) {
     if (battle == null) return const [];
     return [
       'Battle: ${formatDuration(state.gameTime.difference(battle.startedAt))}',
@@ -66,11 +65,15 @@ class DetailLines extends StatelessWidget {
         if (a.moving)
           'To ${destinationName(a, map)}, '
               'arrives ${formatStoryTime(_arrival(a))}'
-        else if (a.roadId != null)
-          'Stopped on the road'
         else
           armyStatus(state, map, a),
-        if (a.roadId == null) ..._battleLines(a.provinceId),
+        if (!a.moving) ..._battleLines(battleOf(state, a)),
+      ],
+      // A road battle, from its swords.
+      Battle b => [
+        'Battle near ${map.province(b.provinceId).name}',
+        if (b.roadId case final roadId?) 'On the ${roadName(map, roadId)} road',
+        ..._battleLines(b),
       ],
       // A group box: several armies of one owner, too close for a box each.
       List<Army> group => [
@@ -86,7 +89,7 @@ class DetailLines extends StatelessWidget {
         _garrisonLine(p),
         'Recruits: ${_number(recruitsPerDay(state, map, p.id))}/day '
             '(base ${_number(p.baseRecruitment)})',
-        ..._battleLines(p.id),
+        ..._battleLines(battleIn(state, p.id)),
       ],
       Road r => [
         '${map.province(r.provinceA).name} – ${map.province(r.provinceB).name}',
@@ -115,14 +118,31 @@ class DetailLines extends StatelessWidget {
       r.length / (unitSpeedsKmPerDay['infantry']! * r.quality);
 }
 
-/// Where an army standing in a city is: "In Westmark", "Fighting at
-/// Midvale", or "Fighting at Midvale, then to Eastholm" when a battle
-/// stopped it on its way.
+/// Where an army that isn't marching is: "In Westmark", "Stopped on the
+/// road", "Fighting at Midvale", "Fighting on the road near Midvale", and
+/// ", then to Eastholm" when a battle stopped it on its way.
 String armyStatus(GameState state, GameMap map, Army a) {
-  final city = map.province(a.provinceId).name;
-  if (battleIn(state, a.provinceId) == null) return 'In $city';
-  if (a.path.isEmpty) return 'Fighting at $city';
-  return 'Fighting at $city, then to ${destinationName(a, map)}';
+  final battle = battleOf(state, a);
+  if (battle == null) {
+    return a.roadId == null
+        ? 'In ${map.province(a.provinceId).name}'
+        : 'Stopped on the road';
+  }
+  final city = map.province(battle.provinceId).name;
+  final where = battle.roadId == null
+      ? 'Fighting at $city'
+      : 'Fighting on the road near $city';
+  final onItsWay = battle.roadId == null
+      ? a.path.isNotEmpty
+      : battle.haltedIds.contains(a.id);
+  return onItsWay ? '$where, then to ${destinationName(a, map)}' : where;
+}
+
+/// "Midvale–Eastholm": the cities at both ends of road [roadId].
+String roadName(GameMap map, String roadId) {
+  final road = map.road(roadId);
+  return '${map.province(road.provinceA).name}–'
+      '${map.province(road.provinceB).name}';
 }
 
 /// Where [a] is going, after "To": its destination city ("Eastholm"),
@@ -132,9 +152,7 @@ String destinationName(Army a, GameMap map) {
   if (a.stopKm == null || roads.isEmpty) {
     return map.province(destinationOf(a, map)).name;
   }
-  final road = map.road(roads.last);
-  return 'the ${map.province(road.provinceA).name}–'
-      '${map.province(road.provinceB).name} road';
+  return 'the ${roadName(map, roads.last)} road';
 }
 
 /// All the men of [armies].

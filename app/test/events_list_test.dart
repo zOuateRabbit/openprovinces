@@ -27,6 +27,29 @@ void main() {
 
   String text(GameEvent e) => eventText(newState(), map, e);
 
+  test('eventText: a road battle is "near" its nearer city', () {
+    expect(
+      text(BattleStarted(noon, 'C', ['p1', 'p2'], roadId: 'r7')),
+      'Battle near Midvale: Westmark vs Eastholm',
+    );
+    expect(
+      text(BattleDay(noon, 'C', 2, {'p1': 2400}, roadId: 'r7')),
+      'Near Midvale, day 2: Westmark lost 2.4k',
+    );
+    expect(
+      text(BattleEnded(noon, 'C', 'p1', {'p2': 7000}, roadId: 'r7')),
+      'Westmark won near Midvale: Eastholm lost 7k',
+    );
+    expect(
+      text(ArmyBroke(noon, 'C', 'p2', '1st Army', 'E', roadId: 'r7')),
+      "Eastholm's 1st Army broke near Midvale, retreating to Eastholm",
+    );
+    expect(
+      text(ArmyDestroyed(noon, 'C', 'p2', '2nd Army', roadId: 'r7')),
+      "Eastholm's 2nd Army was destroyed near Midvale",
+    );
+  });
+
   test('eventText: one line per kind of event', () {
     expect(
       text(BattleStarted(noon, 'C', ['p1', 'p2'])),

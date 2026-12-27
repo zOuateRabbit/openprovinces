@@ -63,6 +63,55 @@ void main() {
     expect(armyStatus(peace, map, state.armies[1]), 'In Midvale');
   });
 
+  /// Westmark marching from Midvale and Eastholm from Eastholm, head on
+  /// along r7, until they meet halfway (about a story day).
+  GameState battleOnR7() {
+    Army on(String id, String owner, String from) => Army(
+      id: id,
+      name: 'Army $id',
+      ownerId: owner,
+      units: const {'infantry': 10000},
+      provinceId: from,
+      roadId: 'r7',
+      moving: true,
+    );
+    var state = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+    ).copyWith(armies: [on('w', 'p1', 'C'), on('e', 'p2', 'E')]);
+    for (var h = 0; h < 24; h++) {
+      state = advance(state, map, const Duration(hours: 1));
+    }
+    return state;
+  }
+
+  test('armyStatus: fighting on a road, then on its way', () {
+    final state = battleOnR7();
+    expect(
+      armyStatus(state, map, state.armies[0]),
+      'Fighting on the road near Midvale, then to Eastholm',
+    );
+    final stopped = state.copyWith(battles: const []);
+    expect(armyStatus(stopped, map, state.armies[0]), 'Stopped on the road');
+  });
+
+  testWidgets('a road battle shows where it is and its sides', (tester) async {
+    final state = battleOnR7();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DetailLines(map: map, state: state, item: state.battles.single),
+      ),
+    );
+    expect(find.text('Battle near Midvale'), findsOneWidget);
+    expect(find.text('On the Midvale–Eastholm road'), findsOneWidget);
+    expect(find.textContaining('Westmark: '), findsOneWidget);
+    expect(find.textContaining('Eastholm: '), findsOneWidget);
+  });
+
   test('destinationName: a city, or the road it will stop on', () {
     final army = Army(
       id: 'a',
