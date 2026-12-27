@@ -25,14 +25,32 @@ class GameController extends ChangeNotifier {
   GameState get state => _state;
 
   // What is selected, by id: armies are new objects after every frame, so
-  // the id is what stays the same. At most one of the two is set.
+  // the id is what stays the same. At most one of the three is set.
   String? _selectedArmyId;
   String? _selectedProvinceId;
+  List<String> _selectedGroupIds = const [];
 
   Army? get selectedArmy =>
       state.armies.where((a) => a.id == _selectedArmyId).firstOrNull;
   MapProvince? get selectedProvince =>
       _selectedProvinceId == null ? null : map.province(_selectedProvinceId!);
+
+  /// The armies of the selected group box (those still alive), to pick one
+  /// from; empty if no group is selected.
+  List<Army> get selectedGroup => [
+    for (final a in state.armies)
+      if (_selectedGroupIds.contains(a.id)) a,
+  ];
+
+  /// A click on a box grouping several armies: selects the group, so the
+  /// side panel lists them. One army: same as clickOn(army:).
+  void clickOnGroup(List<Army> armies) {
+    if (armies.length == 1) return clickOn(army: armies.single);
+    _selectedGroupIds = [for (final a in armies) a.id];
+    _selectedArmyId = null;
+    _selectedProvinceId = null;
+    notifyListeners();
+  }
 
   /// Raises an army of [men] from the selected province's garrison, and
   /// selects it.
@@ -43,6 +61,7 @@ class GameController extends ChangeNotifier {
     _state = raiseArmy(_state, playerId, province.id, men);
     _selectedArmyId = newId;
     _selectedProvinceId = null;
+    _selectedGroupIds = const [];
     notifyListeners();
   }
 
@@ -74,6 +93,7 @@ class GameController extends ChangeNotifier {
   /// A click on the map: on [army], on [province], or on nothing.
   void clickOn({Army? army, MapProvince? province}) {
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
+    _selectedGroupIds = const []; // any click ends a group selection
     if (army != null) {
       // Any army: select it (an enemy's only to read its details).
       _selectedArmyId = army.id;

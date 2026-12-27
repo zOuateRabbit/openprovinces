@@ -72,6 +72,12 @@ class DetailLines extends StatelessWidget {
           armyStatus(state, map, a),
         if (a.roadId == null) ..._battleLines(a.provinceId),
       ],
+      // A group box: several armies of one owner, too close for a box each.
+      List<Army> group => [
+        '${group.length} armies · ${formatMen(groupMen(group))}',
+        'Owner: ${_playerName(group.first.ownerId)}',
+        for (final a in group) '${a.name}: ${formatMen(troopCount(a.units))}',
+      ],
       MapProvince p => [
         p.isCapital ? '${p.name} (capital)' : p.name,
         _ownerLine(p),
@@ -119,6 +125,10 @@ String armyStatus(GameState state, GameMap map, Army a) {
   return 'Fighting at $city, then to '
       '${map.province(destinationOf(a, map)).name}';
 }
+
+/// All the men of [armies].
+int groupMen(List<Army> armies) =>
+    armies.fold(0, (n, a) => n + troopCount(a.units));
 
 /// 38 hours -> "1d 14h", 5 hours -> "5h".
 String formatDuration(Duration d) =>

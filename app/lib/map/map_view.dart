@@ -40,9 +40,8 @@ class _MapViewState extends State<MapView> {
     super.dispose();
   }
 
-  /// What is under [pos]: an Army, a MapProvince, a Road, or null.
-  /// Armies first: their boxes are drawn on top of everything. (A group's
-  /// box gives its first army for now; step 9.3d piece 3 lists them.)
+  /// What is under [pos]: an Army, a group box's `List<Army>`, a
+  /// MapProvince, a Road, or null. Armies first: their boxes are drawn on top.
   Object? _hitAt(Size size, Offset pos) {
     // Built now, so hit testing uses the current zoom and pan.
     final layout = MapLayout.fromMatrix(
@@ -51,7 +50,8 @@ class _MapViewState extends State<MapView> {
       _transform.value,
     );
     final label = labelAt(_labels.labels, pos, layout.symbolScale);
-    return label?.armies.first ?? layout.provinceAt(pos) ?? layout.roadAt(pos);
+    if (label != null) return label.isGroup ? label.armies : label.armies.first;
+    return layout.provinceAt(pos) ?? layout.roadAt(pos);
   }
 
   void _hover(Size size, Offset pos) {
@@ -65,6 +65,7 @@ class _MapViewState extends State<MapView> {
 
   void _tap(Size size, Offset pos) {
     final hit = _hitAt(size, pos);
+    if (hit is List<Army>) return widget.game.clickOnGroup(hit);
     widget.game.clickOn(
       army: hit is Army ? hit : null,
       province: hit is MapProvince ? hit : null,
@@ -95,6 +96,9 @@ class _MapViewState extends State<MapView> {
                     _transform,
                     selectedArmyId: game.selectedArmy?.id,
                     selectedProvinceId: game.selectedProvince?.id,
+                    selectedGroupIds: {
+                      for (final a in game.selectedGroup) a.id,
+                    },
                     playerId: game.playerId,
                     memory: _labels,
                   ),

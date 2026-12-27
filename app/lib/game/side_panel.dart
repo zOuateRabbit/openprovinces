@@ -26,6 +26,7 @@ class SidePanel extends StatelessWidget {
     final heading = theme.textTheme.labelSmall;
     final army = game.selectedArmy;
     final province = game.selectedProvince;
+    final group = game.selectedGroup;
     final Object? item = army ?? province;
     final ourArmy = army != null && army.ownerId == game.playerId;
     // Our army standing in one of our cities: it can trade men with it.
@@ -47,7 +48,19 @@ class SidePanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 1. The selection.
-              if (item == null)
+              if (group.isNotEmpty) ...[
+                // A group box: pick one of its armies.
+                Text('SELECTED', style: heading),
+                const SizedBox(height: 8),
+                Text(
+                  '${group.length} armies · ${formatMen(groupMen(group))}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Text('Owner: ${_playerName(group.first.ownerId)}'),
+                const SizedBox(height: 8),
+                Text('Click one to select it:', style: hint),
+                for (final a in group) _armyTile(a, selected: false),
+              ] else if (item == null)
                 Text(
                   'Click an army to give orders, or a city to see it.',
                   style: hint,
@@ -117,22 +130,26 @@ class SidePanel extends StatelessWidget {
               Text('YOUR ARMIES', style: heading),
               if (ourArmies.isEmpty) Text('None.', style: hint),
               for (final a in ourArmies)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  selected: a.id == army?.id,
-                  title: Text(a.name),
-                  subtitle: Text(
-                    '${formatMen(troopCount(a.units))} · ${_where(a)}',
-                  ),
-                  onTap: () => game.clickOn(army: a),
-                ),
+                _armyTile(a, selected: a.id == army?.id),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// A row for [a]: name, men and where it is; click it to select it.
+  Widget _armyTile(Army a, {required bool selected}) => ListTile(
+    dense: true,
+    contentPadding: EdgeInsets.zero,
+    selected: selected,
+    title: Text(a.name),
+    subtitle: Text('${formatMen(troopCount(a.units))} · ${_where(a)}'),
+    onTap: () => game.clickOn(army: a),
+  );
+
+  String _playerName(String id) =>
+      game.state.players.firstWhere((p) => p.id == id).name;
 
   /// "To Eastholm", "On the road", or where it stands ("In Westmark",
   /// "Fighting at Midvale"...).

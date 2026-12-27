@@ -104,6 +104,44 @@ void main() {
     });
   });
 
+  group('clickOnGroup', () {
+    /// Westmark's 1st Army and a 2nd Army of 4k, both in Westmark.
+    Future<GameController> twoInWestmark(WidgetTester tester) async {
+      final game = await newController(tester);
+      game.clickOn(province: map.province('A'));
+      game.raiseArmyFromSelected(4000);
+      return game;
+    }
+
+    testWidgets('selects the group: its armies, nothing else', (tester) async {
+      final game = await twoInWestmark(tester);
+      game.clickOnGroup(
+        game.state.armies.where((a) => a.ownerId == 'p1').toList(),
+      );
+      expect([for (final a in game.selectedGroup) a.id], ['army-1', 'army-3']);
+      expect(game.selectedArmy, isNull);
+      expect(game.selectedProvince, isNull);
+    });
+
+    testWidgets('picking one of its armies selects it, ending the group', (
+      tester,
+    ) async {
+      final game = await twoInWestmark(tester);
+      final ours = game.state.armies.where((a) => a.ownerId == 'p1').toList();
+      game.clickOnGroup(ours);
+      game.clickOn(army: ours[1]);
+      expect(game.selectedArmy?.id, 'army-3');
+      expect(game.selectedGroup, isEmpty);
+    });
+
+    testWidgets('a group of one is just that army', (tester) async {
+      final game = await newController(tester);
+      game.clickOnGroup([game.state.armies[0]]);
+      expect(game.selectedArmy?.id, 'army-1');
+      expect(game.selectedGroup, isEmpty);
+    });
+  });
+
   testWidgets('raising an army selects it', (tester) async {
     final game = await newController(tester);
     game.clickOn(province: map.province('A')); // Westmark: garrison 10k

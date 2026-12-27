@@ -63,6 +63,25 @@ void main() {
     expect(armyStatus(peace, map, state.armies[1]), 'In Midvale');
   });
 
+  testWidgets('a group shows its total, owner and each army', (tester) async {
+    final state = battleInMidvale();
+    final westmark = state.armies.where((a) => a.ownerId == 'p1').toList();
+    final group = [
+      ...westmark,
+      westmark.first.copyWith(id: 'army-9', name: '2nd Army'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailLines(map: map, state: state, item: group),
+        ),
+      ),
+    );
+    expect(find.text('2 armies · ${formatMen(groupMen(group))}'), findsOne);
+    expect(find.text('Owner: Westmark'), findsOneWidget);
+    expect(find.textContaining('2nd Army: '), findsOneWidget);
+  });
+
   testWidgets('a city in battle shows how long, and each side', (tester) async {
     final state = battleInMidvale();
     await tester.pumpWidget(

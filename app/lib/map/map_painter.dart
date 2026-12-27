@@ -1,4 +1,5 @@
 import 'package:engine/engine.dart';
+import 'package:flutter/foundation.dart' show setEquals; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 import 'army_labels.dart';
@@ -16,9 +17,13 @@ class MapPainter extends CustomPainter {
     this.transform, {
     this.selectedArmyId,
     this.selectedProvinceId,
+    this.selectedGroupIds = const {},
     this.playerId,
     this.memory,
   }) : super(repaint: transform);
+
+  /// The armies of a selected group box: its box is drawn highlighted.
+  final Set<String> selectedGroupIds;
 
   /// The player at this screen: their army boxes are placed first.
   final String? playerId;
@@ -116,7 +121,7 @@ class MapPainter extends CustomPainter {
         );
       }
       _drawLetter(canvas, province.name[0], center, radius);
-      _drawName(canvas, province, center, radius, s);
+      _drawName(canvas, layout, province, center, radius, s);
 
       // The garrison: a white box at the top left of the circle, with an
       // owner-coloured border (an army's box at the top right is filled).
@@ -178,7 +183,9 @@ class MapPainter extends CustomPainter {
       }
     }
     for (final label in labels) {
-      final selected = label.armies.any((a) => a.id == selectedArmyId);
+      final selected = label.armies.any(
+        (a) => a.id == selectedArmyId || selectedGroupIds.contains(a.id),
+      );
       _drawBadge(
         canvas,
         label.text,
@@ -245,12 +252,10 @@ class MapPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+    // The size army boxes are placed with (see placeLabels).
+    final size = badgeSize(label, s);
     final box = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: center,
-        width: text.width + 8 * s,
-        height: text.height + 2 * s,
-      ),
+      Rect.fromCenter(center: center, width: size.width, height: size.height),
       Radius.circular(3 * s),
     );
     canvas.drawRRect(box, Paint()..color = fill);
@@ -283,6 +288,7 @@ class MapPainter extends CustomPainter {
   /// The province's name, centred under its city's circle.
   void _drawName(
     Canvas canvas,
+    MapLayout layout,
     MapProvince province,
     Offset center,
     double radius,
@@ -302,8 +308,9 @@ class MapPainter extends CustomPainter {
 
     final topLeft = center + Offset(-label.width / 2, radius + 4);
     // A light rounded box behind the name, so roads don't cross the text.
+    // The same box army boxes keep clear of (see cityNameRect).
     final box = RRect.fromRectAndRadius(
-      (topLeft & label.size).inflate(2),
+      cityNameRect(layout, province),
       const Radius.circular(3),
     );
     canvas.drawRRect(
@@ -320,5 +327,6 @@ class MapPainter extends CustomPainter {
       oldDelegate.transform != transform ||
       oldDelegate.selectedArmyId != selectedArmyId ||
       oldDelegate.selectedProvinceId != selectedProvinceId ||
+      !setEquals(oldDelegate.selectedGroupIds, selectedGroupIds) ||
       oldDelegate.playerId != playerId;
 }
