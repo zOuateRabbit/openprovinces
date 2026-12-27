@@ -138,7 +138,18 @@ class GameController extends ChangeNotifier {
   /// its provinceA end, or on nothing.
   void clickOn({Army? army, MapProvince? province, Road? road, double? km}) {
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
-    _selectedGroupIds = const []; // any click ends a group selection
+    // A city or a road spot while one of our groups is selected: they all
+    // march there, and stay selected.
+    final group = selectedGroup;
+    if (army == null && group.isNotEmpty && group.first.ownerId == playerId) {
+      final next = _ordered(group, province: province, road: road, km: km);
+      if (next != null) {
+        _state = next;
+        notifyListeners();
+        return;
+      }
+    }
+    _selectedGroupIds = const []; // any other click ends a group selection
     if (army != null) {
       // Any army: select it (an enemy's only to read its details).
       _selectedArmyId = army.id;
@@ -160,47 +171,60 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [army] as it would be if sent to [province], or to [road] at [km]
-  /// from its provinceA end: for the preview while it is dragged. Null if
-  /// that gives no order (not ours, nothing there, no route).
-  Army? plannedMove(
-    Army army, {
+  /// [armies] as they would be if sent to [province], or to [road] at [km]
+  /// from its provinceA end: for the preview while they are dragged. Empty
+  /// if that gives no order (not ours, nothing there).
+  List<Army> plannedMoves(
+    List<Army> armies, {
     MapProvince? province,
     Road? road,
     double? km,
   }) {
-    final next = _ordered(army, province: province, road: road, km: km);
-    return next?.armies.firstWhere((a) => a.id == army.id);
+    final next = _ordered(armies, province: province, road: road, km: km);
+    if (next == null) return const [];
+    final ids = {for (final a in armies) a.id};
+    return [
+      for (final a in next.armies)
+        if (ids.contains(a.id)) a,
+    ];
   }
 
-  /// A dragged [army] dropped on [province], or on [road] at [km]: sent
-  /// there, and selected. Nothing happens if that gives no order.
-  void dropArmy(Army army, {MapProvince? province, Road? road, double? km}) {
-    final next = _ordered(army, province: province, road: road, km: km);
+  /// Dragged [armies] (one, or a group box's) dropped on [province], or on
+  /// [road] at [km]: each sent there by its own fastest route, and selected.
+  /// Nothing happens if that gives no order.
+  void dropArmies(
+    List<Army> armies, {
+    MapProvince? province,
+    Road? road,
+    double? km,
+  }) {
+    final next = _ordered(armies, province: province, road: road, km: km);
     if (next == null) return;
     _state = next;
-    _selectedArmyId = army.id;
+    final single = armies.length == 1;
+    _selectedArmyId = single ? armies.single.id : null;
+    _selectedGroupIds = single ? const [] : [for (final a in armies) a.id];
     _selectedProvinceId = null;
-    _selectedGroupIds = const [];
     notifyListeners();
   }
 
-  /// The state after sending [army] to [province] or to [road] at [km];
-  /// null if there is no such order.
+  /// The state after sending each of [armies] to [province] or to [road]
+  /// at [km]; null if there is no such order.
   GameState? _ordered(
-    Army army, {
+    List<Army> armies, {
     MapProvince? province,
     Road? road,
     double? km,
   }) {
-    if (army.ownerId != playerId) return null;
-    if (province != null) {
-      return orderMove(_state, map, playerId, army.id, province.id);
+    if (armies.any((a) => a.ownerId != playerId)) return null;
+    if (province == null && (road == null || km == null)) return null;
+    var next = _state;
+    for (final a in armies) {
+      next = province != null
+          ? orderMove(next, map, playerId, a.id, province.id)
+          : orderMoveTo(next, map, playerId, a.id, road!.id, km!);
     }
-    if (road != null && km != null) {
-      return orderMoveTo(_state, map, playerId, army.id, road.id, km);
-    }
-    return null;
+    return next;
   }
 
   /// Speeds on offer. 1× = 1 story day per real hour; 1000× is for

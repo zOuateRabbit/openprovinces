@@ -93,6 +93,14 @@ class SidePanel extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text('Click one to select it:', style: hint),
                       for (final a in group) _armyTile(a, selected: false),
+                      if (group.first.ownerId == game.playerId) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Click a city or a road to send them all there, '
+                          'or drag their box.',
+                          style: hint,
+                        ),
+                      ],
                     ] else if (item == null)
                       Text(
                         'Click an army to give orders, or a city to see it.',
@@ -119,7 +127,10 @@ class SidePanel extends StatelessWidget {
                     ],
                     if (ourArmy) ...[
                       const SizedBox(height: 16),
-                      Text('Click a city to send it there.', style: hint),
+                      Text(
+                        'Click a city or a road to send it there, or drag it.',
+                        style: hint,
+                      ),
                       if (army.roadId == null &&
                           battleIn(game.state, army.provinceId) != null)
                         Text(

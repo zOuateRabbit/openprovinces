@@ -116,8 +116,12 @@ be balanced by playtesting.
   that starts on one of the player's armies
   (dot or label) drags it, showing its route and arrival time; it drops
   on a city, or snaps to the nearest road spot within a few pixels; a drop
-  elsewhere cancels. A drag anywhere else pans the map. Later, dragging a
-  group's label moves the whole group.
+  elsewhere cancels. A drag anywhere else pans the map.
+- **Groups** (built): dragging one of the player's group boxes, or
+  clicking a city or a road spot while it is selected, sends every army in
+  it there, each by its own fastest route (each army leaving a battle pays
+  the pull-out cost). The note shows the slowest army's time ("3 armies ·
+  To Eastholm · 2d 4h"); the group stays selected.
 - **Multi-province orders**: when the player picks a far destination, the
   engine computes the **fastest path** on the graph (travel time = road
   length / quality, Dijkstra's algorithm) and stores the **roads** still to

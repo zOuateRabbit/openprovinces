@@ -47,7 +47,10 @@ void main() {
     await tester.tapAt(topLeft + box.center);
     await tester.pump();
     expect(find.text('Owner: Westmark'), findsOneWidget); // the details
-    expect(find.text('Click a city to send it there.'), findsOneWidget);
+    expect(
+      find.text('Click a city or a road to send it there, or drag it.'),
+      findsOneWidget,
+    );
     expect(find.text('Stop'), findsNothing);
 
     // 2. Eastholm: it marches, and Stop appears.
@@ -99,6 +102,34 @@ void main() {
       expect(army.path, ['r7']);
       expect(army.stopKm, closeTo(25, 1));
       expect(game.selectedArmy?.id, 'army-1'); // selected by the drop
+    });
+
+    testWidgets('a group box dropped on a city: they all march', (
+      tester,
+    ) async {
+      await startApp(tester);
+      final view = find.byType(MapView);
+      final game = tester.widget<MapView>(view).game;
+      final layout = MapLayout(game.map, tester.getSize(view));
+      final topLeft = tester.getTopLeft(view);
+      game.clickOn(province: game.map.province('A'));
+      game.raiseArmyFromSelected(4000); // a 2nd army in Westmark: one box
+      await tester.pump();
+      final box = placeLabels(
+        layout,
+        game.state,
+        playerId: game.playerId,
+      ).firstWhere((l) => l.isGroup).box;
+      final midvale = topLeft + layout.toScreen(game.map.province('C').city);
+
+      final drag = await tester.startGesture(topLeft + box.center);
+      await drag.moveTo(midvale);
+      await tester.pump();
+      await drag.up();
+      await tester.pump();
+
+      expect(game.state.armies.where((a) => a.moving), hasLength(2));
+      expect(game.selectedGroup, hasLength(2));
     });
 
     testWidgets('dropped on nothing: no order', (tester) async {

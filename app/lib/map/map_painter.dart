@@ -24,8 +24,8 @@ class MapPainter extends CustomPainter {
     this.drag,
   }) : super(repaint: transform);
 
-  /// An army being dragged: its route to where it would be dropped, and a
-  /// note by the pointer.
+  /// Armies being dragged: their routes to where they would be dropped,
+  /// and a note by the pointer.
   final DragPreview? drag;
 
   /// The armies of a selected group box: its box is drawn highlighted.
@@ -97,8 +97,7 @@ class MapPainter extends CustomPainter {
     if (selected != null) {
       _drawRoute(canvas, selected, toScreen, s, alpha: 0.6, width: 6);
     }
-    final dragged = drag?.army;
-    if (dragged != null) {
+    for (final dragged in drag?.armies ?? const <Army>[]) {
       _drawRoute(canvas, dragged, toScreen, s, alpha: 0.6, width: 6);
     }
 
@@ -205,7 +204,7 @@ class MapPainter extends CustomPainter {
       );
     }
 
-    // 5. On top of everything: a dragged army's note, by the pointer.
+    // 5. On top of everything: the dragged armies' note, by the pointer.
     final preview = drag;
     final note = preview?.note;
     if (preview != null && note != null) {
@@ -397,7 +396,7 @@ class MapPainter extends CustomPainter {
       oldDelegate.drag != drag;
 }
 
-/// An army being dragged: [army] as it would be after the order its drop
-/// gives (null: no order there), [pointer] where the pointer is, and
+/// Armies being dragged: [armies] as they would be after the order their
+/// drop gives (empty: no order there), [pointer] where the pointer is, and
 /// [note] what to show by it (null: nothing).
-typedef DragPreview = ({Army? army, Offset pointer, String? note});
+typedef DragPreview = ({List<Army> armies, Offset pointer, String? note});

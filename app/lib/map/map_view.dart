@@ -64,85 +64,97 @@ class _MapViewState extends State<MapView> {
     );
   }
 
-  /// The army being dragged, and where the pointer is: null when none.
-  ({String armyId, Offset pointer})? _drag;
+  /// The armies being dragged (one, or a group box's), and where the
+  /// pointer is: null when none.
+  ({List<String> armyIds, Offset pointer})? _drag;
 
-  /// Whether the mouse is over an army it could drag: a grab cursor.
+  /// Whether the mouse is over armies it could drag: a grab cursor.
   bool _overOwnArmy = false;
 
-  /// One of the player's armies under [pos], to drag: a single army's box,
-  /// or the dot of one on a road. (Group boxes: later.)
-  Army? _ownArmyAt(Size size, Offset pos) {
+  /// The player's armies under [pos], to drag: a box (one army, or a
+  /// group's), or the dot of one on a road. Null if none.
+  List<Army>? _ownArmiesAt(Size size, Offset pos) {
     final game = widget.game;
     final s = _layout(size).symbolScale;
     final label = labelAt(_labels.labels, pos, s);
     if (label != null) {
-      return !label.isGroup && label.ownerId == game.playerId
-          ? label.armies.single
-          : null;
+      return label.ownerId == game.playerId ? label.armies : null;
     }
     for (final l in _labels.labels) {
       if (l.isGroup || l.ownerId != game.playerId) continue;
       if (l.armies.single.roadId == null) continue; // in a city: no dot
-      if ((l.anchor - pos).distance <= l.anchorRadius + 6) {
-        return l.armies.single;
-      }
+      if ((l.anchor - pos).distance <= l.anchorRadius + 6) return l.armies;
     }
     return null;
   }
 
-  /// [army] as a drop at [pos] would send it, or null if there is no order
-  /// there: a city, or a spot on a road.
-  Army? _plannedAt(Size size, Army army, Offset pos) {
+  /// Where a drop at [pos] sends armies: a city, or a spot on a road.
+  ({MapProvince? province, RoadSpot? spot}) _dropAt(Size size, Offset pos) {
     final layout = _layout(size);
     final province = layout.provinceAt(pos);
-    final spot = province == null ? layout.roadSpotAt(pos) : null;
-    return widget.game.plannedMove(
-      army,
+    return (
       province: province,
-      road: spot?.road,
-      km: spot?.km,
+      spot: province == null ? layout.roadSpotAt(pos) : null,
     );
   }
 
-  /// A dragged army let go at [pos]: a click if it never moved, else a drop
-  /// (nothing happens if there is no order there).
-  void _dragEnd(Size size, Army army, Offset pos, {required bool moved}) {
+  /// Dragged [armies] let go at [pos]: a click if they never moved, else a
+  /// drop (nothing happens if there is no order there).
+  void _dragEnd(
+    Size size,
+    List<Army> armies,
+    Offset pos, {
+    required bool moved,
+  }) {
     setState(() => _drag = null);
     if (!moved) return _tap(size, pos);
-    final layout = _layout(size);
-    final province = layout.provinceAt(pos);
-    final spot = province == null ? layout.roadSpotAt(pos) : null;
-    widget.game.dropArmy(
-      army,
+    final (:province, :spot) = _dropAt(size, pos);
+    widget.game.dropArmies(
+      armies,
       province: province,
       road: spot?.road,
       km: spot?.km,
     );
   }
 
-  /// What the painter shows of the drag: the route a drop here would give
-  /// the army, and where it goes and how long it takes.
+  /// What the painter shows of the drag: the routes a drop here would give
+  /// the armies, and where they go and how long the slowest takes.
   DragPreview? _preview(Size size) {
     final drag = _drag;
     if (drag == null) return null;
     final game = widget.game;
-    final army = game.state.armies.where((a) => a.id == drag.armyId);
-    final planned = army.isEmpty
-        ? null
-        : _plannedAt(size, army.first, drag.pointer);
-    if (planned == null || !planned.moving) {
-      return (army: null, pointer: drag.pointer, note: null);
+    final armies = [
+      for (final a in game.state.armies)
+        if (drag.armyIds.contains(a.id)) a,
+    ];
+    final (:province, :spot) = _dropAt(size, drag.pointer);
+    final planned = [
+      for (final a in game.plannedMoves(
+        armies,
+        province: province,
+        road: spot?.road,
+        km: spot?.km,
+      ))
+        if (a.moving) a,
+    ];
+    if (planned.isEmpty) {
+      return (armies: const [], pointer: drag.pointer, note: null);
     }
-    final days = daysToArrive(planned, game.map);
+    final days = planned
+        .map((a) => daysToArrive(a, game.map))
+        .reduce((a, b) => a > b ? a : b);
     final time = Duration(
       microseconds: (days * Duration.microsecondsPerDay).round(),
     );
+    final where = 'To ${destinationName(planned.first, game.map)}';
     return (
-      army: planned,
+      armies: planned,
       pointer: drag.pointer,
-      note:
-          'To ${destinationName(planned, game.map)} · ${formatDuration(time)}',
+      note: [
+        if (armies.length > 1) '${armies.length} armies',
+        where,
+        formatDuration(time),
+      ].join(' · '),
     );
   }
 
@@ -165,24 +177,28 @@ class _MapViewState extends State<MapView> {
             : MouseCursor.defer,
         onHover: (e) {
           _hover(size, e.localPosition);
-          final over = _ownArmyAt(size, e.localPosition) != null;
+          final over = _ownArmiesAt(size, e.localPosition) != null;
           if (over != _overOwnArmy) setState(() => _overOwnArmy = over);
         },
         onExit: (_) => game.hover(null),
-        // A press on one of our armies drags it; anywhere else the
+        // A press on our armies drags them; anywhere else the
         // InteractiveViewer below pans, and a click selects or orders.
         child: RawGestureDetector(
           gestures: {
             ArmyDragRecognizer:
                 GestureRecognizerFactoryWithHandlers<ArmyDragRecognizer>(
                   () => ArmyDragRecognizer(
-                    armyAt: (pos) => _ownArmyAt(size, pos),
+                    armiesAt: (pos) => _ownArmiesAt(size, pos),
                   ),
                   (r) {
-                    r.onMove = (army, pos) =>
-                        setState(() => _drag = (armyId: army.id, pointer: pos));
-                    r.onEnd = (army, pos, {required moved}) =>
-                        _dragEnd(size, army, pos, moved: moved);
+                    r.onMove = (armies, pos) => setState(
+                      () => _drag = (
+                        armyIds: [for (final a in armies) a.id],
+                        pointer: pos,
+                      ),
+                    );
+                    r.onEnd = (armies, pos, {required moved}) =>
+                        _dragEnd(size, armies, pos, moved: moved);
                     r.onCancel = () => setState(() => _drag = null);
                   },
                 ),
