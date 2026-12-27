@@ -77,6 +77,15 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Selects [province], never ordering a march there (unlike clickOn
+  /// with an army selected): for lists, such as the events list.
+  void selectProvince(MapProvince province) {
+    _selectedProvinceId = province.id;
+    _selectedArmyId = null;
+    _selectedGroupIds = const [];
+    notifyListeners();
+  }
+
   /// A click on a box grouping several armies: selects the group, so the
   /// side panel lists them. One army: same as clickOn(army:).
   void clickOnGroup(List<Army> armies) {

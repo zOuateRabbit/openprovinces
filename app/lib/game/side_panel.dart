@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show listEquals; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart';
+import 'events_list.dart';
 import 'game_controller.dart';
 
 /// The selection in full, with its orders, and the list of the player's
@@ -166,6 +167,11 @@ class SidePanel extends StatelessWidget {
               if (ourArmies.isEmpty) Text('None.', style: hint),
               for (final a in ourArmies)
                 _armyTile(a, selected: a.id == army?.id),
+
+              // 4. What happened lately: click one to see its city.
+              const Divider(height: 32),
+              Text('EVENTS', style: heading),
+              EventsList(game: game),
             ],
           ),
         ),

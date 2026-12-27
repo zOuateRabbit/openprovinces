@@ -1,0 +1,110 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:engine/engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:openprovinces/game/events_list.dart';
+import 'package:openprovinces/game/game_controller.dart';
+
+void main() {
+  late GameMap map;
+  final noon = DateTime.utc(1914, 6, 2, 12);
+
+  setUpAll(() {
+    final json = File('assets/maps/test_map.json').readAsStringSync();
+    map = GameMap.fromJson(jsonDecode(json) as Map<String, dynamic>);
+  });
+
+  GameState newState({List<GameEvent> events = const []}) => newGame(
+    map: map,
+    players: const [
+      Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+      Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+    ],
+    start: DateTime.utc(1914, 6, 1),
+  ).copyWith(events: events);
+
+  String text(GameEvent e) => eventText(newState(), map, e);
+
+  test('eventText: one line per kind of event', () {
+    expect(
+      text(BattleStarted(noon, 'C', ['p1', 'p2'])),
+      'Battle at Midvale: Westmark vs Eastholm',
+    );
+    expect(
+      text(BattleDay(noon, 'C', 2, {'p1': 2400, 'p2': 3100})),
+      'Midvale, day 2: Westmark lost 2.4k, Eastholm lost 3.1k',
+    );
+    expect(
+      text(BattleEnded(noon, 'C', 'p1', {'p1': 5000, 'p2': 7000})),
+      'Westmark won at Midvale: Westmark lost 5k, Eastholm lost 7k',
+    );
+    expect(
+      text(BattleEnded(noon, 'C', null, {'p1': 50})),
+      'Battle at Midvale over, nobody left: Westmark lost 50',
+    );
+    expect(
+      text(ProvinceCaptured(noon, 'C', 'p1', null)),
+      'Westmark took Midvale',
+    );
+    expect(
+      text(ProvinceCaptured(noon, 'D', 'p1', 'p2')),
+      'Westmark took Southfen from Eastholm',
+    );
+    expect(
+      text(ArmyBroke(noon, 'C', 'p2', '1st Army', 'E')),
+      "Eastholm's 1st Army broke at Midvale, retreating to Eastholm",
+    );
+    expect(
+      text(ArmySurrendered(noon, 'C', 'p2', '2nd Army', 4200)),
+      "Eastholm's 2nd Army surrendered at Midvale (4.2k men)",
+    );
+    expect(
+      text(ArmyDestroyed(noon, 'C', 'p2', '3rd Army')),
+      "Eastholm's 3rd Army was destroyed at Midvale",
+    );
+  });
+
+  test('formatShortTime', () {
+    expect(formatShortTime(DateTime.utc(1914, 6, 2, 9, 5)), '2 Jun, 09:05');
+  });
+
+  testWidgets('newest first; a click selects the city, with no order', (
+    tester,
+  ) async {
+    final game = GameController(
+      map: map,
+      playerId: 'p1',
+      state: newState(
+        events: [
+          ProvinceCaptured(noon, 'C', 'p1', null),
+          ProvinceCaptured(noon.add(const Duration(hours: 1)), 'D', 'p1', 'p2'),
+        ],
+      ),
+      vsync: const TestVSync(),
+    )..togglePause();
+    addTearDown(game.dispose);
+    // Our army selected: a plain clickOn(Southfen) would march it there.
+    game.clickOn(army: game.state.armies[0]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(child: EventsList(game: game)),
+      ),
+    );
+    final lines = tester
+        .widgetList<ListTile>(find.byType(ListTile))
+        .map((t) => (t.title! as Text).data)
+        .toList();
+    expect(lines, [
+      'Westmark took Southfen from Eastholm', // newest
+      'Westmark took Midvale',
+    ]);
+
+    await tester.tap(find.text('Westmark took Southfen from Eastholm'));
+    expect(game.selectedProvince?.id, 'D');
+    expect(game.selectedArmy, isNull);
+    expect(game.state.armies[0].moving, isFalse); // no march ordered
+  });
+}
