@@ -158,6 +158,24 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Builds (or repairs) [building] in the selected city, paid now.
+  /// Nothing happens if it can't be (see buildProblem).
+  void buildInSelected(Building building) {
+    final province = selectedProvince;
+    if (province == null) return;
+    if (buildProblem(_state, playerId, province.id, building) != null) return;
+    _state = orderBuild(_state, playerId, province.id, building);
+    notifyListeners();
+  }
+
+  /// Pauses (or resumes) recruitment in the selected city.
+  void setSelectedRecruitmentPaused(bool paused) {
+    final province = selectedProvince;
+    if (province == null) return;
+    _state = setRecruitmentPaused(_state, playerId, province.id, paused);
+    notifyListeners();
+  }
+
   /// Halts the selected army where it is, if it is ours.
   void stopSelected() {
     final army = selectedArmy;

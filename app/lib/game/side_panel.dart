@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show listEquals; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart';
+import 'city_orders.dart';
 import 'events_list.dart';
 import 'game_controller.dart';
 
@@ -124,6 +125,10 @@ class SidePanel extends StatelessWidget {
                         label: 'Raise',
                         onPick: game.raiseArmyFromSelected,
                       ),
+                    ],
+                    if (province != null && _isOurs(province.id)) ...[
+                      const SizedBox(height: 16),
+                      CityOrders(game: game, provinceId: province.id),
                     ],
                     if (ourArmy) ...[
                       const SizedBox(height: 16),

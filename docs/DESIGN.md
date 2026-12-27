@@ -222,7 +222,14 @@ economy (see Open questions).
 - Built so far (engine): the rules (`rules/buildings.dart`: `orderBuild`,
   `buildProblem`, constructions finished in `advance`, damage on capture),
   every building's effect, and `setRecruitmentPaused`. A captured city
-  doesn't recruit until its office is repaired. Next: the city panel.
+  doesn't recruit until its office is repaired.
+- **City panel** (one of your cities selected): a Recruitment switch (with
+  an office), and a BUILD list of every building not working, each with
+  its cost and time ("5k money · 20k materials · 2d") and a Build (or
+  Repair) button, disabled with the reason as tooltip. The details show
+  "Buildings: Recruitment office, Fortress (damaged)" and "Building: Farm,
+  ready in 1d 4h".
+- Next: bots build too.
 - *Later*: **ports** (with sea movement) and **industry** (to build
   cannons, tanks and other unit types), levels.
 

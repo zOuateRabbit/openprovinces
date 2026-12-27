@@ -1,5 +1,7 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:engine/engine.dart' show Point;
+import 'package:engine/engine.dart'
+    show Building, Point, Resource, buildProblem;
+import 'package:material_ui/material_ui.dart' show ListTile;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/main.dart';
@@ -67,6 +69,34 @@ void main() {
     await tester.pump();
     expect(find.text('Stop'), findsNothing);
     expect(find.text('Stopped on the road'), findsOneWidget);
+  });
+
+  testWidgets('build a recruitment office in Northwood from the panel', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    game.togglePause(); // no story time passes during the test
+    game.clickOn(province: game.map.province('B'));
+    await tester.pump();
+    final money = game.state.stockOf('p1', Resource.money);
+
+    final row = find.widgetWithText(ListTile, 'Recruitment office');
+    final build = find.descendant(of: row, matching: find.text('Build'));
+    await tester.ensureVisible(build);
+    await tester.tap(build);
+    await tester.pump();
+
+    expect(game.state.stockOf('p1', Resource.money), money - 5000);
+    expect(
+      find.text('Building: Recruitment office, ready in 1d 0h'),
+      findsOneWidget,
+    );
+    // Busy now: the other buttons are disabled.
+    expect(
+      buildProblem(game.state, 'p1', 'B', Building.farm),
+      'Already building',
+    );
   });
 
   group('dragging an army', () {

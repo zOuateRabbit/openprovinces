@@ -46,6 +46,24 @@ class DetailLines extends StatelessWidget {
     return 'Garrison: ${[for (final MapEntry(key: type, value: n) in garrison.entries) '${formatMen(n)} $type'].join(', ')}';
   }
 
+  /// "Buildings: Recruitment office, Fortress (damaged)" or "Buildings:
+  /// none", then "Building: Farm, ready in 1d 4h" if it is building one.
+  List<String> _buildingLines(MapProvince p) {
+    final province = state.provinces[p.id]!;
+    final names = [
+      for (final b in Building.values)
+        if (province.buildings.contains(b))
+          '${buildingNames[b]}${province.damaged.contains(b) ? ' (damaged)' : ''}',
+    ];
+    final c = province.construction;
+    return [
+      'Buildings: ${names.isEmpty ? 'none' : names.join(', ')}',
+      if (c != null)
+        '${c.repair ? 'Repairing' : 'Building'}: ${buildingNames[c.building]}, '
+            'ready in ${formatDuration(c.readyAt.difference(state.gameTime))}',
+    ];
+  }
+
   /// "Battle: 1d 14h", then one line per side, or nothing if no battle.
   List<String> _battleLines(Battle? battle) {
     if (battle == null) return const [];
@@ -103,7 +121,9 @@ class DetailLines extends StatelessWidget {
         'Terrain: ${p.terrain.name}',
         _garrisonLine(p),
         'Recruits: ${_number(recruitsPerDay(state, map, p.id))}/day '
-            '(base ${_number(p.baseRecruitment)})',
+            '(base ${_number(p.baseRecruitment)})'
+            '${state.provinces[p.id]!.recruitmentPaused ? ', paused' : ''}',
+        ..._buildingLines(p),
         ..._battleLines(battleIn(state, p.id)),
       ],
       Road r => [

@@ -202,6 +202,46 @@ void main() {
     expect(find.text('Owner: Westmark'), findsOneWidget);
     expect(find.text('Morale: 100'), findsOneWidget);
     expect(find.textContaining('Rebellion'), findsNothing);
+    expect(find.text('Buildings: Recruitment office'), findsOneWidget);
+  });
+
+  testWidgets('buildings: damaged ones, and what is being built', (
+    tester,
+  ) async {
+    final start = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+    );
+    final state = orderBuild(
+      start.copyWith(
+        provinces: {
+          ...start.provinces,
+          'A': start.provinces['A']!.copyWith(
+            buildings: {Building.recruitmentOffice, Building.fortress},
+            damaged: {Building.fortress},
+          ),
+        },
+      ),
+      'p1',
+      'A',
+      Building.farm,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailLines(map: map, state: state, item: map.province('A')),
+        ),
+      ),
+    );
+    expect(
+      find.text('Buildings: Recruitment office, Fortress (damaged)'),
+      findsOneWidget,
+    );
+    expect(find.text('Building: Farm, ready in 1d 0h'), findsOneWidget);
   });
 
   testWidgets('a city in battle shows how long, and each side', (tester) async {
