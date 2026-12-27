@@ -192,8 +192,10 @@ economy (see Open questions).
   army of that nation, wherever it is; resting in a city (+10) at best
   makes up for it.
 - Built: stocks and production (`GameState.stocks`, `rules/economy.dart`),
-  food upkeep (`rules/upkeep.dart`). Still open: which buildings and what
-  they cost.
+  food upkeep (`rules/upkeep.dart`), and a **resource bar** under the map:
+  each stock and its change per day ("Food 59.4k +9.8k/day", food net of
+  what the armies eat), in red when falling. Still open: which buildings
+  and what they cost.
 
 ## 6. Capture, morale and rebellion
 

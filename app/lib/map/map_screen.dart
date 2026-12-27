@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/clock_bar.dart';
 import '../game/game_controller.dart';
+import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
 import 'map_loader.dart';
 import 'map_view.dart';
@@ -74,10 +75,18 @@ class _MapScreenState extends State<MapScreen>
         (null, _) => const Center(child: CircularProgressIndicator()),
         (final GameController g, _) => ListenableBuilder(
           listenable: g, // rebuild the map and panel on every change
-          builder: (context, _) => Row(
+          builder: (context, _) => Column(
             children: [
-              Expanded(child: MapView(game: g)), // the map takes the rest
-              SidePanel(game: g),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(child: MapView(game: g)), // the map takes the rest
+                    SidePanel(game: g),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              ResourceBar(game: g), // the national stocks, under it all
             ],
           ),
         ),

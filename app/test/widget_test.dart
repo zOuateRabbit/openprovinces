@@ -25,6 +25,9 @@ void main() {
     expect(find.text('OpenProvinces'), findsOneWidget);
     expect(find.byType(MapView), findsOneWidget);
     expect(find.text('1 June 1914, 00:00'), findsOneWidget); // the clock
+    // The resource bar: Westmark and Northwood make 19.8k food a day, its
+    // army eats 10k; the stock starts with 3 days of production.
+    expect(find.text('Food 59.4k +9.8k/day'), findsOneWidget);
   });
 
   testWidgets('select an army, send it, stop it', (tester) async {
