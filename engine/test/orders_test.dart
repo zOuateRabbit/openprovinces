@@ -165,4 +165,69 @@ void main() {
       expect(daysToArrive(westArmy(game()), map), 0);
     });
   });
+
+  group('orderMoveTo: a spot on a road', () {
+    test('through Midvale, then 10 km along r7, where it stops', () {
+      final ordered = orderMoveTo(game(), map, 'p1', 'army-1', 'r7', 10);
+      final army = westArmy(ordered);
+      expect(army.roadId, 'r2');
+      expect(army.path, ['r7']);
+      expect(army.stopKm, 10);
+      expect(daysToArrive(army, map), closeTo(60 / 25, 1e-9)); // 50 + 10 km
+      final after = advance(ordered, map, const Duration(days: 3));
+      final stopped = westArmy(after);
+      expect(stopped.roadId, 'r7');
+      expect(stopped.provinceId, 'C');
+      expect(stopped.progress, closeTo(10 / 50, 1e-9));
+      expect(stopped.moving, isFalse);
+      expect(stopped.stopKm, isNull); // arrived
+    });
+
+    test('enters the road by its quicker end', () {
+      // r3 runs from Westmark (A) to Southfen (D), about 70.7 km, at half
+      // speed. 65 km from A is quicker through Midvale and Southfen
+      // (100 + 2 × 5.7 km) than straight along it (2 × 65 km).
+      final r3 = map.road('r3');
+      final ordered = orderMoveTo(game(), map, 'p1', 'army-1', 'r3', 65);
+      expect(westArmy(ordered).roadId, 'r2');
+      expect(westArmy(ordered).path, ['r5', 'r3']);
+      final after = advance(ordered, map, const Duration(days: 10));
+      final stopped = westArmy(after);
+      expect(stopped.roadId, 'r3');
+      expect(stopped.provinceId, 'D'); // came in from Southfen
+      expect(stopped.progress, closeTo(1 - 65 / r3.length, 1e-9));
+    });
+
+    test('already on the road: straight there, turning back if needed', () {
+      final state = onRoad(game(), 'C', 'r7', 0.5); // 25 km, toward E
+      final ahead = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 40));
+      expect(ahead.provinceId, 'C');
+      expect(ahead.path, isEmpty);
+      expect(daysToArrive(ahead, map), closeTo(15 / 25, 1e-9));
+      final back = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 10));
+      expect(back.provinceId, 'E'); // turned back
+      expect(back.path, isEmpty);
+      expect(daysToArrive(back, map), closeTo(15 / 25, 1e-9));
+    });
+
+    test('halted by a battle on the way, it keeps its route and stop', () {
+      // Eastholm's army waits in Midvale, on the way.
+      var state = game();
+      state = state.copyWith(
+        armies: [state.armies[0], state.armies[1].enterCity('C')],
+      );
+      state = orderMoveTo(state, map, 'p1', 'army-1', 'r7', 10);
+      state = advance(state, map, const Duration(days: 2, hours: 1));
+      final halted = westArmy(state);
+      expect(halted.roadId, isNull); // fighting in Midvale
+      expect(halted.path, ['r7']);
+      expect(halted.stopKm, 10);
+    });
+
+    test('a move to a city drops the stop', () {
+      var state = orderMoveTo(game(), map, 'p1', 'army-1', 'r7', 10);
+      state = orderMove(state, map, 'p1', 'army-1', 'C');
+      expect(westArmy(state).stopKm, isNull);
+    });
+  });
 }

@@ -324,7 +324,7 @@ GameState _afterLosses(
       final path = _retreatPath(next, map, a);
       retreating = path == null
           ? null
-          : a.startRoad(path.first, path.sublist(1));
+          : a.startRoad(path.first, path.sublist(1)).withStop(null);
     }
     next = next.copyWith(
       armies: [
@@ -388,12 +388,14 @@ GameState _withBattle(GameState state, Battle battle) => state.copyWith(
 
 /// [army] turned back on its road, toward the city it came from: out of
 /// its battle, its route dropped.
-Army _turnBack(Army army, GameMap map) => army.copyWith(
-  provinceId: map.road(army.roadId!).otherEnd(army.provinceId),
-  progress: 1 - army.progress,
-  path: const [],
-  moving: true,
-);
+Army _turnBack(Army army, GameMap map) => army
+    .copyWith(
+      provinceId: map.road(army.roadId!).otherEnd(army.provinceId),
+      progress: 1 - army.progress,
+      path: const [],
+      moving: true,
+    )
+    .withStop(null);
 
 /// [state] after road [battle] ended: the armies it stopped on their way,
 /// still standing there, march on.

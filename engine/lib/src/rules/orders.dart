@@ -4,6 +4,7 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
+import 'movement.dart';
 import 'pathfinding.dart';
 
 /// [state] with army [armyId] sent to province [destination] along the
@@ -17,20 +18,70 @@ GameState orderMove(
   String destination,
 ) {
   final army = _ownArmy(state, playerId, armyId);
-  var routed = _route(army, map, destination);
+  final routed = _route(army, map, destination);
   if (routed == null) return state;
-  // Leaving a battle by order costs morale.
-  if (battleOf(state, army) != null && routed.moving) {
-    routed = routed.copyWith(morale: max(0.0, routed.morale - pullOutMorale));
-  }
-  return _replace(state, routed);
+  return _replace(state, _pullOut(state, army, routed.withStop(null)));
 }
+
+/// [state] with army [armyId] sent to [km] along road [roadId] (in km from
+/// its provinceA end), where it stops: by the fastest way, entering the
+/// road from whichever end is quicker (or straight along it, if it is
+/// already on it). Only the army's owner, [playerId], may order it. If no
+/// route exists, [state] comes back unchanged.
+GameState orderMoveTo(
+  GameState state,
+  GameMap map,
+  String playerId,
+  String armyId,
+  String roadId,
+  double km,
+) {
+  final army = _ownArmy(state, playerId, armyId);
+  final road = map.road(roadId);
+  final stopKm = km.clamp(0.0, road.length);
+  Army? best;
+  var bestDays = double.infinity;
+  for (final end in [road.provinceA, road.provinceB]) {
+    final routed = _route(army, map, end);
+    if (routed == null) continue;
+    final Army candidate;
+    if (routed.roadId == roadId && routed.path.isEmpty) {
+      // Already on that road, heading for [end]: the stop must be ahead.
+      candidate = routed.copyWith(moving: true).withStop(stopKm);
+      if (stopProgress(candidate, map) < routed.progress) continue;
+    } else if (routed.roadId == null) {
+      // Standing in [end]'s city: straight onto the road.
+      candidate = routed.startRoad(roadId, const []).withStop(stopKm);
+    } else {
+      candidate = routed
+          .copyWith(path: [...routed.path, roadId])
+          .withStop(stopKm);
+    }
+    final days = daysToArrive(candidate, map);
+    if (days < bestDays) {
+      best = candidate;
+      bestDays = days;
+    }
+  }
+  if (best == null) return state;
+  return _replace(state, _pullOut(state, army, best));
+}
+
+/// [routed], [army] with its new order, with the morale cost of leaving a
+/// battle if it was fighting one and now marches off.
+Army _pullOut(GameState state, Army army, Army routed) =>
+    battleOf(state, army) != null && routed.moving
+    ? routed.copyWith(morale: max(0.0, routed.morale - pullOutMorale))
+    : routed;
 
 /// [state] with army [armyId] halted where it is on its road.
 GameState orderStop(GameState state, String playerId, String armyId) {
   final army = _ownArmy(state, playerId, armyId);
   if (!army.moving) return state;
-  return _replace(state, army.copyWith(moving: false, path: const []));
+  return _replace(
+    state,
+    army.copyWith(moving: false, path: const []).withStop(null),
+  );
 }
 
 /// [army] on its way to [destination], or null if there is no route.

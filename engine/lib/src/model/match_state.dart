@@ -64,6 +64,10 @@ class Army {
   final List<String> path; // roads still to take after roadId
   final bool moving; // false = in a city, or stopped on the road
 
+  /// Where it stops on the last road of its route, in km from that road's
+  /// provinceA end; null = at the road's end, in the city.
+  final double? stopKm;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -77,6 +81,7 @@ class Army {
     this.progress = 0,
     List<String> path = const [],
     this.moving = false,
+    this.stopKm,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path);
 
@@ -103,9 +108,27 @@ class Army {
     progress: progress ?? this.progress,
     path: path ?? this.path,
     moving: moving ?? this.moving,
+    stopKm: stopKm,
+  );
+
+  /// This army stopping at [km] on the last road of its route (null: at its
+  /// end, in the city).
+  Army withStop(double? km) => Army(
+    id: id,
+    name: name,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+    roadId: roadId,
+    progress: progress,
+    path: path,
+    moving: moving,
+    stopKm: km,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
+  /// (Its stop is kept, for a route it resumes after a battle.)
   Army enterCity(String provinceId) => Army(
     id: id,
     name: name,
@@ -113,6 +136,7 @@ class Army {
     units: units,
     morale: morale,
     provinceId: provinceId,
+    stopKm: stopKm,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -127,6 +151,7 @@ class Army {
     roadId: roadId,
     path: path,
     moving: true,
+    stopKm: stopKm,
   );
 }
 

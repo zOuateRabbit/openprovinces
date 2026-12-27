@@ -4,7 +4,6 @@ import '../model/match_state.dart';
 import 'battle.dart';
 import 'capture.dart';
 import 'movement.dart';
-import 'pathfinding.dart';
 import 'recruitment.dart';
 import 'road_meetings.dart';
 
@@ -73,12 +72,20 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
 }
 
 /// [state] with [before] (the army as it was before marching) stopped in
-/// [provinceId]'s city, still holding the route to where it was going.
+/// [provinceId]'s city, still holding the rest of its route (and its stop
+/// on the last road).
 GameState _halt(GameState state, GameMap map, Army before, String provinceId) {
-  final destination = destinationOf(before, map);
+  // Its roads, walked from where it was until the city it stops in.
+  final roads = [before.roadId!, ...before.path];
+  var at = before.provinceId;
+  var taken = 0;
+  while (at != provinceId) {
+    at = map.road(roads[taken]).otherEnd(at);
+    taken++;
+  }
   final halted = before
       .enterCity(provinceId)
-      .copyWith(path: findPath(map, provinceId, destination) ?? const []);
+      .copyWith(path: roads.sublist(taken));
   return state.copyWith(
     armies: [for (final a in state.armies) a.id == before.id ? halted : a],
   );

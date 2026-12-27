@@ -40,7 +40,7 @@ GameState meetOnRoads(GameState state, GameMap map, Duration elapsed) {
     for (final (i, a) in free.indexed) {
       for (final b in free.skip(i + 1)) {
         if (a.roadId != b.roadId || a.ownerId == b.ownerId) continue;
-        final t = _meetingIn(a, b, map.road(a.roadId!), days);
+        final t = _meetingIn(a, b, map, days);
         if (t != null && (first == null || t < first.inDays)) {
           first = (a: a, b: b, inDays: t);
         }
@@ -51,10 +51,11 @@ GameState meetOnRoads(GameState state, GameMap map, Duration elapsed) {
   }
 }
 
-/// In how many story days enemies [a] and [b], on [road], come within
-/// reach of each other, if it is within [days]; null if they don't. Each
-/// marches at a steady speed until it reaches its road's end.
-double? _meetingIn(Army a, Army b, Road road, double days) {
+/// In how many story days enemies [a] and [b] come within
+/// reach of each other on their road, if it is within [days]; null if they
+/// don't. Each marches at a steady speed until it leaves the road or stops.
+double? _meetingIn(Army a, Army b, GameMap map, double days) {
+  final road = map.road(a.roadId!);
   final reach =
       roadReachKm(troopCount(a.units)) + roadReachKm(troopCount(b.units));
   final gap = _kmFromA(b, road) - _kmFromA(a, road);
@@ -65,7 +66,7 @@ double? _meetingIn(Army a, Army b, Road road, double days) {
   if (closing == 0) return null;
   // When the gap is down to the reach, on whichever side it is.
   final t = ((gap > 0 ? reach : -reach) - gap) / closing;
-  final limit = [days, _daysToEnd(a, road), _daysToEnd(b, road)].reduce(min);
+  final limit = [days, daysOnRoad(a, map), daysOnRoad(b, map)].reduce(min);
   return t > 0 && t <= limit ? t : null;
 }
 
@@ -81,12 +82,6 @@ double _kmPerDay(Army army, Road road) {
   final speed = armySpeed(army) * road.quality;
   return army.provinceId == road.provinceA ? speed : -speed;
 }
-
-/// Story days until [army] reaches its road's end; infinity if it isn't
-/// moving.
-double _daysToEnd(Army army, Road road) => army.moving
-    ? (1 - army.progress) * road.length / (armySpeed(army) * road.quality)
-    : double.infinity;
 
 /// [state] with [a] and [b] meeting [inDays] story days from now: both
 /// moved on to that moment and stopped, and a battle started between them.

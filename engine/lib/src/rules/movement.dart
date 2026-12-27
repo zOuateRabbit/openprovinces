@@ -35,13 +35,45 @@ String destinationOf(Army army, GameMap map) {
   return at;
 }
 
-/// Story days until [army] reaches the end of its path; 0 if not moving.
+/// Where [army] stops on the last road of its route, as progress from the
+/// end it enters that road by (0–1): 1 = the far end's city, when it has
+/// no stop. For an army in a city with no route, 1.
+double stopProgress(Army army, GameMap map) {
+  final stopKm = army.stopKm;
+  if (stopKm == null) return 1;
+  final roads = [?army.roadId, ...army.path];
+  if (roads.isEmpty) return 1;
+  // The province it enters its last road from.
+  var at = army.provinceId;
+  for (final id in roads.take(roads.length - 1)) {
+    at = map.road(id).otherEnd(at);
+  }
+  final last = map.road(roads.last);
+  final km = stopKm.clamp(0.0, last.length);
+  return at == last.provinceA ? km / last.length : 1 - km / last.length;
+}
+
+/// Story days until [army] leaves its road, or stops on it; infinity if it
+/// isn't moving.
+double daysOnRoad(Army army, GameMap map) {
+  if (!army.moving) return double.infinity;
+  final road = map.road(army.roadId!);
+  final until = army.path.isEmpty ? stopProgress(army, map) : 1.0;
+  final km = (until - army.progress) * road.length;
+  return km / (armySpeed(army) * road.quality);
+}
+
+/// Story days until [army] reaches the end of its path (or its stop on the
+/// last road); 0 if not moving.
 double daysToArrive(Army army, GameMap map) {
   if (!army.moving) return 0;
   final road = map.road(army.roadId!);
-  final cost =
+  var cost =
       (1 - army.progress) * road.length / road.quality +
       pathCost(map, army.path);
+  // The part of its last road it won't walk.
+  final last = map.road(army.path.isEmpty ? road.id : army.path.last);
+  cost -= (1 - stopProgress(army, map)) * last.length / last.quality;
   return cost / armySpeed(army); // (km / quality) / (km/day) = days
 }
 
@@ -64,6 +96,19 @@ double daysToArrive(Army army, GameMap map) {
   while (army.moving && days > 0) {
     final road = map.road(army.roadId!);
     final kmPerDay = armySpeed(army) * road.quality;
+
+    // Its last road, with a stop on it: halt there.
+    if (army.path.isEmpty && army.stopKm != null) {
+      final stop = stopProgress(army, map);
+      final daysToStop = (stop - army.progress) * road.length / kmPerDay;
+      if (days < daysToStop) {
+        final progress = army.progress + days * kmPerDay / road.length;
+        return (army: army.copyWith(progress: progress), entered: entered);
+      }
+      final stopped = army.copyWith(progress: stop, moving: false);
+      return (army: stopped.withStop(null), entered: entered);
+    }
+
     final daysToEnd = (1 - army.progress) * road.length / kmPerDay;
 
     if (days < daysToEnd) {
@@ -88,6 +133,8 @@ double daysToArrive(Army army, GameMap map) {
         );
       }
       army = army.startRoad(next.id, rest.sublist(1));
+    } else {
+      army = army.withStop(null); // arrived: its route is done
     }
   }
   return (army: army, entered: entered);
