@@ -20,10 +20,23 @@ class DetailLines extends StatelessWidget {
   String _playerName(String id) =>
       state.players.firstWhere((p) => p.id == id).name;
 
-  /// "Owner: Westmark", or "Neutral".
+  /// "Owner: Westmark", "Owner: Westmark (conquered)", or "Neutral".
   String _ownerLine(MapProvince p) {
-    final ownerId = state.provinces[p.id]?.ownerId;
-    return ownerId == null ? 'Neutral' : 'Owner: ${_playerName(ownerId)}';
+    final province = state.provinces[p.id]!;
+    final ownerId = province.ownerId;
+    if (ownerId == null) return 'Neutral';
+    final conquered = province.isHome ? '' : ' (conquered)';
+    return 'Owner: ${_playerName(ownerId)}$conquered';
+  }
+
+  /// "Morale: 20, rising to 70", or "Morale: 100" when it is at its target
+  /// (or neutral: it doesn't move).
+  String _moraleLine(MapProvince p) {
+    final morale = state.provinces[p.id]!.morale.round();
+    final target = targetMorale(state, map, p.id)?.round();
+    if (target == null || target == morale) return 'Morale: $morale';
+    final way = target > morale ? 'rising' : 'falling';
+    return 'Morale: $morale, $way to $target';
   }
 
   /// "Garrison: 10k infantry", or "Garrison: none".
@@ -84,7 +97,9 @@ class DetailLines extends StatelessWidget {
       MapProvince p => [
         p.isCapital ? '${p.name} (capital)' : p.name,
         _ownerLine(p),
-        'Morale: ${state.provinces[p.id]!.morale.round()}',
+        _moraleLine(p),
+        if (rebelChance(state, p.id) case final risk when risk > 0)
+          'Rebellion risk: ${(risk * 100).round()} % a day',
         'Terrain: ${p.terrain.name}',
         _garrisonLine(p),
         'Recruits: ${_number(recruitsPerDay(state, map, p.id))}/day '

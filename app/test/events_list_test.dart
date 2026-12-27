@@ -50,6 +50,17 @@ void main() {
     );
   });
 
+  test('eventText: a rebellion, back to its owner or free', () {
+    expect(
+      text(ProvinceRebelled(noon, 'D', 'p1', 'p2')),
+      'Southfen rebelled against Westmark, back to Eastholm',
+    );
+    expect(
+      text(ProvinceRebelled(noon, 'C', 'p1', null)),
+      'Midvale rebelled against Westmark and is free',
+    );
+  });
+
   test('eventText: one line per kind of event', () {
     expect(
       text(BattleStarted(noon, 'C', ['p1', 'p2'])),

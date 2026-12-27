@@ -189,6 +189,8 @@ economy (see Open questions).
   Westmark, back to Eastholm". (Later: rebel armies, independence.)
   - No rebellion while one of the owner's armies stands in the city, while a
     battle is fought in it, or in a home province.
+- The province panel shows "Owner: Westmark (conquered)", "Morale: 20,
+  rising to 70" and, when there is one, "Rebellion risk: 10 % a day".
 
 ## 7. Combat
 

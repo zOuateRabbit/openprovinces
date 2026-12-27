@@ -149,6 +149,61 @@ void main() {
     expect(find.textContaining('2nd Army: '), findsOneWidget);
   });
 
+  testWidgets('a conquered city shows its morale trend and rebellion risk', (
+    tester,
+  ) async {
+    // Westmark has taken Midvale (morale 20); Eastholm's army has gone.
+    final start = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+      extraOwners: {'B': 'p1', 'D': 'p2'},
+    );
+    final state = start.copyWith(
+      armies: [start.armies[0]],
+      provinces: {
+        ...start.provinces,
+        'C': ProvinceState(ownerId: 'p1', morale: 20),
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailLines(map: map, state: state, item: map.province('C')),
+        ),
+      ),
+    );
+    expect(find.text('Owner: Westmark (conquered)'), findsOneWidget);
+    expect(find.text('Morale: 20, rising to 70'), findsOneWidget);
+    expect(find.text('Rebellion risk: 10 % a day'), findsOneWidget);
+  });
+
+  testWidgets('a home city at its target: morale only, no risk', (
+    tester,
+  ) async {
+    final state = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailLines(map: map, state: state, item: map.province('A')),
+        ),
+      ),
+    );
+    expect(find.text('Owner: Westmark'), findsOneWidget);
+    expect(find.text('Morale: 100'), findsOneWidget);
+    expect(find.textContaining('Rebellion'), findsNothing);
+  });
+
   testWidgets('a city in battle shows how long, and each side', (tester) async {
     final state = battleInMidvale();
     await tester.pumpWidget(
