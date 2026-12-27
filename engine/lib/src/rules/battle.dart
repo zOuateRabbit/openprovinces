@@ -22,6 +22,7 @@ const terrainBonus = {
 const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 × x morale
 const breakMorale = 25.0; // below this an army breaks and leaves
 const pullOutMorale = 10.0; // the cost of leaving a battle by order
+const roadBonus = 1.1; // on a road, for the owner of the nearer province
 
 /// One body of troops in a battle: the city's garrison (armyId null) or an
 /// army.
@@ -64,7 +65,10 @@ Set<String> sidesIn(GameState state, String provinceId) {
 /// [state] with a battle in every city that holds two or more sides and has
 /// none yet. Its first hour is planned at once.
 GameState startBattles(GameState state) {
-  final fighting = {for (final b in state.battles) b.provinceId};
+  final fighting = {
+    for (final b in state.battles)
+      if (b.roadId == null) b.provinceId,
+  };
   final now = state.gameTime;
   final started = [
     for (final provinceId in state.provinces.keys)
@@ -74,7 +78,7 @@ GameState startBattles(GameState state) {
           provinceId: provinceId,
           startedAt: now,
           nextStepAt: now,
-          dayEndsAt: _nextMidnight(now),
+          dayEndsAt: nextMidnight(now),
         ),
   ];
   if (started.isEmpty) return state;
@@ -85,7 +89,7 @@ GameState startBattles(GameState state) {
 }
 
 /// The story midnight after [time] (UTC).
-DateTime _nextMidnight(DateTime time) =>
+DateTime nextMidnight(DateTime time) =>
     DateTime.utc(time.year, time.month, time.day + 1);
 
 /// [state] with every battle fought up to the current story time: losses
@@ -94,17 +98,17 @@ DateTime _nextMidnight(DateTime time) =>
 GameState fightBattles(GameState state, GameMap map) {
   var next = state;
   final now = state.gameTime;
-  for (final provinceId in [for (final b in state.battles) b.provinceId]) {
+  for (final id in [for (final b in state.battles) b.id]) {
     while (true) {
-      final battle = battleIn(next, provinceId);
+      final battle = _battleById(next, id);
       if (battle == null) break; // over
       // The next moment that matters: the end of this hour, a midnight, or
       // now, whichever comes first.
       var t = battle.nextStepAt.isBefore(now) ? battle.nextStepAt : now;
       if (battle.dayEndsAt.isBefore(t)) t = battle.dayEndsAt;
       next = _lossesUntil(next, battle, t);
-      next = _afterLosses(next, map, provinceId, t);
-      final after = battleIn(next, provinceId);
+      next = _afterLosses(next, map, id, t);
+      final after = _battleById(next, id);
       if (after == null) break; // over
       if (!after.dayEndsAt.isAfter(t)) {
         next = _endDay(next, after);
@@ -124,7 +128,7 @@ GameState _endDay(GameState state, Battle battle) =>
       state,
       battle.copyWith(
         day: battle.day + 1,
-        dayEndsAt: _nextMidnight(battle.dayEndsAt),
+        dayEndsAt: nextMidnight(battle.dayEndsAt),
         lossesToday: const {},
       ),
     ).withEvents([
@@ -140,9 +144,9 @@ GameState _endDay(GameState state, Battle battle) =>
 /// what each troop will lose over the hour, taken off gradually by
 /// [_lossesUntil].
 GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
-  final id = battle.provinceId;
-  final owner = state.provinces[id]!.ownerId;
-  final troops = _troopsIn(state, id);
+  final id = battle.id;
+  final owner = state.provinces[battle.provinceId]!.ownerId;
+  final troops = _troopsIn(state, battle);
   final sides = {for (final t in troops) t.ownerId};
   final menOf = {
     for (final s in sides)
@@ -158,9 +162,12 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
     final strength = troops
         .where((t) => t.ownerId == side)
         .fold(0.0, (s, t) => s + t.men * t.morale / 100);
-    final bonus = side == owner
-        ? cityBonus * terrainBonus[map.province(id).terrain]!
-        : 1.0;
+    // The defender: the city's owner, or on a road the nearer province's.
+    final bonus = side != owner
+        ? 1.0
+        : battle.roadId != null
+        ? roadBonus
+        : cityBonus * terrainBonus[map.province(battle.provinceId).terrain]!;
     final roll = luck(
       state.randomSeed,
       '$id|${t.microsecondsSinceEpoch}|$side',
@@ -252,7 +259,7 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
     }
 
     final army = next.armies
-        .where((a) => a.id == key && a.roadId == null && a.provinceId == id)
+        .where((a) => a.id == key && _fights(a, battle))
         .firstOrNull;
     if (army == null) continue; // it left the battle
     final men = min(due, troopCount(army.units));
@@ -286,33 +293,39 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
   ).withEvents(events);
 }
 
-/// [state] after the losses up to story time [t] in [provinceId]'s battle:
+/// [state] after the losses up to story time [t] in battle [battleId]:
 /// broken armies leave (retreat, or surrender if they have nowhere to go),
 /// the battle ends if one side is left, and a new plan is due at once if
 /// the troops changed (an army gone, broken, arrived or pulled out).
 GameState _afterLosses(
   GameState state,
   GameMap map,
-  String provinceId,
+  String battleId,
   DateTime t,
 ) {
-  final id = provinceId;
+  final fought = _battleById(state, battleId)!;
+  final id = fought.provinceId; // where events say it happened
   var next = state;
 
-  // 1. Armies whose morale broke leave the battle: they retreat to the
-  //    nearest province of their own, or surrender if they have none.
+  // 1. Armies whose morale broke leave the battle. From a city they
+  //    retreat to the nearest province of their own, or surrender if they
+  //    have none; on a road they turn back the way they came.
   final events = <GameEvent>[];
   final surrendered = <String, int>{};
   final broken = [
     for (final a in next.armies)
-      if (a.roadId == null && a.provinceId == id && a.morale < breakMorale) a,
+      if (_fights(a, fought) && a.morale < breakMorale) a,
   ];
   for (final a in broken) {
-    final path = _retreatPath(next, map, a);
-    // On a road: out of the battle.
-    final retreating = path == null
-        ? null
-        : a.startRoad(path.first, path.sublist(1));
+    final Army? retreating;
+    if (fought.roadId != null) {
+      retreating = _turnBack(a, map);
+    } else {
+      final path = _retreatPath(next, map, a);
+      retreating = path == null
+          ? null
+          : a.startRoad(path.first, path.sublist(1));
+    }
     next = next.copyWith(
       armies: [
         for (final b in next.armies)
@@ -329,7 +342,7 @@ GameState _afterLosses(
       );
     }
   }
-  var battle = battleIn(next, id)!;
+  var battle = fought;
   if (surrendered.isNotEmpty) {
     // Surrendered men count as lost.
     battle = battle.copyWith(
@@ -341,22 +354,25 @@ GameState _afterLosses(
   next = next.withEvents(events);
 
   // 2. One side left (or none): the battle is over.
-  final sides = sidesIn(next, id);
+  final troops = _troopsIn(next, battle);
+  final sides = {for (final troop in troops) troop.ownerId};
   if (sides.length < 2) {
     next = next.withEvents([
       BattleEnded(t, id, sides.singleOrNull, battle.lossesTotal),
     ]);
-    next = _endBattle(next, id, t);
+    next = battle.roadId == null
+        ? _endBattle(next, id, t)
+        : _endRoadBattle(next, battle);
     return next.copyWith(
       battles: [
         for (final b in next.battles)
-          if (b.provinceId != id) b,
+          if (b.id != battleId) b,
       ],
     );
   }
 
   // 3. Not the troops the plan was made for: plan again now.
-  final keys = {for (final troop in _troopsIn(next, id)) _keyOf(troop)};
+  final keys = {for (final troop in troops) _keyOf(troop)};
   final planned = battle.plan.keys.toSet();
   final changed = keys.length != planned.length || !keys.containsAll(planned);
   if (battle.plan.isNotEmpty && changed) {
@@ -365,11 +381,29 @@ GameState _afterLosses(
   return next;
 }
 
-/// [state] with [battle] in place of the battle in the same city.
+/// [state] with [battle] in place of the battle with the same id.
 GameState _withBattle(GameState state, Battle battle) => state.copyWith(
-  battles: [
-    for (final b in state.battles)
-      b.provinceId == battle.provinceId ? battle : b,
+  battles: [for (final b in state.battles) b.id == battle.id ? battle : b],
+);
+
+/// [army] turned back on its road, toward the city it came from: out of
+/// its battle, its route dropped.
+Army _turnBack(Army army, GameMap map) => army.copyWith(
+  provinceId: map.road(army.roadId!).otherEnd(army.provinceId),
+  progress: 1 - army.progress,
+  path: const [],
+  moving: true,
+);
+
+/// [state] after road [battle] ended: the armies it stopped on their way,
+/// still standing there, march on.
+GameState _endRoadBattle(GameState state, Battle battle) => state.copyWith(
+  armies: [
+    for (final a in state.armies)
+      if (battle.haltedIds.contains(a.id) && _fights(a, battle))
+        a.copyWith(moving: true)
+      else
+        a,
   ],
 );
 
@@ -394,13 +428,37 @@ GameState _endBattle(GameState state, String provinceId, DateTime at) {
   );
 }
 
-/// The battle in [provinceId]'s city, or null.
+/// The battle in [provinceId]'s city, or null. (Not one on a road near it.)
 Battle? battleIn(GameState state, String provinceId) {
   for (final b in state.battles) {
-    if (b.provinceId == provinceId) return b;
+    if (b.roadId == null && b.provinceId == provinceId) return b;
   }
   return null;
 }
+
+/// The battle [army] is fighting in, in a city or on a road, or null.
+Battle? battleOf(GameState state, Army army) {
+  for (final b in state.battles) {
+    if (_fights(army, b)) return b;
+  }
+  return null;
+}
+
+/// The battle with id [id], or null.
+Battle? _battleById(GameState state, String id) {
+  for (final b in state.battles) {
+    if (b.id == id) return b;
+  }
+  return null;
+}
+
+/// Whether [army] fights in [battle]: it stands in the battle's city, or,
+/// on a road, it is one of the battle's armies still standing there.
+bool _fights(Army army, Battle battle) => battle.roadId == null
+    ? army.roadId == null && army.provinceId == battle.provinceId
+    : army.roadId == battle.roadId &&
+          !army.moving &&
+          battle.armyIds.contains(army.id);
 
 /// One side of a battle, as shown to players.
 typedef BattleSide = ({String playerId, int men, double morale, int lost});
@@ -409,7 +467,7 @@ typedef BattleSide = ({String playerId, int men, double morale, int lost});
 /// troops by their size; a garrison counts with its province's morale) and
 /// men lost since the battle began. The garrison's owner comes first.
 List<BattleSide> battleSides(GameState state, Battle battle) {
-  final troops = _troopsIn(state, battle.provinceId);
+  final troops = _troopsIn(state, battle);
   final players = {for (final t in troops) t.ownerId};
   return [
     for (final p in players) _side(p, troops, battle.lossesTotal[p] ?? 0),
@@ -424,17 +482,17 @@ BattleSide _side(String playerId, List<_Troop> troops, int lost) {
   return (playerId: playerId, men: men, morale: morale, lost: lost);
 }
 
-/// The troops fighting in [provinceId]'s city: its garrison first (if it has
-/// an owner and men), then the armies standing there, in list order.
-List<_Troop> _troopsIn(GameState state, String provinceId) {
-  final province = state.provinces[provinceId]!;
+/// The troops fighting in [battle]: in a city its garrison first (if it has
+/// an owner and men), then the armies fighting, in list order.
+List<_Troop> _troopsIn(GameState state, Battle battle) {
+  final province = state.provinces[battle.provinceId]!;
   final owner = province.ownerId;
   final garrison = troopCount(province.garrison);
   return [
-    if (owner != null && garrison > 0)
+    if (battle.roadId == null && owner != null && garrison > 0)
       (ownerId: owner, armyId: null, men: garrison, morale: province.morale),
     for (final a in state.armies)
-      if (a.roadId == null && a.provinceId == provinceId)
+      if (_fights(a, battle))
         (
           ownerId: a.ownerId,
           armyId: a.id,

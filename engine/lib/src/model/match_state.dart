@@ -149,11 +149,17 @@ class PlannedLoss {
       PlannedLoss(men: men, morale: morale, loss: loss, applied: applied);
 }
 
-/// A battle in a city: everything standing there fights, the city's
-/// garrison for its owner. (Road battles come later, step 9.3c.) Losses
-/// are planned hour by hour and taken off gradually within the hour.
+/// A battle, in a city or on a road. In a city everything standing there
+/// fights, the city's garrison for its owner. On a road the armies in
+/// [armyIds] fight, at [atKm] along the road, while they stand there.
+/// Losses are planned hour by hour and taken off gradually within the hour.
 class Battle {
-  final String provinceId;
+  final String id; // a city battle: its province's id
+  final String provinceId; // the city; on a road, the nearer end's province
+  final String? roadId; // null = in the city
+  final double atKm; // on a road: where, in km from its provinceA end
+  final List<String> armyIds; // on a road: the armies fighting
+  final List<String> haltedIds; // on a road: those that were marching
   final DateTime startedAt; // story time the battle began
   final DateTime nextStepAt; // story time the next hour's plan is due
   final DateTime? stepStartedAt; // when the current hour began (null: none)
@@ -165,18 +171,26 @@ class Battle {
   final int day; // 1 on the battle's first (story) day, then 2, 3...
   final DateTime dayEndsAt; // the story midnight of the daily recap
 
-  // Not `const`: the maps are copied into unmodifiable ones.
+  // Not `const`: the maps and lists are copied into unmodifiable ones.
   Battle({
+    String? id,
     required this.provinceId,
     required this.startedAt,
     required this.nextStepAt,
     required this.dayEndsAt,
+    this.roadId,
+    this.atKm = 0,
+    List<String> armyIds = const [],
+    List<String> haltedIds = const [],
     this.stepStartedAt,
     Map<String, PlannedLoss> plan = const {},
     this.day = 1,
     Map<String, int> lossesToday = const {},
     Map<String, int> lossesTotal = const {},
-  }) : plan = Map.unmodifiable(plan),
+  }) : id = id ?? provinceId,
+       armyIds = List.unmodifiable(armyIds),
+       haltedIds = List.unmodifiable(haltedIds),
+       plan = Map.unmodifiable(plan),
        lossesToday = Map.unmodifiable(lossesToday),
        lossesTotal = Map.unmodifiable(lossesTotal);
 
@@ -190,7 +204,12 @@ class Battle {
     Map<String, int>? lossesToday,
     Map<String, int>? lossesTotal,
   }) => Battle(
+    id: id,
     provinceId: provinceId,
+    roadId: roadId,
+    atKm: atKm,
+    armyIds: armyIds,
+    haltedIds: haltedIds,
     startedAt: startedAt,
     nextStepAt: nextStepAt ?? this.nextStepAt,
     stepStartedAt: stepStartedAt ?? this.stepStartedAt,

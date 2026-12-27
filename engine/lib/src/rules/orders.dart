@@ -20,16 +20,11 @@ GameState orderMove(
   var routed = _route(army, map, destination);
   if (routed == null) return state;
   // Leaving a battle by order costs morale.
-  if (_inBattle(state, army) && routed.roadId != null) {
+  if (battleOf(state, army) != null && routed.moving) {
     routed = routed.copyWith(morale: max(0.0, routed.morale - pullOutMorale));
   }
   return _replace(state, routed);
 }
-
-/// Whether [army] stands in a city where a battle is going on.
-bool _inBattle(GameState state, Army army) =>
-    army.roadId == null &&
-    state.battles.any((b) => b.provinceId == army.provinceId);
 
 /// [state] with army [armyId] halted where it is on its road.
 GameState orderStop(GameState state, String playerId, String armyId) {

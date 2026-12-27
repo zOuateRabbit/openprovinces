@@ -218,22 +218,30 @@ economy (see Open questions).
   met; its steps then run at their exact story times. Exact event order
   within one advance (needed on the server at high speed) comes later.
 
-**On a road** (later, step 9.3c):
+**On a road** (step 9.3c; meeting and fighting built, joining and map
+display next):
 
-- When **enemy armies meet on a road**: at each advance, every army on a
-  road gets **x;y coordinates**, computed from its progress along the
-  road's points. Two armies at war whose coordinates are within a
-  **radius** (an engine parameter) stop and fight there, moving or stopped.
-  The engine works out *when* they came within the radius, not only whether
-  they are at the end of the advance: at high speed, two armies could
-  otherwise pass each other between two advances. To keep that exact, an
-  advance is worked out in **slices of at most 1 story hour** (built).
+- Every army has a **reach** along roads: 0.5 + log10(1 + men / 1000) km
+  *(placeholder)*: 1k men 0.8 km, 10k 1.5 km, 100k 2.5 km. Two **enemy
+  armies on the same road meet** when they are no further apart (in km
+  along the road) than their reaches added up, moving or standing.
+- The engine works out the **exact moment** they come within reach, not
+  only whether they are at the end of the advance; an advance is worked
+  out in **slices of at most 1 story hour** (built), so armies can't pass
+  each other unseen. Both stop where they were at that moment, the battle
+  starts then, **halfway between them**, and fights like a city battle.
+  MVP: an army that enters a road during a slice is only checked from the
+  next slice (up to 1 story hour late).
+- Armies already within reach meet at once, unless moving apart (pulled
+  out, turned back). Broken armies (morale under 25) meet no one.
 - The **owner of the nearer province** (the road's end closer to the
   battle) gets a ×1.1 bonus *(placeholder)*; no city or terrain bonus on
-  roads for now.
+  roads for now. Events name that province.
+- A **broken** army **turns back the way it came**, toward the city it
+  left. When the battle ends, the armies it stopped on their way **march
+  on** along their route; armies that were standing stay.
 - Any army reaching a road battle's spot on that road (friend or enemy)
-  **stops and joins** it. The winner carries on along its route; a broken
-  army retreats either way along the road, toward its nearest own city.
+  **stops and joins** it (next).
 
 **Later**:
 

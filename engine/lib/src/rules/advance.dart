@@ -6,6 +6,7 @@ import 'capture.dart';
 import 'movement.dart';
 import 'pathfinding.dart';
 import 'recruitment.dart';
+import 'road_meetings.dart';
 
 /// The longest slice of story time [advance] handles in one go. A long
 /// advance (a big frame at high speed, a server catching up) is cut into
@@ -37,10 +38,14 @@ GameState advance(GameState state, GameMap map, Duration elapsed) {
 
 /// One slice of [advance]: [elapsed] is at most [maxSlice].
 GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
+  // 0. Enemy armies that will meet on a road during the slice stop where
+  //    they meet, and their battle starts at that moment.
+  final before = meetOnRoads(state, map, elapsed);
+
   // 1. Every army marches.
-  final moves = [for (final a in state.armies) advanceArmy(a, map, elapsed)];
-  var next = state.copyWith(
-    gameTime: state.gameTime.add(elapsed),
+  final moves = [for (final a in before.armies) advanceArmy(a, map, elapsed)];
+  var next = before.copyWith(
+    gameTime: before.gameTime.add(elapsed),
     armies: [for (final m in moves) m.army],
   );
 
@@ -51,7 +56,7 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   for (final (i, m) in moves.indexed) {
     for (final provinceId in m.entered) {
       if (hasEnemiesIn(next, provinceId, m.army.ownerId)) {
-        next = _halt(next, map, state.armies[i], provinceId);
+        next = _halt(next, map, before.armies[i], provinceId);
         break; // the cities after this one were never reached
       }
       next = captureIfFree(next, m.army, provinceId);
