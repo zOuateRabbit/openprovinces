@@ -8,15 +8,27 @@ void main() {
 
   /// A new game: Westmark (p1) owns A and B, Eastholm (p2) owns E and D,
   /// Midvale (C) is neutral. Each capital has a garrison and one army.
-  GameState game() => newGame(
-    map: map,
-    players: const [
-      Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
-      Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
-    ],
-    start: DateTime.utc(1914, 6, 1),
-    extraOwners: {'B': 'p1', 'D': 'p2'},
-  );
+  /// Every owned city has a recruitment office, so all of them recruit.
+  GameState game() {
+    final state = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+      extraOwners: {'B': 'p1', 'D': 'p2'},
+    );
+    return state.copyWith(
+      provinces: {
+        ...state.provinces,
+        for (final id in ['B', 'D'])
+          id: state.provinces[id]!.copyWith(
+            buildings: {Building.recruitmentOffice},
+          ),
+      },
+    );
+  }
 
   /// [state] with army [armyId] standing in [provinceId]'s city.
   GameState placed(GameState state, String armyId, String provinceId) =>

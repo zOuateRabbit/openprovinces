@@ -150,10 +150,12 @@ economy (see Open questions).
 - Troops are counted in **men** (e.g. a garrison of 10,000 infantry), shown
   short ("10k", "9.6k", "850"). Combat removes men, which lowers morale
   until an army breaks and retreats.
-- Each owned province recruits infantry every day:
+- Each owned province **with a working recruitment office** (see
+  Buildings), not paused by its owner, recruits infantry every day:
   `province base × (own capital ? 3 : 1) × morale / 100 × (occupied ? 0.25
-  : 1)` *(placeholders)*. "Own capital" is the capital its owner picked: a
-  captured enemy capital recruits its base only. "Occupied" means an enemy
+  : 1) × (barracks ? 1.5 : 1)` *(placeholders)*. "Own capital" is the
+  capital its owner picked: a captured enemy capital recruits its base
+  only. "Occupied" means an enemy
   army stands in the city: it still recruits, with a strong malus.
 - The **base recruitment differs per province**, set in the map, in men per
   day (e.g. 300 to 500 *(placeholders)*): rich and poor provinces are worth
@@ -218,9 +220,9 @@ economy (see Open questions).
 - Event when one is done: "Westmark built a fortress in Northwood",
   "Westmark repaired the barracks in Northwood".
 - Built so far (engine): the rules (`rules/buildings.dart`: `orderBuild`,
-  `buildProblem`, constructions finished in `advance`, damage on capture)
-  and the fortress's effect. Next: the other buildings' effects, then the
-  city panel.
+  `buildProblem`, constructions finished in `advance`, damage on capture),
+  every building's effect, and `setRecruitmentPaused`. A captured city
+  doesn't recruit until its office is repaired. Next: the city panel.
 - *Later*: **ports** (with sea movement) and **industry** (to build
   cannons, tanks and other unit types), levels.
 

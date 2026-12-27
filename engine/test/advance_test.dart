@@ -67,17 +67,22 @@ void main() {
     expect(once.events.length, hourly.events.length);
   });
 
-  test('in a long advance, a city taken early recruits for the rest', () {
+  test('in a long advance, a city taken early produces for the rest', () {
     // Westmark's army reaches Midvale (50 km) after 2 days, in one 3-day
-    // advance: taken then, it recruits for the third day.
-    final after = advance(marching(), map, const Duration(days: 3));
+    // advance: taken then, it produces for the third day, on top of
+    // Westmark's own 9k money a day.
+    final start = marching();
+    final after = advance(start, map, const Duration(days: 3));
     final captured = after.events.whereType<ProvinceCaptured>().single;
     expect(captured.provinceId, 'C');
     expect(
       captured.time.difference(DateTime.utc(1914, 6, 3)).inMinutes.abs(),
       lessThanOrEqualTo(60), // within the slice it happened in
     );
-    expect(troopCount(after.provinces['C']!.garrison), greaterThan(0));
+    final earned =
+        after.stockOf('p1', Resource.money) -
+        start.stockOf('p1', Resource.money);
+    expect(earned, greaterThan(3 * 9000 + 100));
   });
 
   test('a state advanced with the wrong map throws', () {

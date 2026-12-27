@@ -48,6 +48,9 @@ class ProvinceState {
   /// What the city is building now, or null: one thing at a time.
   final Construction? construction;
 
+  /// Whether its owner paused its recruitment (at its recruitment office).
+  final bool recruitmentPaused;
+
   /// Whether it belongs to the player who owned it when the match began:
   /// a home province, not a conquest.
   bool get isHome => ownerId != null && ownerId == homeOwnerId;
@@ -67,6 +70,7 @@ class ProvinceState {
     Set<Building> buildings = const {},
     Set<Building> damaged = const {},
     this.construction,
+    this.recruitmentPaused = false,
   }) : garrison = Map.unmodifiable(garrison),
        buildings = Set.unmodifiable(buildings),
        damaged = Set.unmodifiable(damaged);
@@ -80,6 +84,7 @@ class ProvinceState {
     Map<String, int>? garrison,
     Set<Building>? buildings,
     Set<Building>? damaged,
+    bool? recruitmentPaused,
   }) => ProvinceState(
     ownerId: ownerId,
     previousOwnerId: previousOwnerId,
@@ -90,6 +95,7 @@ class ProvinceState {
     buildings: buildings ?? this.buildings,
     damaged: damaged ?? this.damaged,
     construction: construction,
+    recruitmentPaused: recruitmentPaused ?? this.recruitmentPaused,
   );
 
   /// A copy with [construction] as what the city builds (null: nothing).
@@ -103,10 +109,12 @@ class ProvinceState {
     buildings: buildings,
     damaged: damaged,
     construction: construction,
+    recruitmentPaused: recruitmentPaused,
   );
 
   /// The city as a new owner gets it: every building damaged, the
-  /// construction in progress lost; the rest is set by the caller.
+  /// construction in progress lost, recruitment not paused, no garrison
+  /// or recruits; the rest is set by the caller.
   ProvinceState takenBy({
     required String? ownerId,
     required String? previousOwnerId,

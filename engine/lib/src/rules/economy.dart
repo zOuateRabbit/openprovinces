@@ -35,20 +35,31 @@ const terrainMix = {
   },
 };
 
+/// What a working farm (food) or market (money) multiplies its province's
+/// production by. (placeholder)
+const farmFactor = 1.5;
+const marketFactor = 1.5;
+
 /// What [provinceId] produces per story day for its owner: its terrain's
-/// mix × its base × [provinceFactor] (the same as recruitment). Nothing if
-/// neutral.
+/// mix × its base × [provinceFactor] (the same as recruitment), × a farm's
+/// or market's bonus. Nothing if neutral.
 Map<Resource, double> productionPerDay(
   GameState state,
   GameMap map,
   String provinceId,
 ) {
   final province = map.province(provinceId);
+  final built = state.provinces[provinceId]!;
   final factor = province.baseRecruitment * provinceFactor(state, provinceId);
+  double bonus(Resource r) => switch (r) {
+    Resource.food when built.works(Building.farm) => farmFactor,
+    Resource.money when built.works(Building.market) => marketFactor,
+    _ => 1,
+  };
   return {
     for (final MapEntry(key: resource, value: perMan)
         in terrainMix[province.terrain]!.entries)
-      resource: perMan * factor,
+      resource: perMan * factor * bonus(resource),
   };
 }
 
