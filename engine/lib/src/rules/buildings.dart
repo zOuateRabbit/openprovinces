@@ -1,10 +1,13 @@
+import 'dart:math' as math;
+
 import '../model/events.dart';
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
 
-/// What each building costs, from the national stock. (placeholders)
+/// What each building's level 1 costs, from the national stock; each level
+/// after costs [levelGrowth] times the one before. (placeholders)
 const buildingCost = {
   Building.recruitmentOffice: {
     Resource.money: 5000.0,
@@ -16,7 +19,8 @@ const buildingCost = {
   Building.market: {Resource.money: 5000.0, Resource.materials: 10000.0},
 };
 
-/// How long each building takes to build, in story time. (placeholders)
+/// How long each building's level 1 takes to build, in story time; each
+/// level after takes [levelGrowth] times the one before. (placeholders)
 const buildingTime = {
   Building.recruitmentOffice: Duration(days: 1),
   Building.barracks: Duration(days: 2),
@@ -25,40 +29,117 @@ const buildingTime = {
   Building.market: Duration(days: 1),
 };
 
-/// A repair costs this share of the building's cost, and of its time.
-/// (placeholder)
+/// The highest level of each building. (placeholders)
+const maxLevel = {
+  Building.recruitmentOffice: 1, // an on/off switch for recruiting
+  Building.barracks: 3,
+  Building.fortress: 3,
+  Building.farm: 3,
+  Building.market: 3,
+};
+
+/// Each level costs, and takes, this many times the level before: a farm's
+/// level 2 costs 20k / 10k and takes 2 days. (placeholder)
+const levelGrowth = 2.0;
+
+/// Each level adds this share of the bonus the level before added: a
+/// farm's +50 % food, then +25 %, then +12.5 %. (placeholder)
+const levelYield = 0.5;
+
+/// A repair costs this share of the building's cost, and of its time, at
+/// every level it has. (placeholder)
 const repairShare = 0.5;
 
-/// A working fortress multiplies the city bonus by this: ×1.25 becomes
-/// ×1.5. (placeholder)
+/// A working fortress (level 1) multiplies the city bonus by this: ×1.25
+/// becomes ×1.5. (placeholder)
 const fortressBonus = 1.2;
 
-/// What building (or repairing) [building] in [provinceId] costs now: a
-/// damaged one costs [repairShare] of the price.
+/// What [building]'s level [level] costs to build (or, with [repair], what
+/// repairing a damaged one at [level] costs: [repairShare] of all its
+/// levels' prices).
+Map<Resource, double> levelCost(
+  Building building,
+  int level, {
+  bool repair = false,
+}) {
+  final times = _times(level, repair: repair);
+  return {
+    for (final MapEntry(key: r, value: amount)
+        in buildingCost[building]!.entries)
+      r: amount * times,
+  };
+}
+
+/// How long [building]'s level [level] takes to build (or, with [repair],
+/// to repair at that level: [repairShare] of all its levels' times).
+Duration levelTime(Building building, int level, {bool repair = false}) {
+  final times = _times(level, repair: repair);
+  return buildingTime[building]! * times;
+}
+
+/// How many times level 1's price (and time) [level] costs: 1, 2, 4... A
+/// repair at [level]: [repairShare] of all its levels' together.
+double _times(int level, {required bool repair}) {
+  double grown(int l) => math.pow(levelGrowth, l - 1).toDouble();
+  if (!repair) return grown(level);
+  var all = 0.0;
+  for (var l = 1; l <= level; l++) {
+    all += grown(l);
+  }
+  return repairShare * all;
+}
+
+/// The level [province]'s next order of [building] builds: the level
+/// after its own, or for a damaged one the level it repairs.
+int nextLevel(ProvinceState province, Building building) =>
+    province.damaged.contains(building)
+    ? province.levelOf(building)
+    : province.levelOf(building) + 1;
+
+/// What building (or repairing) [building] in [provinceId] costs now: its
+/// next level, or the repair of a damaged one.
 Map<Resource, double> costOf(
   GameState state,
   String provinceId,
   Building building,
 ) {
-  final repair = state.provinces[provinceId]!.damaged.contains(building);
-  return {
-    for (final MapEntry(key: r, value: amount)
-        in buildingCost[building]!.entries)
-      r: repair ? amount * repairShare : amount,
-  };
+  final province = state.provinces[provinceId]!;
+  return levelCost(
+    building,
+    nextLevel(province, building),
+    repair: province.damaged.contains(building),
+  );
 }
 
 /// How long building (or repairing) [building] in [provinceId] takes now.
 Duration timeOf(GameState state, String provinceId, Building building) {
-  final repair = state.provinces[provinceId]!.damaged.contains(building);
-  final time = buildingTime[building]!;
-  return repair ? time * repairShare : time;
+  final province = state.provinces[provinceId]!;
+  return levelTime(
+    building,
+    nextLevel(province, building),
+    repair: province.damaged.contains(building),
+  );
 }
 
-/// Why [playerId] can't order [building] (or its repair) in [provinceId],
-/// or null if they can: the province isn't theirs, it's built and
-/// working, or it's ordered already (being built, or queued). A short
-/// stock is no reason: the order waits in the queue until it can be paid.
+/// What [province]'s [building] multiplies its effect by, from a level 1
+/// [factor] (a farm: 1.5): each level adds [levelYield] of the bonus the
+/// level before added (1.5, 1.75, 1.875). 1 if it isn't working.
+double buildingFactor(
+  ProvinceState province,
+  Building building,
+  double factor,
+) {
+  if (!province.works(building)) return 1;
+  final level = province.levelOf(building);
+  final first = factor - 1;
+  return 1 + first * (1 - math.pow(levelYield, level)) / (1 - levelYield);
+}
+
+/// Why [playerId] can't order [building]'s next level (or its repair) in
+/// [provinceId], or null if they can: the province isn't theirs, it's
+/// working at its [maxLevel], or it's ordered already (being built, or
+/// queued: one level at a time). A short stock is no reason: the order
+/// waits in the queue until it can be paid.
 String? buildProblem(
   GameState state,
   String playerId,
@@ -68,7 +149,10 @@ String? buildProblem(
   final province = state.provinces[provinceId];
   if (province == null) return 'No province $provinceId';
   if (province.ownerId != playerId) return 'Not your province';
-  if (province.works(building)) return 'Already built';
+  if (province.works(building) &&
+      province.levelOf(building) >= maxLevel[building]!) {
+    return maxLevel[building] == 1 ? 'Already built' : 'At its top level';
+  }
   if (province.construction?.building == building ||
       province.queue.contains(building)) {
     return 'Already ordered';
@@ -158,6 +242,7 @@ GameState startQueued(GameState state) {
                 building,
                 next.gameTime.add(timeOf(next, id, building)),
                 repair: p.damaged.contains(building),
+                level: nextLevel(p, building),
               ),
             ),
       },
@@ -166,12 +251,9 @@ GameState startQueued(GameState state) {
   return next;
 }
 
-/// The whole time [c] takes, from its order to its end (a repair:
-/// [repairShare] of it).
-Duration constructionTime(Construction c) {
-  final time = buildingTime[c.building]!;
-  return c.repair ? time * repairShare : time;
-}
+/// The whole time [c] takes, from its order to its end.
+Duration constructionTime(Construction c) =>
+    levelTime(c.building, c.level, repair: c.repair);
 
 /// How far [provinceId]'s construction is, from 0 (just ordered) to 1
 /// (done); null if it is building nothing.
@@ -186,7 +268,7 @@ double? constructionProgress(GameState state, String provinceId) {
 /// Paying to build faster: halve the time left, or finish at once.
 enum Rush { speedUp, finish }
 
-/// Cutting a construction's time costs this × the building's money cost ×
+/// Cutting a construction's time costs this × its money cost ×
 /// the share of its whole time cut: finishing a half-done barracks (15k
 /// money) costs 2 × 15k × 0.5 = 15k. (placeholder)
 const rushPrice = 2.0;
@@ -198,8 +280,11 @@ double rushCost(GameState state, String provinceId, Rush rush) {
   if (c == null) return 0;
   final share = 1 - constructionProgress(state, provinceId)!; // time left
   final cut = rush == Rush.finish ? share : share / 2;
-  final money =
-      buildingCost[c.building]![Resource.money]! * (c.repair ? repairShare : 1);
+  final money = levelCost(
+    c.building,
+    c.level,
+    repair: c.repair,
+  )[Resource.money]!;
   return rushPrice * money * cut;
 }
 
@@ -253,7 +338,7 @@ GameState orderRush(
     provinces: {
       ...state.provinces,
       provinceId: province.withConstruction(
-        Construction(c.building, readyAt, repair: c.repair),
+        Construction(c.building, readyAt, repair: c.repair, level: c.level),
       ),
     },
   );
@@ -261,8 +346,8 @@ GameState orderRush(
 }
 
 /// [state] with every construction due by now finished: the building
-/// stands (repaired: no longer damaged), with an event at the time it was
-/// done.
+/// stands at its new level (repaired: no longer damaged), with an event at
+/// the time it was done.
 GameState finishConstructions(GameState state) {
   final done = [
     for (final MapEntry(key: id, value: p) in state.provinces.entries)
@@ -277,7 +362,10 @@ GameState finishConstructions(GameState state) {
           for (final (:id, :province, :construction) in done)
             id: province
                 .copyWith(
-                  buildings: {...province.buildings, construction.building},
+                  levels: {
+                    ...province.levels,
+                    construction.building: construction.level,
+                  },
                   damaged: {...province.damaged}..remove(construction.building),
                 )
                 .withConstruction(null),
@@ -291,13 +379,19 @@ GameState finishConstructions(GameState state) {
             province.ownerId!,
             construction.building,
             repaired: construction.repair,
+            level: construction.level,
           ),
       ]);
 }
 
 /// The bonus [provinceId]'s owner gets defending its city: the city bonus,
-/// × its terrain's, × [fortressBonus] with a working fortress.
+/// × its terrain's, × a working fortress's ([fortressBonus] at level 1,
+/// see [buildingFactor]).
 double cityDefenceBonus(GameState state, GameMap map, String provinceId) =>
     cityBonus *
     terrainBonus[map.province(provinceId).terrain]! *
-    (state.provinces[provinceId]!.works(Building.fortress) ? fortressBonus : 1);
+    buildingFactor(
+      state.provinces[provinceId]!,
+      Building.fortress,
+      fortressBonus,
+    );

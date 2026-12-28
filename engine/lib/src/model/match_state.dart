@@ -25,9 +25,17 @@ enum Building { recruitmentOffice, barracks, fortress, farm, market }
 class Construction {
   final Building building;
   final DateTime readyAt; // story time it is done
-  final bool repair; // true: repairing a damaged one
+  final bool repair; // true: repairing a damaged one (all its levels)
 
-  const Construction(this.building, this.readyAt, {this.repair = false});
+  /// The level it builds (1: the building itself), or the one it repairs.
+  final int level;
+
+  const Construction(
+    this.building,
+    this.readyAt, {
+    this.repair = false,
+    this.level = 1,
+  });
 }
 
 /// What changes about a province during a match.
@@ -39,10 +47,19 @@ class ProvinceState {
   final double recruitment; // recruits gathered, not yet a whole man
   final Map<String, int> garrison; // the city's own troops: men per unit type
 
-  /// The buildings standing in the city, damaged or not.
-  final Set<Building> buildings;
+  /// The buildings standing in the city, damaged or not, with their level
+  /// (1 or more).
+  final Map<Building, int> levels;
 
-  /// Those of [buildings] that are damaged: they do nothing until repaired.
+  /// The buildings standing in the city (at level 1 or more), damaged or
+  /// not.
+  Set<Building> get buildings => levels.keys.toSet();
+
+  /// [building]'s level in the city: 0 if it isn't built.
+  int levelOf(Building building) => levels[building] ?? 0;
+
+  /// Those of [buildings] that are damaged, all their levels: they do
+  /// nothing until repaired.
   final Set<Building> damaged;
 
   /// What the city is building now, or null: one thing at a time.
@@ -64,6 +81,7 @@ class ProvinceState {
       buildings.contains(building) && !damaged.contains(building);
 
   // Not `const`: the collections are copied into unmodifiable ones.
+  // [buildings] stand at level 1, unless [levels] says otherwise.
   ProvinceState({
     this.ownerId,
     this.previousOwnerId,
@@ -72,23 +90,26 @@ class ProvinceState {
     this.recruitment = 0,
     Map<String, int> garrison = const {},
     Set<Building> buildings = const {},
+    Map<Building, int> levels = const {},
     Set<Building> damaged = const {},
     this.construction,
     List<Building> queue = const [],
     this.recruitmentPaused = false,
   }) : queue = List.unmodifiable(queue),
        garrison = Map.unmodifiable(garrison),
-       buildings = Set.unmodifiable(buildings),
+       levels = Map.unmodifiable({for (final b in buildings) b: 1, ...levels}),
        damaged = Set.unmodifiable(damaged);
 
   /// A copy of this province state with the given fields changed. (Owner
   /// changes build a new ProvinceState: copyWith can't set them to null;
-  /// [withConstruction] sets or clears the construction.)
+  /// [withConstruction] sets or clears the construction. [buildings] sets
+  /// them all at level 1.)
   ProvinceState copyWith({
     double? morale,
     double? recruitment,
     Map<String, int>? garrison,
     Set<Building>? buildings,
+    Map<Building, int>? levels,
     Set<Building>? damaged,
     List<Building>? queue,
     bool? recruitmentPaused,
@@ -99,7 +120,9 @@ class ProvinceState {
     morale: morale ?? this.morale,
     recruitment: recruitment ?? this.recruitment,
     garrison: garrison ?? this.garrison,
-    buildings: buildings ?? this.buildings,
+    levels:
+        levels ??
+        (buildings == null ? this.levels : {for (final b in buildings) b: 1}),
     damaged: damaged ?? this.damaged,
     construction: construction,
     queue: queue ?? this.queue,
@@ -114,14 +137,15 @@ class ProvinceState {
     morale: morale,
     recruitment: recruitment,
     garrison: garrison,
-    buildings: buildings,
+    levels: levels,
     damaged: damaged,
     construction: construction,
     queue: queue,
     recruitmentPaused: recruitmentPaused,
   );
 
-  /// The city as a new owner gets it: every building damaged, the
+  /// The city as a new owner gets it: every building damaged (all its
+  /// levels), the
   /// construction in progress and the queue lost, recruitment not paused, no garrison
   /// or recruits; the rest is set by the caller.
   ProvinceState takenBy({
@@ -133,7 +157,7 @@ class ProvinceState {
     previousOwnerId: previousOwnerId,
     homeOwnerId: homeOwnerId,
     morale: morale,
-    buildings: buildings,
+    levels: levels,
     damaged: buildings,
   );
 }

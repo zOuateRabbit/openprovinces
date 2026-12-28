@@ -258,11 +258,21 @@ String eventText(GameState state, GameMap map, GameEvent e) {
           (fledToId == null
               ? ''
               : '; ${formatMen(fledMen)} men fled to ${city(fledToId)}'),
-    BuildingFinished(:final ownerId, :final building, :final repaired) =>
-      // "built a fortress", "repaired the barracks".
-      '${player(ownerId)} ${repaired ? 'repaired the' : 'built'} '
-          '${repaired || building == Building.barracks ? '' : 'a '}'
-          '${buildingNames[building]!.toLowerCase()} in $at',
+    BuildingFinished(
+      :final ownerId,
+      :final building,
+      :final repaired,
+      :final level,
+    ) =>
+      // "built a fortress", "repaired the barracks", "built the farm's
+      // level 2".
+      !repaired && level > 1
+          ? "${player(ownerId)} built the "
+                "${buildingNames[building]!.toLowerCase()}'s level $level "
+                'in $at'
+          : '${player(ownerId)} ${repaired ? 'repaired the' : 'built'} '
+                '${repaired || building == Building.barracks ? '' : 'a '}'
+                '${buildingNames[building]!.toLowerCase()} in $at',
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
       "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',

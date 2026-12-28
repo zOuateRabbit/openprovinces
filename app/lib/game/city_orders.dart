@@ -81,6 +81,7 @@ class _CityOrdersState extends State<CityOrders> {
               BuildingIcon(
                 building: b,
                 status: buildingStatus(game.state, provinceId, b),
+                level: province.levelOf(b),
                 progress: province.construction?.building == b
                     ? constructionProgress(game.state, provinceId)
                     : null,
@@ -108,19 +109,47 @@ class _CityOrdersState extends State<CityOrders> {
     final status = buildingStatus(state, provinceId, b);
     final name = buildingNames[b]!;
     final busy = province.construction != null || province.queue.isNotEmpty;
+    final level = province.levelOf(b);
+    final top = maxLevel[b]!;
+    final next = nextLevel(province, b);
+    final repair = province.damaged.contains(b);
+    // ", level 2 of 3" for a building with levels.
+    final levelNote = top > 1 && level > 0 ? ', level $level of $top' : '';
+    final c = province.construction;
     final title = switch (status) {
-      BuildingStatus.built => '$name: working',
+      BuildingStatus.built => '$name$levelNote: working',
       BuildingStatus.building =>
-        '$name: ${province.construction!.repair ? 'repairing' : 'building'}',
+        c!.repair
+            ? '$name$levelNote: repairing'
+            : c.level > 1
+            ? '$name: building level ${c.level}'
+            : '$name: building',
       BuildingStatus.queued =>
-        '$name: in the queue (#${province.queue.indexOf(b) + 1})',
-      BuildingStatus.damaged => '$name: damaged, does nothing',
+        '${!repair && next > 1 ? '$name level $next' : name}: '
+            'in the queue (#${province.queue.indexOf(b) + 1})',
+      BuildingStatus.damaged => '$name$levelNote: damaged, does nothing',
       BuildingStatus.none => '$name: not built',
     };
+    // What it gives now, and what the next level would add.
+    final now = province.works(b) ? effectAt(b, level) : null;
+    final orderable =
+        status == BuildingStatus.none ||
+        status == BuildingStatus.damaged ||
+        (status == BuildingStatus.built && level < top);
+    final then = !orderable || repair
+        ? null
+        : level == 0
+        ? effectAt(b, 1)
+        : effectAt(b, next) == null
+        ? null
+        : 'Level $next: ${effectAt(b, next)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        if (now != null) Text('Gives $now'),
+        if (status == BuildingStatus.built && level >= top && top > 1)
+          Text('At its top level.', style: hint),
         if (status == BuildingStatus.building)
           _construction(province.construction!),
         if (status == BuildingStatus.queued)
@@ -130,8 +159,8 @@ class _CityOrdersState extends State<CityOrders> {
             icon: const Icon(Icons.close),
             label: const Text('Cancel'),
           ),
-        if (status == BuildingStatus.none ||
-            status == BuildingStatus.damaged) ...[
+        if (orderable) ...[
+          if (then != null) Text(then),
           Text(_costText(b)),
           if (!canPay(state, game.playerId, costOf(state, provinceId, b)))
             Text(
@@ -156,13 +185,18 @@ class _CityOrdersState extends State<CityOrders> {
     formatDuration(timeOf(game.state, provinceId, b)),
   ].join(' · ');
 
-  /// Build (or Repair) [b], or queue it if the city is busy; disabled with
-  /// the reason as tooltip if it can't be ordered.
+  /// Build (or Repair, or Build level 2) [b], or queue it if the city is
+  /// busy; disabled with the reason as tooltip if it can't be ordered.
   Widget _buildButton(Building b, {required bool busy}) {
     final state = game.state;
-    final repair = state.provinces[provinceId]!.damaged.contains(b);
+    final province = state.provinces[provinceId]!;
+    final repair = province.damaged.contains(b);
     final problem = buildProblem(state, game.playerId, provinceId, b);
-    final verb = repair ? 'Repair' : 'Build';
+    final verb = repair
+        ? 'Repair'
+        : province.levelOf(b) == 0
+        ? 'Build'
+        : 'Build level ${nextLevel(province, b)}';
     final button = FilledButton.tonal(
       onPressed: problem == null ? () => game.buildInSelected(b) : null,
       child: Text(busy ? 'Queue: ${verb.toLowerCase()}' : verb),
@@ -231,7 +265,7 @@ class _CityOrdersState extends State<CityOrders> {
         Text('QUEUE', style: theme.textTheme.labelSmall),
         if (now != null)
           Text(
-            'Now: ${buildingNames[now.building]!} · '
+            'Now: ${now.repair ? buildingNames[now.building]! : buildingWithLevel(buildingNames[now.building]!, now.building, now.level)} · '
             '${(constructionProgress(game.state, provinceId)! * 100).floor()} %',
           ),
         if (waitsForMoney(game.state, provinceId))
@@ -245,7 +279,9 @@ class _CityOrdersState extends State<CityOrders> {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Icon(buildingIcons[b], size: 18),
-            title: Text('${i + 1}. ${buildingNames[b]!}'),
+            title: Text(
+              '${i + 1}. ${province.damaged.contains(b) ? buildingNames[b]! : buildingWithLevel(buildingNames[b]!, b, nextLevel(province, b))}',
+            ),
             trailing: IconButton(
               icon: const Icon(Icons.close),
               tooltip: 'Cancel',
@@ -260,7 +296,8 @@ class _CityOrdersState extends State<CityOrders> {
 
 /// One building as a round icon in its status colour: filled when built,
 /// building or damaged, outlined when queued or missing; a ring shows the
-/// progress while it is built. Hover: its name.
+/// progress while it is built, and a small number its [level] (for a
+/// building with levels, once built). Hover: its name.
 class BuildingIcon extends StatelessWidget {
   const BuildingIcon({
     super.key,
@@ -269,12 +306,14 @@ class BuildingIcon extends StatelessWidget {
     required this.onTap,
     this.progress,
     this.picked = false,
+    this.level = 0,
   });
 
   final Building building;
   final BuildingStatus status;
   final double? progress;
   final bool picked;
+  final int level; // 0: not built
   final VoidCallback onTap;
 
   static const size = 40.0;
@@ -288,7 +327,7 @@ class BuildingIcon extends StatelessWidget {
         status == BuildingStatus.damaged;
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
-      message: buildingNames[building]!,
+      message: buildingWithLevel(buildingNames[building]!, building, level),
       child: InkResponse(
         onTap: onTap,
         radius: size / 2 + 4,
@@ -330,6 +369,29 @@ class BuildingIcon extends StatelessWidget {
                       strokeWidth: 3,
                       color: color,
                       backgroundColor: color.withValues(alpha: 0.2),
+                    ),
+                  ),
+                ),
+              if (level > 0 && maxLevel[building]! > 1)
+                Positioned(
+                  right: 2,
+                  bottom: 2,
+                  child: Container(
+                    width: 16,
+                    height: 16,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.surface,
+                      border: Border.all(color: color, width: 1.5),
+                    ),
+                    child: Text(
+                      '$level',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
                     ),
                   ),
                 ),

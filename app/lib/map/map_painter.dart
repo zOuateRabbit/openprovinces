@@ -398,6 +398,29 @@ class MapPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     glyph.paint(canvas, c - Offset(glyph.width / 2, glyph.height / 2));
+    // Its level: a small number at the top right, outlined to stand out.
+    if (icon.level case final level?) {
+      final at = c + Offset(r * 0.8, -r * 1.1);
+      for (final outline in [true, false]) {
+        final digit = TextPainter(
+          text: TextSpan(
+            text: '$level',
+            style: TextStyle(
+              fontSize: 8 * s,
+              fontWeight: FontWeight.bold,
+              foreground: outline
+                  ? (Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeWidth = 2 * s
+                      ..color = Colors.white)
+                  : (Paint()..color = icon.color),
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        digit.paint(canvas, at - Offset(digit.width / 2, digit.height / 2));
+      }
+    }
   }
 
   /// Two crossed swords, red with a white outline, centred on [c].
@@ -531,20 +554,23 @@ class MapPainter extends CustomPainter {
       oldDelegate.dark != dark;
 }
 
-/// One small icon by a city: what it shows, on which colour, and for the
-/// building being built its progress (0 to 1; null: none).
-typedef CityIcon = ({IconData icon, Color color, double? progress});
+/// One small icon by a city: what it shows, on which colour, for the
+/// building being built its progress (0 to 1; null: none), and for a
+/// building with levels its level (null: none shown).
+typedef CityIcon = ({IconData icon, Color color, double? progress, int? level});
 
 /// The mark on the box of an army on a forced march.
 final CityIcon forcedMarchIcon = (
   icon: Icons.directions_run,
   color: Colors.orange.shade800,
   progress: null,
+  level: null,
 );
 
 /// The icons drawn by [provinceId]'s city, left to right: its buildings
 /// (green working, grey damaged, orange with a ring while being built or
-/// repaired; queued or missing ones are left to the panel), and an orange
+/// repaired, with their level; queued or missing ones are left to the
+/// panel), and an orange
 /// warning if it may rebel against [playerId].
 List<CityIcon> cityIcons(
   GameState state,
@@ -564,11 +590,17 @@ List<CityIcon> cityIcons(
           progress: status == BuildingStatus.building
               ? constructionProgress(state, provinceId)
               : null,
+          level: maxLevel[b]! > 1 && p.levelOf(b) > 0 ? p.levelOf(b) : null,
         ),
     if (playerId != null &&
         p.ownerId == playerId &&
         rebelChance(state, provinceId) > 0)
-      (icon: Icons.warning, color: Colors.deepOrange, progress: null),
+      (
+        icon: Icons.warning,
+        color: Colors.deepOrange,
+        progress: null,
+        level: null,
+      ),
   ];
 }
 

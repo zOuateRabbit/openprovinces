@@ -1,6 +1,7 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/building_status.dart' show buildingWithLevel;
 import '../game/clock_bar.dart';
 
 /// The details of an army, a province or a road: a bold title, then one
@@ -46,20 +47,23 @@ class DetailLines extends StatelessWidget {
     return 'Garrison: ${[for (final MapEntry(key: type, value: n) in garrison.entries) '${formatMen(n)} $type'].join(', ')}';
   }
 
-  /// "Buildings: Recruitment office, Fortress (damaged)" or "Buildings:
-  /// none", then "Building: Farm, ready in 1d 4h" if it is building one.
+  /// "Buildings: Recruitment office, Farm 2, Fortress 1 (damaged)" or
+  /// "Buildings: none", then "Building: Farm 3, ready in 1d 4h" if it is
+  /// building one.
   List<String> _buildingLines(MapProvince p) {
     final province = state.provinces[p.id]!;
     final names = [
       for (final b in Building.values)
         if (province.buildings.contains(b))
-          '${buildingNames[b]}${province.damaged.contains(b) ? ' (damaged)' : ''}',
+          '${buildingWithLevel(buildingNames[b]!, b, province.levelOf(b))}'
+              '${province.damaged.contains(b) ? ' (damaged)' : ''}',
     ];
     final c = province.construction;
     return [
       'Buildings: ${names.isEmpty ? 'none' : names.join(', ')}',
       if (c != null)
-        '${c.repair ? 'Repairing' : 'Building'}: ${buildingNames[c.building]}, '
+        '${c.repair ? 'Repairing' : 'Building'}: '
+            '${buildingWithLevel(buildingNames[c.building]!, c.building, c.level)}, '
             'ready in ${formatDuration(c.readyAt.difference(state.gameTime))}',
     ];
   }

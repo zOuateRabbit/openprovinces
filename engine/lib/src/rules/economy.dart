@@ -1,6 +1,7 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'buildings.dart';
 import 'recruitment.dart';
 
 /// What each terrain produces per story day, per man of the province's base
@@ -36,7 +37,7 @@ const terrainMix = {
 };
 
 /// What a working farm (food) or market (money) multiplies its province's
-/// production by. (placeholder)
+/// production by, at level 1 (see buildingFactor). (placeholder)
 const farmFactor = 1.5;
 const marketFactor = 1.5;
 
@@ -52,9 +53,9 @@ Map<Resource, double> productionPerDay(
   final built = state.provinces[provinceId]!;
   final factor = province.baseRecruitment * provinceFactor(state, provinceId);
   double bonus(Resource r) => switch (r) {
-    Resource.food when built.works(Building.farm) => farmFactor,
-    Resource.money when built.works(Building.market) => marketFactor,
-    _ => 1,
+    Resource.food => buildingFactor(built, Building.farm, farmFactor),
+    Resource.money => buildingFactor(built, Building.market, marketFactor),
+    Resource.materials => 1,
   };
   return {
     for (final MapEntry(key: resource, value: perMan)

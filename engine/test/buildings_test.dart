@@ -283,4 +283,84 @@ void main() {
       expect(() => orderRush(poor, 'p1', 'B', Rush.finish), throwsStateError);
     });
   });
+
+  group('levels', () {
+    /// [state] with [levels] standing in [id].
+    GameState withLevels(
+      GameState state,
+      String id,
+      Map<Building, int> levels,
+    ) => state.copyWith(
+      provinces: {
+        ...state.provinces,
+        id: state.provinces[id]!.copyWith(levels: levels),
+      },
+    );
+
+    test('level 2 costs and takes twice level 1, then stands', () {
+      final state = withLevels(game(), 'B', {Building.farm: 1});
+      expect(costOf(state, 'B', Building.farm), {
+        Resource.money: 20000.0,
+        Resource.materials: 10000.0,
+      });
+      expect(timeOf(state, 'B', Building.farm), const Duration(days: 2));
+
+      final ordered = orderBuild(state, 'p1', 'B', Building.farm);
+      final c = ordered.provinces['B']!.construction!;
+      expect(c.level, 2);
+      final done = finishConstructions(ordered.copyWith(gameTime: c.readyAt));
+      expect(done.provinces['B']!.levelOf(Building.farm), 2);
+    });
+
+    test('up to level 3; the recruitment office has only one', () {
+      final state = withLevels(game(), 'B', {
+        Building.farm: 3,
+        Building.market: 2,
+      });
+      expect(buildProblem(state, 'p1', 'B', Building.farm), 'At its top level');
+      expect(buildProblem(state, 'p1', 'B', Building.market), isNull);
+      expect(
+        buildProblem(game(), 'p1', 'A', Building.recruitmentOffice),
+        'Already built',
+      );
+    });
+
+    test('each level adds half the bonus of the one before', () {
+      ProvinceState farm(int level) =>
+          ProvinceState(ownerId: 'p1', levels: {Building.farm: level});
+      expect(buildingFactor(farm(1), Building.farm, 1.5), closeTo(1.5, 1e-9));
+      expect(buildingFactor(farm(2), Building.farm, 1.5), closeTo(1.75, 1e-9));
+      expect(buildingFactor(farm(3), Building.farm, 1.5), closeTo(1.875, 1e-9));
+      expect(buildingFactor(farm(3), Building.market, 1.5), 1);
+
+      final fort = withLevels(game(), 'A', {Building.fortress: 3});
+      expect(cityDefenceBonus(fort, map, 'A'), closeTo(1.25 * 1.35, 1e-9));
+
+      final none = productionPerDay(game(), map, 'B')[Resource.food]!;
+      final two = productionPerDay(
+        withLevels(game(), 'B', {Building.farm: 2}),
+        map,
+        'B',
+      )[Resource.food]!;
+      expect(two, closeTo(none * 1.75, 1e-6));
+    });
+
+    test('a capture damages every level; a repair costs half of all', () {
+      final state = withLevels(game(), 'B', {Building.farm: 2});
+      final east = state.armies.firstWhere((a) => a.ownerId == 'p2');
+      final taken = captureIfFree(state, east.enterCity('B'), 'B');
+      final northwood = taken.provinces['B']!;
+      expect(northwood.levelOf(Building.farm), 2);
+      expect(northwood.works(Building.farm), isFalse);
+      // Half of 10k + 20k money, 5k + 10k materials, 1 + 2 days.
+      expect(costOf(taken, 'B', Building.farm), {
+        Resource.money: 15000.0,
+        Resource.materials: 7500.0,
+      });
+      expect(
+        timeOf(taken, 'B', Building.farm),
+        const Duration(days: 1, hours: 12),
+      );
+    });
+  });
 }

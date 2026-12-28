@@ -104,7 +104,7 @@ class ProvinceRebelled extends GameEvent {
   final String? fledToId;
 }
 
-/// A building was finished, or repaired, in a city.
+/// A building (or one of its levels) was finished, or repaired, in a city.
 class BuildingFinished extends GameEvent {
   const BuildingFinished(
     super.time,
@@ -112,11 +112,13 @@ class BuildingFinished extends GameEvent {
     this.ownerId,
     this.building, {
     this.repaired = false,
+    this.level = 1,
   });
 
   final String ownerId;
   final Building building;
   final bool repaired; // true: a repair, not a new building
+  final int level; // the level built (1: the building), or repaired
 }
 
 /// An army's morale broke: it left the battle for one of its owner's

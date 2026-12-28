@@ -1,6 +1,7 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'buildings.dart';
 
 /// Recruitment bonus of a player's own capital. (placeholder)
 const capitalFactor = 3.0;
@@ -8,7 +9,8 @@ const capitalFactor = 3.0;
 /// Recruitment malus while an enemy army stands in the city. (placeholder)
 const occupiedFactor = 0.25;
 
-/// Recruitment bonus of working barracks. (placeholder)
+/// Recruitment bonus of working barracks, at level 1 (see buildingFactor).
+/// (placeholder)
 const barracksFactor = 1.5;
 
 /// Men per story day that [provinceId] recruits: base × [provinceFactor]
@@ -20,7 +22,7 @@ double recruitsPerDay(GameState state, GameMap map, String provinceId) {
   if (province.recruitmentPaused) return 0;
   return map.province(provinceId).baseRecruitment *
       provinceFactor(state, provinceId) *
-      (province.works(Building.barracks) ? barracksFactor : 1);
+      buildingFactor(province, Building.barracks, barracksFactor);
 }
 
 /// [state] with [provinceId]'s recruitment paused (or resumed) by its

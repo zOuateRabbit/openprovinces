@@ -50,3 +50,33 @@ const buildingIcons = {
   Building.farm: Icons.agriculture,
   Building.market: Icons.storefront,
 };
+
+/// What each building improves, and its level 1 factor (a farm: ×1.5
+/// food). The recruitment office has none: it is an on/off switch.
+const buildingEffects = {
+  Building.barracks: ('recruits', barracksFactor),
+  Building.fortress: ('city defence', fortressBonus),
+  Building.farm: ('food', farmFactor),
+  Building.market: ('money', marketFactor),
+};
+
+/// What [building] gives at [level]: "+75 % food"; null for one with no
+/// bonus (the recruitment office).
+String? effectAt(Building building, int level) {
+  final (what, factor) = buildingEffects[building] ?? (null, 1.0);
+  if (what == null) return null;
+  final working = ProvinceState(levels: {building: level});
+  // Rounded to a tenth first: 34.99999 is 35.
+  final percent =
+      ((buildingFactor(working, building, factor) - 1) * 1000).round() / 10;
+  // 50, 75, 87.5: one decimal only when it has one.
+  final text = percent == percent.roundToDouble()
+      ? '${percent.round()}'
+      : percent.toStringAsFixed(1);
+  return '+$text % $what';
+}
+
+/// "Farm 2" from level 2 on; "Farm" at level 1 (and for a building
+/// without levels).
+String buildingWithLevel(String name, Building building, int level) =>
+    maxLevel[building]! > 1 && level > 1 ? '$name $level' : name;

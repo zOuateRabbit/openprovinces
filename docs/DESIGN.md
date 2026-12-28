@@ -238,7 +238,15 @@ economy (see Open questions).
 
 - Paid from the national stock (money and materials) when its
   construction **starts**, built in a city that belongs to the player.
-  **One level** each for now.
+- **Levels** (built): the barracks, fortress, farm and market go up to
+  **level 3** *(placeholder)*; the recruitment office has one (it is an
+  on/off switch). Each level **costs and takes ×2** the one before
+  *(placeholder)*: a farm is 10k / 5k and 1 day, then 20k / 10k and 2
+  days, then 40k / 20k and 4 days. Each level **adds half the bonus** of
+  the one before *(placeholder)*: a farm gives +50 % food, then +75 %,
+  then +87.5 %; a fortress ×1.2, ×1.3, ×1.35. One level is ordered at a
+  time (like one order per building). The events say "Westmark built
+  the farm's level 2 in Northwood".
 - **Building takes story time**, and a city builds **one thing at a time**;
   the panel shows the countdown and a progress bar.
 - **Queue**: ordering while the city is busy (or the stock is short) puts
@@ -259,10 +267,12 @@ economy (see Open questions).
     (×1.25 → ×1.5). Bots count it too.
   - **Farm** (10k / 5k, 1 day): +50 % food from that province.
   - **Market** (5k / 10k, 1 day): +50 % money from that province.
-- When a city is **captured** (or rebels), its buildings are **damaged**:
-  they give nothing until the new owner **pays a repair** (half the cost,
-  half the time, in the city's one construction slot). A construction in
-  progress is lost, with what was paid, and the queue too.
+- When a city is **captured** (or rebels), its buildings are **damaged**,
+  every level: they give nothing until the new owner **pays a repair**
+  (half the cost and half the time of all its levels together, in the
+  city's one construction slot; it brings all its levels back). A
+  construction in progress is lost, with what was paid, and the queue
+  too.
 - Event when one is done: "Westmark built a fortress in Northwood",
   "Westmark repaired the barracks in Northwood".
 - Built so far (engine): the rules (`rules/buildings.dart`: `orderBuild`,
@@ -273,21 +283,25 @@ economy (see Open questions).
   an office), then the five buildings as round icons: **green** built,
   **orange** being built (a ring shows its progress) or queued (outlined),
   **grey** damaged, **red** not built. Hover: its name; click: its
-  details below: cost and time with Build / Repair (or "Queue: build"
-  when busy; disabled with the reason as tooltip), or the progress bar
+  details below: its level ("Farm, level 1 of 3: working") and what it
+  gives ("Gives +50 % food"), the next level's gain, cost and time with
+  Build / Build level 2 / Repair (or "Queue: build" when busy; disabled
+  with the reason as tooltip), or the progress bar
   with Speed up / Finish now, or Cancel for a queued one. A
   **double-click** on an icon orders it at once: build or repair it, or
   queue it when the city is busy (nothing if it can't be ordered). Then
   the QUEUE.
-  The details show "Buildings: Recruitment office, Fortress (damaged)" and
-  "Building: Farm, ready in 1d 4h".
+  A small number on the icon shows its level. The details show
+  "Buildings: Recruitment office, Farm 2, Fortress (damaged)" and
+  "Building: Farm 3, ready in 1d 4h" (names carry the level from 2 on).
 - **Map**: by each city, its built (green), damaged (grey) and building
-  (orange, with a progress ring) icons; queued and missing ones only in
-  the panel.
+  (orange, with a progress ring) icons, each with its level as a small
+  number; queued and missing ones only in the panel.
 - Bots build too (see §9, Bots), only what starts at once: they queue
-  nothing.
+  nothing. Their capital's fortress goes up the levels; other buildings
+  stay at level 1 for now.
 - *Later*: **ports** (with sea movement) and **industry** (to build
-  cannons, tanks and other unit types), levels.
+  cannons, tanks and other unit types).
 
 ## 6. Capture, morale and rebellion
 
@@ -789,10 +803,8 @@ Not decided: ideas to discuss before building them.
   population grows.
 - ~~**Forced marches**~~: built, see §7. Still open: bots using it.
 - ~~**Faster construction**~~: built, see §5b (Speed up / Finish now).
-- **More constructions**: more buildings per city, or more levels of one
-  (a second farm, a third...), each **dearer** and with **decreasing
-  yields**: the second farm adds less than the first. Open: which
-  buildings, the price curve, and the yield curve.
+- ~~**More constructions**~~: built as building levels, see §5b
+  (Buildings). Still open: bots upgrading their economy.
 - **Attrition**: armies lose **morale**, and possibly **troops**, when
   marching through hostile or difficult terrain, or when supply lines are
   stretched. Open: the rate of attrition, the effect of terrain and
