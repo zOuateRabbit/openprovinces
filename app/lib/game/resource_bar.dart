@@ -30,11 +30,16 @@ class ResourceBar extends StatelessWidget {
               children: [
                 Icon(_icons[r], size: 18),
                 const SizedBox(width: 4),
-                Text(
-                  '${_names[r]} '
-                  '${formatAmount(state.stockOf(game.playerId, r))} '
-                  '${formatChange(net[r]!)}/day',
-                  style: net[r]! < 0 ? TextStyle(color: falling) : null,
+                // The amount counts to its new value over the time until
+                // the next refresh, so it moves smoothly, not in jumps.
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: state.stockOf(game.playerId, r)),
+                  duration: GameController.slowRefresh,
+                  builder: (context, amount, _) => Text(
+                    '${_names[r]} ${formatAmount(amount)} '
+                    '${formatChange(net[r]!)}/day',
+                    style: net[r]! < 0 ? TextStyle(color: falling) : null,
+                  ),
                 ),
               ],
             ),

@@ -22,7 +22,19 @@ class MapPainter extends CustomPainter {
     this.playerId,
     this.memory,
     this.drag,
+    this.dark = false,
   }) : super(repaint: transform);
+
+  /// Drawn for a dark theme: light roads and names on a dark ground.
+  final bool dark;
+
+  /// Text and icons on the map's ground.
+  Color get _ink => dark ? Colors.white : Colors.black87;
+
+  /// Behind names and icons, so roads don't cross them.
+  Color get _paper => dark
+      ? Colors.black.withValues(alpha: 0.6)
+      : Colors.white.withValues(alpha: 0.85);
 
   /// Armies being dragged: their routes to where they would be dropped,
   /// and a note by the pointer.
@@ -71,7 +83,12 @@ class MapPainter extends CustomPainter {
       // one.
       final slow = road.quality < 1;
       final paint = Paint()
-        ..color = slow ? Colors.grey.shade400 : Colors.grey.shade700
+        ..color = switch ((slow, dark)) {
+          (false, false) => Colors.grey.shade700,
+          (true, false) => Colors.grey.shade400,
+          (false, true) => Colors.grey.shade400,
+          (true, true) => Colors.grey.shade700,
+        }
         ..strokeWidth = (slow ? 1.5 : 3) * s
         ..style = PaintingStyle.stroke;
       final start = toScreen(road.points.first);
@@ -148,6 +165,20 @@ class MapPainter extends CustomPainter {
       // holds the armies).
       if (battleIn(state, province.id) != null) {
         _drawSwords(canvas, center + const Offset(1, 0.7) * radius, s);
+      }
+
+      // Its buildings, a construction, and a rebellion warning (ours
+      // only): small icons in a row left of the circle, at its bottom.
+      final icons = cityIcons(state, province.id, playerId: playerId);
+      var right = center.dx - radius - 2 * s; // the row ends here
+      for (final icon in icons.reversed) {
+        _drawIcon(
+          canvas,
+          icon,
+          Offset(right - _iconBox * s / 2, center.dy + 0.6 * radius),
+          s,
+        );
+        right -= (_iconBox + 1) * s;
       }
     }
 
@@ -269,6 +300,40 @@ class MapPainter extends CustomPainter {
     );
   }
 
+  /// A city icon's box, in pixels at zoom 1.
+  static const _iconBox = 11.0;
+
+  /// [icon] on a small white rounded square centred on [c].
+  void _drawIcon(Canvas canvas, CityIcon icon, Offset c, double s) {
+    final box = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: c, width: _iconBox * s, height: _iconBox * s),
+      Radius.circular(2 * s),
+    );
+    canvas.drawRRect(box, Paint()..color = _paper);
+    if (icon.damaged) {
+      canvas.drawRRect(
+        box,
+        Paint()
+          ..color = Colors.red.shade700
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1 * s,
+      );
+    }
+    final glyph = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.icon.codePoint),
+        style: TextStyle(
+          fontFamily: icon.icon.fontFamily,
+          package: icon.icon.fontPackage,
+          fontSize: (_iconBox - 2) * s,
+          color: icon.color ?? _ink,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    glyph.paint(canvas, c - Offset(glyph.width / 2, glyph.height / 2));
+  }
+
   /// Two crossed swords, red with a white outline, centred on [c].
   void _drawSwords(Canvas canvas, Offset c, double s) {
     final h = 6 * s; // half the symbol's size
@@ -367,7 +432,7 @@ class MapPainter extends CustomPainter {
       text: TextSpan(
         text: province.name,
         style: TextStyle(
-          color: Colors.black87,
+          color: _ink,
           fontSize: 12 * s,
           fontWeight: province.isCapital ? FontWeight.bold : FontWeight.normal,
         ),
@@ -382,10 +447,7 @@ class MapPainter extends CustomPainter {
       cityNameRect(layout, province),
       const Radius.circular(3),
     );
-    canvas.drawRRect(
-      box,
-      Paint()..color = Colors.white.withValues(alpha: 0.85),
-    );
+    canvas.drawRRect(box, Paint()..color = _paper);
     label.paint(canvas, topLeft);
   }
 
@@ -399,7 +461,49 @@ class MapPainter extends CustomPainter {
       !setEquals(oldDelegate.selectedGroupIds, selectedGroupIds) ||
       !setEquals(oldDelegate.hoveredArmyIds, hoveredArmyIds) ||
       oldDelegate.playerId != playerId ||
-      oldDelegate.drag != drag;
+      oldDelegate.drag != drag ||
+      oldDelegate.dark != dark;
+}
+
+/// One small icon by a city: what it shows, in which colour (null: the
+/// map's ink, black or white with the theme), and whether
+/// it is a damaged building.
+typedef CityIcon = ({IconData icon, Color? color, bool damaged});
+
+/// The icon for each building.
+const buildingIcons = {
+  Building.recruitmentOffice: Icons.badge,
+  Building.barracks: Icons.cabin,
+  Building.fortress: Icons.castle,
+  Building.farm: Icons.agriculture,
+  Building.market: Icons.storefront,
+};
+
+/// The icons drawn by [provinceId]'s city, left to right: its buildings
+/// (grey and marked when damaged), an amber hammer while something is
+/// built or repaired, and an orange warning if it may rebel against
+/// [playerId].
+List<CityIcon> cityIcons(
+  GameState state,
+  String provinceId, {
+  String? playerId,
+}) {
+  final p = state.provinces[provinceId]!;
+  return [
+    for (final b in Building.values)
+      if (p.buildings.contains(b))
+        (
+          icon: buildingIcons[b]!,
+          color: p.damaged.contains(b) ? Colors.grey : null, // null: ink
+          damaged: p.damaged.contains(b),
+        ),
+    if (p.construction != null)
+      (icon: Icons.construction, color: Colors.amber.shade800, damaged: false),
+    if (playerId != null &&
+        p.ownerId == playerId &&
+        rebelChance(state, provinceId) > 0)
+      (icon: Icons.warning, color: Colors.deepOrange, damaged: false),
+  ];
 }
 
 /// Armies being dragged: [armies] as they would be after the order their

@@ -16,16 +16,19 @@ class ClockBar extends StatelessWidget {
         Text(formatStoryTime(game.state.gameTime)),
         IconButton(
           icon: Icon(game.paused ? Icons.play_arrow : Icons.pause),
-          tooltip: game.paused ? 'Play' : 'Pause',
+          tooltip: game.paused ? 'Play (Space)' : 'Pause (Space)',
           onPressed: game.togglePause,
         ),
-        DropdownButton<int>(
-          value: game.speed,
-          items: [
-            for (final s in GameController.speeds)
-              DropdownMenuItem(value: s, child: Text('$s×')),
-          ],
-          onChanged: (s) => game.speed = s!,
+        Tooltip(
+          message: 'Speed (keys 1 to 4)',
+          child: DropdownButton<int>(
+            value: game.speed,
+            items: [
+              for (final s in GameController.speeds)
+                DropdownMenuItem(value: s, child: Text('$s×')),
+            ],
+            onChanged: (s) => game.speed = s!,
+          ),
         ),
         const SizedBox(width: 12),
       ],

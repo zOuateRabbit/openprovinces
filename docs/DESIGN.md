@@ -473,13 +473,31 @@ side panel becomes a bottom sheet):
   again when zoomed in.
 - **Battles**: red crossed swords on the city; its card and the side panel
   show how long it has lasted and, per side, men, morale and losses.
-- **Hover** a city, road, army or group box: its details show in the
-  **side panel**, over the selection (a "HOVER" heading, a tinted
-  background); the selection comes back when the pointer leaves (no
-  floating card). A hovered army's **route** is drawn like the selected
-  one's, but lighter. **Click** it: it becomes the selection. (Phones: no
-  hover, a tap selects.)
-- **Side panel**: what is selected (army or province) and the events list.
+- **Hover** a city, road, army or group box: its details show in a small
+  **floating card** next to the pointer (flipped to stay on the map; none
+  for what is already selected). A hovered army's **route** is drawn like
+  the selected one's, but lighter. **Click** it: it becomes the selection.
+  (Phones: no hover, a tap selects.)
+- **City icons**, in a row left of the circle: its buildings (greyed with
+  a red border when damaged), an amber hammer while building, and an
+  orange warning on our cities that may rebel.
+- **Side panel**, in three tabs: **Selected** (the selection and its
+  orders), **Armies (n)** and **Events**. Selecting anything, on the map
+  or from a list, shows the first tab.
+- **Event toasts**: the player's news (battles, captures, rebellions,
+  buildings, armies broken; not battle days) as small cards at the top of
+  the map, 5 s each, 3 at most; a click selects the city.
+- **Camera**: glides (0.4 s) rather than jumps. A **double-click** zooms
+  in ×2 there; the **whole-map** button (bottom right) or **Home** zooms
+  out; clicking an army or event in a list glides there if it is off
+  screen (from the whole map, zooming in ×3). Smooth wheel zoom: later.
+- **Keys**: Space pause/play, 1–4 speed, S stop the selected army, Esc
+  clear the selection, Home whole map.
+- **Theme**: an olive seed colour; light, dark or as the system, with the
+  AppBar button (not kept between runs yet).
+- **Refresh**: the map moves every frame; the panel, stocks and clock
+  refresh once a real second (at once on actions), the stocks counting
+  smoothly between.
 - **Top bar**: game clock, speed (locally with pause), night pause.
 - **Bottom bar**: totals, diplomacy, menu.
 

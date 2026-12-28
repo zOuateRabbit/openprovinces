@@ -1,10 +1,14 @@
 import 'package:engine/engine.dart';
+import 'package:flutter/services.dart' // not in material_ui
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../game/clock_bar.dart';
+import '../game/event_toasts.dart';
 import '../game/game_controller.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
+import '../main.dart' show nextThemeMode, themeMode;
 import 'map_loader.dart';
 import 'map_view.dart';
 
@@ -26,6 +30,7 @@ class _MapScreenState extends State<MapScreen>
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
     _startTestGame().then(
       (game) {
         if (mounted) setState(() => _game = game);
@@ -58,8 +63,36 @@ class _MapScreenState extends State<MapScreen>
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _game?.dispose();
     super.dispose();
+  }
+
+  /// The game's keys, wherever the keyboard focus is: Space pauses or
+  /// plays, 1 to 4 pick a speed, S stops the selected army, Escape clears
+  /// the selection. (Home, for the camera, is in MapView.)
+  bool _onKey(KeyEvent e) {
+    final game = _game;
+    if (game == null || e is! KeyDownEvent) return false;
+    final key = e.logicalKey;
+    final speeds = {
+      LogicalKeyboardKey.digit1: 0,
+      LogicalKeyboardKey.digit2: 1,
+      LogicalKeyboardKey.digit3: 2,
+      LogicalKeyboardKey.digit4: 3,
+    };
+    if (key == LogicalKeyboardKey.space) {
+      game.togglePause();
+    } else if (speeds[key] case final i?) {
+      game.speed = GameController.speeds[i];
+    } else if (key == LogicalKeyboardKey.keyS) {
+      game.stopSelected();
+    } else if (key == LogicalKeyboardKey.escape) {
+      game.clickOn(); // a click on nothing: clears the selection
+    } else {
+      return false; // not ours: let others have it
+    }
+    return true;
   }
 
   @override
@@ -68,7 +101,27 @@ class _MapScreenState extends State<MapScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('OpenProvinces'),
-        actions: [if (game != null) ClockBar(game: game)],
+        actions: [
+          if (game != null) ClockBar(game: game),
+          // Light, dark, or as the system is.
+          ValueListenableBuilder(
+            valueListenable: themeMode,
+            builder: (context, mode, _) => IconButton(
+              icon: Icon(switch (mode) {
+                ThemeMode.system => Icons.brightness_auto,
+                ThemeMode.light => Icons.light_mode,
+                ThemeMode.dark => Icons.dark_mode,
+              }),
+              tooltip: switch (mode) {
+                ThemeMode.system => 'Theme: as the system',
+                ThemeMode.light => 'Theme: light',
+                ThemeMode.dark => 'Theme: dark',
+              },
+              onPressed: () => themeMode.value = nextThemeMode(mode),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: switch ((game, _error)) {
         (_, final Object e) => Center(child: Text('Error: $e')),
@@ -80,9 +133,20 @@ class _MapScreenState extends State<MapScreen>
                 children: [
                   // The map takes the rest, and moves on every frame.
                   Expanded(
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([g, g.frame]),
-                      builder: (context, _) => MapView(game: g),
+                    child: Stack(
+                      children: [
+                        ListenableBuilder(
+                          listenable: Listenable.merge([g, g.frame]),
+                          builder: (context, _) => MapView(game: g),
+                        ),
+                        // News, at the top of the map.
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          right: 8,
+                          child: Center(child: EventToasts(game: g)),
+                        ),
+                      ],
                     ),
                   ),
                   // The rest: at once on actions, else once a second.

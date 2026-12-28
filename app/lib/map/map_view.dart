@@ -1,10 +1,15 @@
 import 'package:engine/engine.dart';
+import 'package:flutter/gestures.dart'
+    show kDoubleTapTimeout; // not in material_ui
+import 'package:flutter/services.dart' // not in material_ui
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
 import 'army_drag.dart';
 import 'army_labels.dart';
 import 'details.dart' show destinationName, formatDuration;
+import 'hover_card.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
 
@@ -21,7 +26,7 @@ class MapView extends StatefulWidget {
   State<MapView> createState() => _MapViewState();
 }
 
-class _MapViewState extends State<MapView> {
+class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
   /// Zoom and pan: InteractiveViewer writes them, the painter reads them.
   final _transform = TransformationController();
 
@@ -29,8 +34,133 @@ class _MapViewState extends State<MapView> {
   /// painter writes it, clicks and hovering read it.
   final _labels = LabelMemory();
 
+  /// Drives camera glides (see [_glideTo]).
+  late final AnimationController _glide = AnimationController(
+    vsync: this,
+    duration: glideTime,
+  )..addListener(() => _transform.value = _glideTween!.evaluate(_glideCurve));
+  late final _glideCurve = CurvedAnimation(
+    parent: _glide,
+    curve: Curves.easeInOut,
+  );
+  Matrix4Tween? _glideTween;
+
+  /// How long a camera glide takes.
+  static const glideTime = Duration(milliseconds: 400);
+
+  /// Moves the camera smoothly from where it is to [target] (a zoom/pan
+  /// matrix, as InteractiveViewer keeps it).
+  void _glideTo(Matrix4 target) {
+    _glideTween = Matrix4Tween(begin: _transform.value.clone(), end: target);
+    _glide.forward(from: 0);
+  }
+
+  /// Back to the whole map.
+  void _home() => _glideTo(Matrix4.identity());
+
+  /// The most InteractiveViewer lets you zoom in (1 = the whole map).
+  static const maxZoom = 8.0;
+
+  /// The camera matrix for [zoom] and [pan], with the pan kept so the map
+  /// still fills the view (as InteractiveViewer keeps it).
+  Matrix4 _camera(Size size, double zoom, Offset pan) {
+    final z = zoom.clamp(1.0, maxZoom);
+    final x = pan.dx.clamp(size.width * (1 - z), 0.0);
+    final y = pan.dy.clamp(size.height * (1 - z), 0.0);
+    return Matrix4.diagonal3Values(z, z, 1)..setTranslationRaw(x, y, 0);
+  }
+
+  /// Zooms in ×2 (up to [maxZoom]) around [pos], which stays put.
+  void _zoomInAt(Size size, Offset pos) {
+    final layout = _layout(size);
+    final factor = (layout.zoom * 2).clamp(1.0, maxZoom) / layout.zoom;
+    _glideTo(
+      _camera(size, layout.zoom * factor, pos - (pos - layout.pan) * factor),
+    );
+  }
+
+  /// Zoom used when a list asks to look at something while the whole map
+  /// shows (see [_lookAt]).
+  static const lookZoom = 3.0;
+
+  /// The map's size at the last build: for requests from outside it.
+  Size? _size;
+
+  /// A list asked to look at a spot: glide there if it isn't in view,
+  /// keeping the zoom; from the whole map, zoom in to [lookZoom].
+  void _lookAt() {
+    final spot = widget.game.lookTarget;
+    final size = _size;
+    if (spot == null || size == null) return;
+    final layout = _layout(size);
+    final zoomed = layout.zoom > 1.01;
+    final onScreen = layout.toScreen(spot);
+    final inner = (Offset.zero & size).deflate(size.shortestSide * 0.1);
+    if (zoomed && inner.contains(onScreen)) return; // already in view
+    final zoom = zoomed ? layout.zoom : lookZoom;
+    // Where the spot is at zoom 1, then the pan that puts it in the middle.
+    final base = MapLayout(widget.game.map, size).toScreen(spot);
+    _glideTo(_camera(size, zoom, size.center(Offset.zero) - base * zoom));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.game.lookRequests.addListener(_lookAt);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void didUpdateWidget(MapView old) {
+    super.didUpdateWidget(old);
+    if (old.game != widget.game) {
+      old.game.lookRequests.removeListener(_lookAt);
+      widget.game.lookRequests.addListener(_lookAt);
+    }
+  }
+
+  /// When and where the last click was: a second one soon after, close by,
+  /// is a double-click.
+  final _sinceClick = Stopwatch();
+  Offset? _lastClick;
+
+  /// Whether a click at [pos] now makes a double-click with the last one.
+  bool _isDoubleClick(Offset pos) {
+    final last = _lastClick;
+    final isDouble =
+        last != null &&
+        _sinceClick.isRunning &&
+        _sinceClick.elapsed <= kDoubleTapTimeout &&
+        (pos - last).distance <= doubleClickSlop;
+    _lastClick = isDouble ? null : pos; // a third click starts again
+    _sinceClick
+      ..reset()
+      ..start();
+    return isDouble;
+  }
+
+  /// How far (pixels) apart two clicks can be and still be a double-click.
+  static const doubleClickSlop = 20.0;
+
+  /// The map's keys, wherever the keyboard focus is: Home for the whole
+  /// map. (The game's keys are in MapScreen.)
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.home) {
+      return false; // not ours: let others have it
+    }
+    _home();
+    return true;
+  }
+
+  /// Where the mouse is over the map, for the hover card; null when off.
+  Offset? _pointer;
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    widget.game.lookRequests.removeListener(_lookAt);
+    _glideCurve.dispose();
+    _glide.dispose();
     _transform.dispose(); // controllers must be released
     super.dispose();
   }
@@ -57,6 +187,9 @@ class _MapViewState extends State<MapView> {
       MapLayout.fromMatrix(widget.game.map, size, _transform.value);
 
   void _tap(Size size, Offset pos) {
+    // The first click already did its work (select, order): the second
+    // only zooms in.
+    if (_isDoubleClick(pos)) return _zoomInAt(size, pos);
     final hit = _hitAt(size, pos);
     if (hit is List<Army>) return widget.game.clickOnGroup(hit);
     if (hit is Battle) return widget.game.clickOnBattle(hit);
@@ -167,6 +300,7 @@ class _MapViewState extends State<MapView> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final size = constraints.biggest;
+      _size = size; // for look requests, which come from outside
       final game = widget.game;
       // The hovered armies: their routes are drawn too, lighter.
       final hoveredArmyIds = switch (game.hovered) {
@@ -174,7 +308,13 @@ class _MapViewState extends State<MapView> {
         List<Army> group => {for (final a in group) a.id},
         _ => const <String>{},
       };
-      return MouseRegion(
+      return _mouse(size, game, hoveredArmyIds);
+    },
+  );
+
+  /// The map itself, with its pointer handling: hover, drag, click.
+  Widget _mouse(Size size, GameController game, Set<String> hoveredArmyIds) =>
+      MouseRegion(
         cursor: _drag != null
             ? SystemMouseCursors.grabbing
             : _overOwnArmy
@@ -182,10 +322,14 @@ class _MapViewState extends State<MapView> {
             : MouseCursor.defer,
         onHover: (e) {
           _hover(size, e.localPosition);
+          setState(() => _pointer = e.localPosition); // the card follows
           final over = _ownArmiesAt(size, e.localPosition) != null;
           if (over != _overOwnArmy) setState(() => _overOwnArmy = over);
         },
-        onExit: (_) => game.hover(null),
+        onExit: (_) {
+          game.hover(null);
+          setState(() => _pointer = null);
+        },
         // A press on our armies drags them; anywhere else the
         // InteractiveViewer below pans, and a click selects or orders.
         child: RawGestureDetector(
@@ -227,6 +371,7 @@ class _MapViewState extends State<MapView> {
                       playerId: game.playerId,
                       memory: _labels,
                       drag: _preview(size),
+                      dark: Theme.of(context).brightness == Brightness.dark,
                     ),
                   ),
                 ),
@@ -236,13 +381,31 @@ class _MapViewState extends State<MapView> {
                   transformationController: _transform,
                   minScale: 1,
                   maxScale: 8,
+                  // Grabbing the map stops a glide, not fight it.
+                  onInteractionStart: (_) => _glide.stop(),
                   child: SizedBox.fromSize(size: size),
+                ),
+                // What the pointer is on, next to it (not while dragging:
+                // the drag shows its own note).
+                Positioned.fill(
+                  child: HoverCard(
+                    game: game,
+                    pointer: _drag == null ? _pointer : null,
+                  ),
+                ),
+                // Back to the whole map (also the Home key).
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: IconButton.filledTonal(
+                    icon: const Icon(Icons.zoom_out_map),
+                    tooltip: 'Whole map (Home)',
+                    onPressed: _home,
+                  ),
                 ),
               ],
             ),
           ),
         ),
       );
-    },
-  );
 }

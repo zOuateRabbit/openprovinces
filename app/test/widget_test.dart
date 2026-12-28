@@ -1,11 +1,21 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:engine/engine.dart'
     show Building, Point, Resource, buildProblem;
-import 'package:material_ui/material_ui.dart' show ListTile;
+import 'package:material_ui/material_ui.dart'
+    show
+        Brightness,
+        Card,
+        InteractiveViewer,
+        ListTile,
+        Matrix4,
+        Theme,
+        ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/main.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:openprovinces/map/army_labels.dart';
+import 'package:openprovinces/map/hover_card.dart';
 import 'package:openprovinces/map/map_layout.dart';
 import 'package:openprovinces/map/map_view.dart';
 
@@ -56,18 +66,18 @@ void main() {
       find.text('Click a city or a road to send it there, or drag it.'),
       findsOneWidget,
     );
-    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Stop (S)'), findsNothing);
 
     // 2. Eastholm: it marches, and Stop appears.
     final eastholm = game.map.province('E').city;
     await tester.tapAt(topLeft + layout.toScreen(eastholm));
     await tester.pump();
-    expect(find.text('Stop'), findsOneWidget);
+    expect(find.text('Stop (S)'), findsOneWidget);
 
     // 3. Stop: it halts on the road.
-    await tester.tap(find.text('Stop'));
+    await tester.tap(find.text('Stop (S)'));
     await tester.pump();
-    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Stop (S)'), findsNothing);
     expect(find.text('Stopped on the road'), findsOneWidget);
   });
 
@@ -180,7 +190,7 @@ void main() {
     });
   });
 
-  testWidgets('hovering shows in the panel over the selection, then leaves', (
+  testWidgets('hovering shows a card by the pointer, then leaves', (
     tester,
   ) async {
     await startApp(tester);
@@ -198,21 +208,127 @@ void main() {
     expect(find.text('Westmark (capital)'), findsOneWidget);
 
     // A mouse, not a finger: only a mouse hovers. Over Midvale: its
-    // details take the selection's place.
+    // details in a card next to the pointer; the panel keeps Westmark.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: topLeft + const Offset(2, 2));
-    await mouse.moveTo(topLeft + layout.toScreen(map.province('C').city));
+    final midvale = topLeft + layout.toScreen(map.province('C').city);
+    await mouse.moveTo(midvale);
     await tester.pump();
-    expect(find.text('HOVER'), findsOneWidget);
-    expect(find.text('Recruits: 0/day (base 400)'), findsOneWidget);
-    expect(find.text('Westmark (capital)'), findsNothing); // hidden
+    final recruits = find.descendant(
+      of: find.byType(HoverCard),
+      matching: find.text('Recruits: 0/day (base 400)'),
+    );
+    expect(recruits, findsOneWidget);
+    final card = tester.getRect(find.byType(Card).last);
+    expect(card.topLeft, midvale + const Offset(16, 16)); // below right
+    expect(find.text('Westmark (capital)'), findsOneWidget); // the panel
 
-    // Away from everything: the selection is back.
+    // Away from everything: no card.
     await mouse.moveTo(topLeft + const Offset(2, 2)); // an empty corner
     await tester.pump();
-    expect(find.text('HOVER'), findsNothing);
-    expect(find.text('Recruits: 0/day (base 400)'), findsNothing);
+    expect(recruits, findsNothing);
     expect(find.text('Westmark (capital)'), findsOneWidget);
+  });
+
+  testWidgets('the whole-map button glides back from a zoom', (tester) async {
+    await startApp(tester);
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byType(InteractiveViewer),
+    );
+    final transform = viewer.transformationController!;
+    transform.value = Matrix4.diagonal3Values(3, 3, 1); // zoomed in ×3
+
+    await tester.tap(find.byTooltip('Whole map (Home)'));
+    await tester.pump(); // the glide's first frame: its time 0
+    await tester.pump(const Duration(milliseconds: 200)); // halfway
+    final halfway = transform.value.getMaxScaleOnAxis();
+    expect(halfway, inExclusiveRange(1, 3)); // gliding, not jumping
+    await tester.pump(const Duration(milliseconds: 250)); // past the end
+    expect(transform.value, Matrix4.identity());
+  });
+
+  /// The map's zoom now (1 = the whole map).
+  double zoomOf(WidgetTester tester) => tester
+      .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+      .transformationController!
+      .value
+      .getMaxScaleOnAxis();
+
+  testWidgets('a double-click zooms in ×2', (tester) async {
+    await startApp(tester);
+    final corner = tester.getTopLeft(find.byType(MapView)) + const Offset(4, 4);
+    await tester.tapAt(corner);
+    await tester.tapAt(corner);
+    await tester.pump(); // the glide's first frame
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(zoomOf(tester), closeTo(2, 1e-9));
+  });
+
+  testWidgets('a click in the army list glides the map to it', (tester) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    final army = game.state.armies[0];
+    await tester.tap(find.text('Armies (1)')); // the tab
+    await tester.pump(); // the slide's first frame
+    await tester.pump(const Duration(milliseconds: 500)); // it slides in
+    await tester.tap(find.widgetWithText(ListTile, army.name));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(zoomOf(tester), closeTo(3, 1e-9)); // from the whole map: ×3
+    expect(game.selectedArmy?.id, army.id);
+    // Selected: the panel is back on its first tab, with the details.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('SELECTED'), findsOneWidget);
+  });
+
+  testWidgets('a finished building shows a toast, which then leaves', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    game.clickOn(province: game.map.province('B'));
+    game.buildInSelected(Building.recruitmentOffice); // ready in 1 day
+    game.speed = 1000; // a story day in about 3.6 s
+    final toast = find.text('Westmark built a recruitment office in Northwood');
+    for (var i = 0; i < 50 && toast.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(toast, findsOneWidget);
+    game.togglePause();
+    await tester.pump(const Duration(seconds: 6)); // shown for 5 s
+    await tester.pump(const Duration(seconds: 1)); // the fade
+    expect(toast, findsNothing);
+  });
+
+  testWidgets('the theme button goes light, dark, then as the system', (
+    tester,
+  ) async {
+    addTearDown(() => themeMode.value = ThemeMode.system); // a global
+    await startApp(tester);
+    Brightness brightness() =>
+        Theme.of(tester.element(find.byType(MapView))).brightness;
+
+    await tester.tap(find.byTooltip('Theme: as the system'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1)); // the theme's fade
+    expect(brightness(), Brightness.light);
+    await tester.tap(find.byTooltip('Theme: light'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1)); // the theme's fade
+    expect(brightness(), Brightness.dark);
+    expect(find.byTooltip('Theme: dark'), findsOneWidget);
+  });
+
+  testWidgets('keys: Space pauses, 2 sets 10×, Escape clears', (tester) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    game.clickOn(province: game.map.province('A'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(game.paused, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    expect(game.speed, 10);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(game.selectedProvince, isNull);
   });
 }

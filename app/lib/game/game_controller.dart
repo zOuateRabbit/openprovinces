@@ -88,14 +88,29 @@ class GameController extends ChangeNotifier {
   }
 
   /// Selects [province], never ordering a march there (unlike clickOn
-  /// with an army selected): for lists, such as the events list.
+  /// with an army selected), and asks the map to look at it: for lists,
+  /// such as the events list.
   void selectProvince(MapProvince province) {
     _selectedProvinceId = province.id;
     _selectedBattleId = null;
     _selectedArmyId = null;
     _selectedGroupIds = const [];
+    _look.ask(province.city);
     notifyListeners();
   }
+
+  /// Selects [army] (as a click on it) and asks the map to look at it: for
+  /// lists, such as the player's armies.
+  void selectArmyFromList(Army army) {
+    clickOn(army: army);
+    _look.ask(positionOf(army, map));
+  }
+
+  /// Fires when a list asks the map to look at a spot ([lookTarget]): the
+  /// map glides there if it isn't in view.
+  Listenable get lookRequests => _look;
+  Point? get lookTarget => _look.target;
+  final _look = _Look();
 
   /// A click on a road battle's swords: with one of our armies or groups
   /// selected, they march to the battle's spot (to join it); otherwise the
@@ -341,6 +356,7 @@ class GameController extends ChangeNotifier {
   void dispose() {
     _ticker.dispose(); // stop being called every frame
     _frame.dispose();
+    _look.dispose();
     super.dispose();
   }
 }
@@ -348,4 +364,14 @@ class GameController extends ChangeNotifier {
 /// A notifier the controller fires itself (notifyListeners is protected).
 class _Frame extends ChangeNotifier {
   void fire() => notifyListeners();
+}
+
+/// The last spot a list asked the map to look at; fires on every ask,
+/// even for the same spot again.
+class _Look extends ChangeNotifier {
+  Point? target;
+  void ask(Point spot) {
+    target = spot;
+    notifyListeners();
+  }
 }
