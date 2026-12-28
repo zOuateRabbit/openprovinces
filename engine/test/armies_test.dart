@@ -154,8 +154,8 @@ void main() {
         'army-1',
         const Waypoint.city('E'),
       );
-      // Through Northwood (70.7 km, 2.8 days), not yet at Eastholm.
-      state = advance(state, map, const Duration(days: 4));
+      // Through Northwood (21.2 km, 0.85 days), not yet at Eastholm.
+      state = advance(state, map, const Duration(days: 1));
       final army = armyById(state, 'army-1');
       expect(army.roadId, 'r6');
       expect(troopCount(army.units), greaterThanOrEqualTo(3000));

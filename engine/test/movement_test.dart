@@ -5,8 +5,8 @@ import 'helpers.dart';
 
 void main() {
   final map = loadTestMap();
-  final r2 = roadOf(map, 'r2'); // A–C, 50 km, quality 1.0
-  final r3 = roadOf(map, 'r3'); // A–D, 70.7 km, quality 0.5 (a track)
+  final r2 = roadOf(map, 'r2'); // A–C, 15 km, quality 1.0
+  final r3 = roadOf(map, 'r3'); // A–D, 21.2 km, quality 0.5 (a track)
 
   /// An infantry army leaving Westmark (A) on [road], with [path] after it.
   Army marching(
@@ -46,13 +46,13 @@ void main() {
   });
 
   group('advanceArmy on one road', () {
-    test('one day on a 50 km road: halfway', () {
+    test('7h12 on a 15 km road: halfway', () {
       final moved = advanceArmy(
         marching(r2),
         map,
-        const Duration(days: 1),
+        const Duration(hours: 7, minutes: 12),
       ).army;
-      expect(moved.progress, 0.5);
+      expect(moved.progress, closeTo(0.5, 1e-9));
       expect(moved.roadId, 'r2');
       expect(moved.moving, isTrue);
     });
@@ -63,8 +63,8 @@ void main() {
         map,
         const Duration(days: 1),
       ).army;
-      // 25 km/day × 0.5 = 12.5 km out of 70.7 km
-      expect(moved.progress, closeTo(0.177, 0.001));
+      // 25 km/day × 0.5 = 12.5 km out of 21.2 km
+      expect(moved.progress, closeTo(0.589, 0.001));
     });
 
     test('a stopped army does not move', () {
@@ -82,11 +82,11 @@ void main() {
 
   group('advanceArmy arriving', () {
     test('reaching the end of the road: stops in the city', () {
-      // r2 is 50 km: exactly 2 days at 25 km/day
+      // r2 is 15 km: exactly 14h24 at 25 km/day
       final moved = advanceArmy(
         marching(r2),
         map,
-        const Duration(days: 2),
+        const Duration(hours: 14, minutes: 24),
       ).army;
       expect(moved.provinceId, 'C');
       expect(moved.roadId, isNull);
@@ -95,12 +95,16 @@ void main() {
     });
 
     test('leftover time is used on the next road of the path', () {
-      // A→C on r2 (2 days), then C→E on r7: 1 day = 25 of its 50 km
+      // A→C on r2 (14h24), then C→E on r7: 7h12 = 7.5 of its 15 km
       final army = marching(r2, path: ['r7']);
-      final moved = advanceArmy(army, map, const Duration(days: 3)).army;
+      final moved = advanceArmy(
+        army,
+        map,
+        const Duration(hours: 21, minutes: 36),
+      ).army;
       expect(moved.provinceId, 'C');
       expect(moved.roadId, 'r7');
-      expect(moved.progress, 0.5);
+      expect(moved.progress, closeTo(0.5, 1e-9));
       expect(moved.path, isEmpty);
       expect(moved.moving, isTrue);
     });

@@ -28,7 +28,7 @@ void main() {
     ],
   );
 
-  /// army-1 on a forced march from A to B (about 71 km).
+  /// army-1 on a forced march from A to B (about 21 km: 13h35 forced).
   GameState forcedToB(GameState state) => orderMove(
     setForcedMarch(state, 'p1', 'army-1', true),
     map,
@@ -48,21 +48,22 @@ void main() {
   });
 
   test('it costs 15 morale a day, and ends at the route\'s end', () {
-    var state = advance(forcedToB(game()), map, const Duration(days: 1));
-    expect(army1(state).morale, closeTo(85, 1e-6));
+    var state = advance(forcedToB(game()), map, const Duration(hours: 12));
+    expect(army1(state).morale, closeTo(92.5, 1e-6));
     expect(army1(state).forcedMarch, isTrue);
 
-    // In B after about 1.9 days: no longer forcing, resting from there.
-    state = advance(state, map, const Duration(days: 1));
+    // In B after about 13h35: no longer forcing, resting from there.
+    state = advance(state, map, const Duration(hours: 2));
     expect(army1(state).roadId, isNull);
     expect(army1(state).provinceId, 'B');
     expect(army1(state).forcedMarch, isFalse);
-    expect(army1(state).morale, lessThan(80));
+    expect(army1(state).morale, lessThan(92)); // 8.5 lost, a little rest
   });
 
   test('at morale 30 it is exhausted: it marches on at a normal pace', () {
+    // 5 points: exhausted after 8 hours, before reaching B.
     var state = forcedToB(withMorale(game(), 35));
-    state = advance(state, map, const Duration(days: 1));
+    state = advance(state, map, const Duration(hours: 9));
     expect(army1(state).morale, 30);
     expect(army1(state).forcedMarch, isFalse);
     expect(army1(state).moving, isTrue);

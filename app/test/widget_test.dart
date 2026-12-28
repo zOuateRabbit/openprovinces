@@ -213,9 +213,9 @@ void main() {
       final view = find.byType(MapView);
       final game = tester.widget<MapView>(view).game;
       final layout = MapLayout(game.map, tester.getSize(view));
-      // Halfway along r7, Midvale (50, 50) to Eastholm (100, 50).
+      // Halfway along r7, Midvale (15, 15) to Eastholm (30, 15).
       final target =
-          tester.getTopLeft(view) + layout.toScreen(const Point(75, 50));
+          tester.getTopLeft(view) + layout.toScreen(const Point(22.5, 15));
 
       final drag = await tester.startGesture(await westmarkBox(tester));
       await drag.moveTo(target - const Offset(40, 0));
@@ -228,7 +228,7 @@ void main() {
       final army = game.state.armies.firstWhere((a) => a.id == 'army-1');
       expect(army.moving, isTrue);
       expect(army.path, ['r7']);
-      expect(army.stopKm, closeTo(25, 1));
+      expect(army.stopKm, closeTo(7.5, 0.3));
       expect(game.selectedArmy?.id, 'army-1'); // selected: its route shows
     });
 

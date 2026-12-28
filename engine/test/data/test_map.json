@@ -2,20 +2,20 @@
   "id": "test-5",
   "name": "Test map (5 provinces)",
   "provinces": [
-    { "id": "A", "name": "Westmark",  "city": [0, 50],   "terrain": "plains", "baseRecruitment": 500, "isCapital": true },
-    { "id": "B", "name": "Northwood", "city": [50, 0],   "terrain": "forest", "baseRecruitment": 300 },
-    { "id": "C", "name": "Midvale",   "city": [50, 50],  "terrain": "hills",  "baseRecruitment": 400 },
-    { "id": "D", "name": "Southfen",  "city": [50, 100], "terrain": "plains", "baseRecruitment": 300 },
-    { "id": "E", "name": "Eastholm",  "city": [100, 50], "terrain": "plains", "baseRecruitment": 500, "isCapital": true }
+    { "id": "A", "name": "Westmark",  "city": [0, 15],  "terrain": "plains", "baseRecruitment": 500, "isCapital": true },
+    { "id": "B", "name": "Northwood", "city": [15, 0],  "terrain": "forest", "baseRecruitment": 300 },
+    { "id": "C", "name": "Midvale",   "city": [15, 15], "terrain": "hills",  "baseRecruitment": 400 },
+    { "id": "D", "name": "Southfen",  "city": [15, 30], "terrain": "plains", "baseRecruitment": 300 },
+    { "id": "E", "name": "Eastholm",  "city": [30, 15], "terrain": "plains", "baseRecruitment": 500, "isCapital": true }
   ],
   "roads": [
-    { "id": "r1", "from": "A", "to": "B", "points": [[0, 50], [50, 0]] },
-    { "id": "r2", "from": "A", "to": "C", "points": [[0, 50], [50, 50]] },
-    { "id": "r3", "from": "A", "to": "D", "points": [[0, 50], [50, 100]], "quality": 0.5 },
-    { "id": "r4", "from": "B", "to": "C", "points": [[50, 0], [50, 50]] },
-    { "id": "r5", "from": "C", "to": "D", "points": [[50, 50], [50, 100]] },
-    { "id": "r6", "from": "B", "to": "E", "points": [[50, 0], [100, 50]] },
-    { "id": "r7", "from": "C", "to": "E", "points": [[50, 50], [100, 50]] },
-    { "id": "r8", "from": "D", "to": "E", "points": [[50, 100], [85, 95], [100, 50]] }
+    { "id": "r1", "from": "A", "to": "B", "points": [[0, 15], [15, 0]] },
+    { "id": "r2", "from": "A", "to": "C", "points": [[0, 15], [15, 15]] },
+    { "id": "r3", "from": "A", "to": "D", "points": [[0, 15], [15, 30]], "quality": 0.5 },
+    { "id": "r4", "from": "B", "to": "C", "points": [[15, 0], [15, 15]] },
+    { "id": "r5", "from": "C", "to": "D", "points": [[15, 15], [15, 30]] },
+    { "id": "r6", "from": "B", "to": "E", "points": [[15, 0], [30, 15]] },
+    { "id": "r7", "from": "C", "to": "E", "points": [[15, 15], [30, 15]] },
+    { "id": "r8", "from": "D", "to": "E", "points": [[15, 30], [25.5, 28.5], [30, 15]] }
   ]
 }

@@ -28,8 +28,8 @@ void main() {
   });
 
   test('a moving army moves, a standing one does not', () {
-    final after = advance(marching(), map, const Duration(days: 1));
-    expect(after.armies[0].progress, closeTo(0.5, 1e-9)); // 25 of 50 km
+    final after = advance(marching(), map, const Duration(hours: 6));
+    expect(after.armies[0].progress, closeTo(6.25 / 15, 1e-9)); // of 15 km
     expect(after.armies[1].provinceId, 'E');
     expect(after.armies[1].roadId, isNull);
   });
@@ -47,8 +47,8 @@ void main() {
     for (var i = 0; i < 9000; i++) {
       state = advance(state, map, const Duration(milliseconds: 400));
     }
-    // 25 km/day for 1/24 day = 1.04 km of 50: progress 1/48.
-    expect(state.armies[0].progress, closeTo(1 / 48, 1e-9));
+    // 25 km/day for 1/24 day = 1.04 km of 15.
+    expect(state.armies[0].progress, closeTo(25 / 24 / 15, 1e-9));
   });
 
   test('one long advance gives the same as hour by hour', () {
@@ -68,21 +68,24 @@ void main() {
   });
 
   test('in a long advance, a city taken early produces for the rest', () {
-    // Westmark's army reaches Midvale (50 km) after 2 days, in one 3-day
-    // advance: taken then, it produces for the third day, on top of
+    // Westmark's army reaches Midvale (15 km) after 14h24, in one 1-day
+    // advance: taken then, it produces for the rest of the day, on top of
     // Westmark's own 9k money a day.
     final start = marching();
-    final after = advance(start, map, const Duration(days: 3));
+    final after = advance(start, map, const Duration(days: 1));
     final captured = after.events.whereType<ProvinceCaptured>().single;
     expect(captured.provinceId, 'C');
     expect(
-      captured.time.difference(DateTime.utc(1914, 6, 3)).inMinutes.abs(),
+      captured.time
+          .difference(DateTime.utc(1914, 6, 1, 14, 24))
+          .inMinutes
+          .abs(),
       lessThanOrEqualTo(60), // within the slice it happened in
     );
     final earned =
         after.stockOf('p1', Resource.money) -
         start.stockOf('p1', Resource.money);
-    expect(earned, greaterThan(3 * 9000 + 100));
+    expect(earned, greaterThan(9000 + 40));
   });
 
   test('a state advanced with the wrong map throws', () {

@@ -154,11 +154,11 @@ void main() {
   });
 
   group('daysToArrive', () {
-    test('Westmark to Eastholm: 100 km at 25 km/day', () {
+    test('Westmark to Eastholm: 30 km at 25 km/day', () {
       final ordered = orderMove(game(), map, 'p1', 'army-1', 'E');
-      expect(daysToArrive(westArmy(ordered), map), closeTo(4, 1e-9));
-      final after = advance(ordered, map, const Duration(days: 1));
-      expect(daysToArrive(westArmy(after), map), closeTo(3, 1e-9));
+      expect(daysToArrive(westArmy(ordered), map), closeTo(1.2, 1e-9));
+      final after = advance(ordered, map, const Duration(hours: 12));
+      expect(daysToArrive(westArmy(after), map), closeTo(0.7, 1e-9));
     });
 
     test('an army standing in a city: 0', () {
@@ -167,47 +167,47 @@ void main() {
   });
 
   group('orderMoveTo: a spot on a road', () {
-    test('through Midvale, then 10 km along r7, where it stops', () {
-      final ordered = orderMoveTo(game(), map, 'p1', 'army-1', 'r7', 10);
+    test('through Midvale, then 3 km along r7, where it stops', () {
+      final ordered = orderMoveTo(game(), map, 'p1', 'army-1', 'r7', 3);
       final army = westArmy(ordered);
       expect(army.roadId, 'r2');
       expect(army.path, ['r7']);
-      expect(army.stopKm, 10);
-      expect(daysToArrive(army, map), closeTo(60 / 25, 1e-9)); // 50 + 10 km
-      final after = advance(ordered, map, const Duration(days: 3));
+      expect(army.stopKm, 3);
+      expect(daysToArrive(army, map), closeTo(18 / 25, 1e-9)); // 15 + 3 km
+      final after = advance(ordered, map, const Duration(days: 1));
       final stopped = westArmy(after);
       expect(stopped.roadId, 'r7');
       expect(stopped.provinceId, 'C');
-      expect(stopped.progress, closeTo(10 / 50, 1e-9));
+      expect(stopped.progress, closeTo(3 / 15, 1e-9));
       expect(stopped.moving, isFalse);
       expect(stopped.stopKm, isNull); // arrived
     });
 
     test('enters the road by its quicker end', () {
-      // r3 runs from Westmark (A) to Southfen (D), about 70.7 km, at half
-      // speed. 65 km from A is quicker through Midvale and Southfen
-      // (100 + 2 × 5.7 km) than straight along it (2 × 65 km).
+      // r3 runs from Westmark (A) to Southfen (D), about 21.2 km, at half
+      // speed. 19.5 km from A is quicker through Midvale and Southfen
+      // (30 + 2 × 1.7 km) than straight along it (2 × 19.5 km).
       final r3 = map.road('r3');
-      final ordered = orderMoveTo(game(), map, 'p1', 'army-1', 'r3', 65);
+      final ordered = orderMoveTo(game(), map, 'p1', 'army-1', 'r3', 19.5);
       expect(westArmy(ordered).roadId, 'r2');
       expect(westArmy(ordered).path, ['r5', 'r3']);
       final after = advance(ordered, map, const Duration(days: 10));
       final stopped = westArmy(after);
       expect(stopped.roadId, 'r3');
       expect(stopped.provinceId, 'D'); // came in from Southfen
-      expect(stopped.progress, closeTo(1 - 65 / r3.length, 1e-9));
+      expect(stopped.progress, closeTo(1 - 19.5 / r3.length, 1e-9));
     });
 
     test('already on the road: straight there, turning back if needed', () {
-      final state = onRoad(game(), 'C', 'r7', 0.5); // 25 km, toward E
-      final ahead = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 40));
+      final state = onRoad(game(), 'C', 'r7', 0.5); // 7.5 km, toward E
+      final ahead = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 12));
       expect(ahead.provinceId, 'C');
       expect(ahead.path, isEmpty);
-      expect(daysToArrive(ahead, map), closeTo(15 / 25, 1e-9));
-      final back = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 10));
+      expect(daysToArrive(ahead, map), closeTo(4.5 / 25, 1e-9));
+      final back = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 3));
       expect(back.provinceId, 'E'); // turned back
       expect(back.path, isEmpty);
-      expect(daysToArrive(back, map), closeTo(15 / 25, 1e-9));
+      expect(daysToArrive(back, map), closeTo(4.5 / 25, 1e-9));
     });
 
     test('halted by a battle on the way, it keeps its route and stop', () {
@@ -247,8 +247,8 @@ void main() {
       expect(army.roadId, 'r1');
       expect(army.path, isEmpty);
       expect(army.waypoints, [const Waypoint.city('E')]);
-      // 3 days = 75 km: past Northwood (70.7 km), on toward Eastholm.
-      final after = westArmy(advance(state, map, const Duration(days: 3)));
+      // 1 day = 25 km: past Northwood (21.2 km), on toward Eastholm.
+      final after = westArmy(advance(state, map, const Duration(days: 1)));
       expect(after.roadId, 'r6');
       expect(after.provinceId, 'B');
       expect(after.moving, isTrue);
@@ -272,7 +272,7 @@ void main() {
         const Waypoint.city('D'),
       );
       expect(westArmy(state).waypoints, hasLength(2));
-      // 70.7 + 50 + 50 km = 6.8 days.
+      // 21.2 + 15 + 15 km = 2.05 days.
       final after = westArmy(advance(state, map, const Duration(days: 8)));
       expect(after.provinceId, 'D');
       expect(after.roadId, isNull);
@@ -287,11 +287,11 @@ void main() {
     });
 
     test('a stop partway along a road: it turns back there', () {
-      // 10 km along r7, then back through Midvale to Northwood.
-      var state = orderMoveTo(game(), map, 'p1', 'army-1', 'r7', 10);
+      // 3 km along r7, then back through Midvale to Northwood.
+      var state = orderMoveTo(game(), map, 'p1', 'army-1', 'r7', 3);
       state = orderAddStop(state, map, 'p1', 'army-1', viaB);
-      // 60 km to the stop: 2.4 days.
-      final back = westArmy(advance(state, map, const Duration(hours: 60)));
+      // 18 km to the stop: 17h17.
+      final back = westArmy(advance(state, map, const Duration(hours: 18)));
       expect(back.roadId, 'r7');
       expect(back.provinceId, 'E'); // turned back: coming from Eastholm's end
       expect(back.moving, isTrue);
@@ -335,12 +335,9 @@ void main() {
         const Waypoint.city('E'),
       );
       final route = plannedRouteOf(westArmy(state), map);
-      expect(
-        [for (final p in route) (p.x, p.y)],
-        [(0, 50), (50, 0), (100, 50)],
-      );
+      expect([for (final p in route) (p.x, p.y)], [(0, 15), (15, 0), (30, 15)]);
       expect(waypointSpot(const Waypoint.onRoad('r2', 10), map).x, 10);
-      // 70.7 + 70.7 km at 25 km/day.
+      // 21.2 + 21.2 km at 25 km/day.
       expect(
         plannedDaysToArrive(westArmy(state), map),
         closeTo(2 * map.road('r1').length / 25, 1e-9),

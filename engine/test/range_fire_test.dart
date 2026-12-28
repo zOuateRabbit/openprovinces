@@ -8,11 +8,11 @@ void main() {
 
   /// Westmark (p1) in A, Eastholm (p2) in E, the other cities neutral with
   /// [garrison] men. Westmark's 1st Army, with [guns] guns and fire mode
-  /// [mode], stands on the A–C road at [km] from A (C is 50 km from A).
+  /// [mode], stands on the A–C road at [km] from A (C is 15 km from A).
   GameState game({
     int guns = 5,
     FireMode mode = FireMode.atWill,
-    double km = 30,
+    double km = 7,
     bool moving = false,
     int garrison = 1000,
   }) {
@@ -32,7 +32,7 @@ void main() {
               ? a
                     .startRoad('r2', const [])
                     .copyWith(
-                      progress: km / 50,
+                      progress: km / 15,
                       moving: moving,
                       guns: guns,
                       fireMode: mode,
@@ -50,20 +50,20 @@ void main() {
 
   test('the damage falls evenly with distance', () {
     expect(rangeFactor(0), 1);
-    expect(rangeFactor(15), 0.5);
+    expect(rangeFactor(6), 0.5);
     expect(rangeFactor(gunRangeKm), 0);
-    expect(rangeFactor(45), 0);
+    expect(rangeFactor(20), 0);
   });
 
   test('firing at will: the nearest target within range is shelled', () {
-    // 20 km from C's neutral garrison; A, its own capital, is 30 km away.
+    // 8 km from C's neutral garrison; A, its own capital, is 7 km away.
     final start = game();
     expect(targetsInRange(start, map, army(start, 'army-1')!).single, (
       armyId: null,
       provinceId: 'C',
       ownerId: neutralSide,
       men: 1000,
-      km: 20.0,
+      km: 8.0,
     ));
     // It opens fire at once.
     expect(
@@ -75,14 +75,14 @@ void main() {
     expect(barrage.provinceId, 'C');
     expect(barrage.targetArmyId, isNull);
     expect(barrage.lost, 1000 - garrisonOf(state, 'C'));
-    // About 5 guns × 100 × 1/3 a day: some 170 men a day.
+    // About 5 guns × 100 × 1/3 a day (8 of 12 km): some 170 men a day.
     expect(barrage.lost, inInclusiveRange(260, 410));
     expect(state.provinces['C']!.ownerId, isNull); // shelling doesn't take it
   });
 
   test('closer, the guns do more harm', () {
-    final far = advance(game(km: 30), map, const Duration(days: 2));
-    final near = advance(game(km: 45), map, const Duration(days: 2));
+    final far = advance(game(km: 7), map, const Duration(days: 2));
+    final near = advance(game(km: 14), map, const Duration(days: 2));
     expect(
       barrageOf(near, 'army-1')!.lost,
       greaterThan(2 * barrageOf(far, 'army-1')!.lost),
@@ -91,7 +91,7 @@ void main() {
 
   test('no fire: out of range, holding fire, marching, or no guns', () {
     for (final state in [
-      game(km: 15), // 35 km from C
+      game(km: 0), // at Westmark: 15 km from C
       game(mode: FireMode.hold),
       game(guns: 0),
       game(moving: true),
@@ -113,7 +113,8 @@ void main() {
       isEmpty,
     );
 
-    // Eastholm's army, with guns, 10 km from Westmark's on the same road
+    // Eastholm's army, with guns, 6 km from Westmark's on the same road
+    // (beyond the 3 km where they would meet and fight a battle)
     // (returning fire, the default); Westmark fires at will at it.
     var state = game(garrison: 0);
     state = state.copyWith(
@@ -124,7 +125,7 @@ void main() {
                     .startRoad('r2', const [])
                     .copyWith(
                       provinceId: 'C',
-                      progress: 10 / 50, // 40 km from A
+                      progress: 2 / 15, // 13 km from A
                       moving: false,
                       guns: 3,
                     )
@@ -160,7 +161,7 @@ void main() {
   });
 
   test('an army shelled to its last man is destroyed', () {
-    var state = game(guns: 50, km: 45, garrison: 0);
+    var state = game(guns: 50, km: 13.5, garrison: 0);
     state = state.copyWith(
       armies: [
         for (final a in state.armies)

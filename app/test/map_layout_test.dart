@@ -8,9 +8,10 @@ import 'package:openprovinces/map/map_layout.dart';
 
 void main() {
   late GameMap map;
-  // The test map spans 100 km both ways; 272 = 100 km * 2 + 2 * 36 margin,
-  // so this size gives exactly 2 pixels per km.
+  // The test map spans 30 km both ways; 272 = 200 px + 2 * 36 margin, so
+  // this size gives 200 / 30 = 6.67 pixels per km.
   const size = Size(272, 272);
+  const pxPerKm = 200 / 30;
 
   setUpAll(() {
     // Read the file directly: no Flutter asset loading needed.
@@ -22,16 +23,16 @@ void main() {
       map.provinces.firstWhere((p) => p.id == id);
 
   group('toScreen', () {
-    test('places cities at 2 px per km inside the margin', () {
+    test('places cities at 6.67 px per km inside the margin', () {
       final layout = MapLayout(map, size);
-      expect(layout.scale, 2);
+      expect(layout.scale, closeTo(pxPerKm, 1e-9));
       expect(layout.toScreen(province('A').city), const Offset(36, 136));
       expect(layout.toScreen(province('E').city), const Offset(236, 136));
     });
 
     test('a wide window does not stretch the map', () {
       final layout = MapLayout(map, const Size(472, 272));
-      expect(layout.scale, 2);
+      expect(layout.scale, closeTo(pxPerKm, 1e-9));
     });
   });
 
@@ -87,21 +88,21 @@ void main() {
 
   group('roadSpotAt', () {
     test('the km along the road of the nearest point, from its A end', () {
-      final layout = MapLayout(map, size); // 2 px per km
+      final layout = MapLayout(map, size); // 6.67 px per km
       final onR2 = layout.roadSpotAt(const Offset(86, 141))!; // 5 px off
       expect(onR2.road.id, 'r2');
-      expect(onR2.km, closeTo(25, 1e-9)); // Westmark (A) at x 36
+      expect(onR2.km, closeTo(7.5, 1e-9)); // Westmark (A) at x 36
       final onR7 = layout.roadSpotAt(const Offset(206, 136))!;
       expect(onR7.road.id, 'r7');
-      expect(onR7.km, closeTo(35, 1e-9)); // Midvale (A end) at x 136
+      expect(onR7.km, closeTo(10.5, 1e-9)); // Midvale (A end) at x 136
     });
 
     test('on the curved r8, past its bend', () {
-      // The bend (85, 95) is 35.36 km from Southfen (50, 100), r8's A end;
-      // 1 km further toward Eastholm (100, 50) is (85.32, 94.05).
+      // The bend (25.5, 28.5) is 10.607 km from Southfen (15, 30), r8's A
+      // end; 1 km further toward Eastholm (30, 15) is (25.816, 27.551).
       final layout = MapLayout(map, size);
-      final point = layout.toScreen(const Point(85.32, 94.05));
-      expect(layout.roadSpotAt(point)!.km, closeTo(35.36 + 1, 0.01));
+      final point = layout.toScreen(const Point(25.816, 27.551));
+      expect(layout.roadSpotAt(point)!.km, closeTo(10.607 + 1, 0.01));
     });
 
     test('misses far from any road', () {

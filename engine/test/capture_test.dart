@@ -30,10 +30,10 @@ void main() {
   }
 
   test('a neutral province is taken, with low morale', () {
-    final midvale = sendWest('C', 3).provinces['C']!; // 50 km: 2 days
+    final midvale = sendWest('C', 1).provinces['C']!; // 15 km: 14h24
     expect(midvale.ownerId, 'p1');
     expect(midvale.previousOwnerId, isNull);
-    // Taken at capturedMorale on day 2, then drifting up (see morale_test).
+    // Taken at capturedMorale, then drifting up (see morale_test).
     expect(midvale.morale, inInclusiveRange(capturedMorale, 30));
   });
 
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('entering an own province changes nothing', () {
-    final northwood = sendWest('B', 4).provinces['B']!; // 70.7 km: 2.8 days
+    final northwood = sendWest('B', 1).provinces['B']!; // 21.2 km: 0.85 days
     expect(northwood.ownerId, 'p1');
     expect(northwood.previousOwnerId, isNull);
     expect(northwood.isHome, isTrue);
@@ -75,7 +75,7 @@ void main() {
 
   test('a province with an enemy army standing in it is not taken', () {
     // Eastholm's army (and garrison) stand in Eastholm.
-    final state = sendWest('E', 5);
+    final state = sendWest('E', 2); // 30 km: 1.2 days, then a battle
     expect(state.armies[0].provinceId, 'E'); // arrived
     expect(state.provinces['E']!.ownerId, 'p2');
   });

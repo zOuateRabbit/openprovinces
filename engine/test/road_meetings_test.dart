@@ -108,9 +108,10 @@ void main() {
     });
 
     test('armies of the same player pass each other', () {
+      // 6 hours: past each other (15 km apart), not yet at the far city.
       final state = hours(
         game([onR7('w', 'p1', 'C'), onR7('w2', 'p1', 'E')]),
-        24,
+        6,
       );
       expect(state.battles, isEmpty);
     });
@@ -134,7 +135,7 @@ void main() {
     test('a broken army meets no one', () {
       final state = hours(
         game([onR7('w', 'p1', 'C'), onR7('e', 'p2', 'E', morale: 20)]),
-        24,
+        6,
       );
       expect(state.battles, isEmpty);
     });
@@ -150,7 +151,8 @@ void main() {
     }
 
     test('a friend marching up stops within its reach of the spot', () {
-      final state = joinedBy(onR7('w2', 'p1', 'C'), 24);
+      // 7.5 km to the spot: within reach after under 6 hours.
+      final state = joinedBy(onR7('w2', 'p1', 'C'), 8);
       final battle = state.battles.single;
       expect(battle.armyIds, ['w', 'e', 'w2']);
       expect(battle.haltedIds, contains('w2')); // marches on afterwards

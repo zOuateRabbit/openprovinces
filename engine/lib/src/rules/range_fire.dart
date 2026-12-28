@@ -10,8 +10,9 @@ import 'luck.dart';
 import 'position.dart';
 
 /// How far guns reach, in km in a straight line: their damage falls evenly
-/// from full at 0 km to none here. (placeholder)
-const gunRangeKm = 30.0;
+/// from full at 0 km to none here. Like heavy guns of 1914–1918 (field
+/// guns reached 6–11 km). (placeholder; later, technology may raise it)
+const gunRangeKm = 12.0;
 
 /// The share of its worth ([gunWorth] men) a gun kills per story day at
 /// 0 km: all of it, 4 times a battle's pace ([damagePerDay]), so shelling

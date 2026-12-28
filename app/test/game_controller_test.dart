@@ -246,7 +246,7 @@ void main() {
       id: 'road:x',
       provinceId: 'C',
       roadId: 'r7',
-      atKm: 25,
+      atKm: 7.5, // halfway along r7 (15 km)
       startedAt: start,
       nextStepAt: start,
       dayEndsAt: start.add(const Duration(days: 1)),
@@ -272,7 +272,7 @@ void main() {
       game.clickOnBattle(roadBattle());
       final army = game.state.armies[0];
       expect(army.path, ['r7']);
-      expect(army.stopKm, 25);
+      expect(army.stopKm, 7.5);
     });
   });
 

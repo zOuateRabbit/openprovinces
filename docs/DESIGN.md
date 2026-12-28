@@ -54,6 +54,10 @@ be balanced by playtesting.
   points.
 - MVP and test map: one road per pair of neighbouring provinces, made of
   straight segments, quality 1.0.
+- **Scale**: coordinates are in km, and cities are about as far apart as
+  real towns of 1914–1918: **15–25 km** (the test map: 15 to 21 km; it was
+  50–70 km, ×0.3 since). Infantry crosses such a road in under a day, and
+  heavy guns (12 km) standing on it reach the cities at both ends.
 - Later: **curved roads** described as **Bézier curves** in the map file (the
   format of SVG, Inkscape and Flutter's `Path`). The loader "flattens" each
   curve into many short straight segments once, so length, army positions
@@ -351,13 +355,16 @@ economy (see Open questions).
   "Under fire" in the details, a bombardment report).
   - An army's guns fire at **enemies within range**: other players'
     armies, and the garrisons of other players' and neutral cities.
-    Distance in a straight line; the range is **30 km** *(placeholder)*.
-  - The damage **falls evenly with distance**: full at 0 km, half at 15,
-    none at 30. Full damage: a gun kills its worth (100 men) per story
+    Distance in a straight line; the range is **12 km** *(placeholder)*,
+    like heavy guns of 1914–1918 (field guns reached 6–11 km); later,
+    technology may raise it.
+  - The damage **falls evenly with distance**: full at 0 km, half at 6,
+    none at 12. Full damage: a gun kills its worth (100 men) per story
     day, 4 times a battle's pace; × the army's morale / 100 × luck
-    *(placeholders)*. So 5 guns 20 km away kill some 170 men a day. Planned hour by hour like a battle (a
-    **barrage**: the hour's men worked out when it begins, taken off
-    gradually), so the same men fall whatever the frame sizes.
+    *(placeholders)*. So 5 guns 6 km away kill some 250 men a day.
+    Planned hour by hour like a battle (a **barrage**: the hour's men
+    worked out when it begins, taken off gradually), so the same men
+    fall whatever the frame sizes.
   - It fires only **standing**: not while marching, nor in a battle
     (there its guns fight with its men). It fires at the **nearest**
     target its mode allows (ties: the larger); it keeps that target for

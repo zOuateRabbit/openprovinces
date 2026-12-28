@@ -20,7 +20,7 @@ void main() {
     final westmark = province('A');
     expect(westmark.name, 'Westmark');
     expect(westmark.city.x, 0);
-    expect(westmark.city.y, 50);
+    expect(westmark.city.y, 15);
     expect(westmark.terrain, Terrain.plains);
     expect(westmark.baseRecruitment, 500);
     expect(westmark.isCapital, isTrue);
@@ -42,9 +42,10 @@ void main() {
   });
 
   test('computes road lengths from their points', () {
-    expect(road('r2').length, 50); // straight, horizontal
-    // straight, diagonal: √5000
-    expect(road('r1').length, closeTo(70.71, 0.01));
-    expect(road('r8').length, closeTo(82.79, 0.01)); // curved: √1250 + √2250
+    expect(road('r2').length, 15); // straight, horizontal
+    // straight, diagonal: √450
+    expect(road('r1').length, closeTo(21.21, 0.01));
+    // curved: √112.5 + √202.5
+    expect(road('r8').length, closeTo(24.84, 0.01));
   });
 }
