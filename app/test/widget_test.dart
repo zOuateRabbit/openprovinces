@@ -164,6 +164,31 @@ void main() {
     expect(find.text('1. Farm'), findsOneWidget); // in the queue list
   });
 
+  testWidgets('a double-click on a building icon builds it, or queues it', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    game.clickOn(province: game.map.province('B'));
+    await tester.pump();
+    Future<void> doubleClick(String name) async {
+      final icon = find.byTooltip(name);
+      await tester.ensureVisible(icon);
+      await tester.tap(icon);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(icon);
+      await tester.pump();
+    }
+
+    await doubleClick('Recruitment office');
+    expect(
+      game.state.provinces['B']!.construction?.building,
+      Building.recruitmentOffice,
+    );
+    await doubleClick('Farm'); // busy: queued
+    expect(game.state.provinces['B']!.queue, [Building.farm]);
+  });
+
   group('dragging an army', () {
     /// Where Westmark's army box is drawn on the first frame, on screen.
     Future<Offset> westmarkBox(WidgetTester tester) async {

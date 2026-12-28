@@ -1,4 +1,6 @@
 import 'package:engine/engine.dart';
+import 'package:flutter/gestures.dart'
+    show kDoubleTapTimeout; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart' show buildingNames, formatDuration, formatMen;
@@ -7,8 +9,8 @@ import 'game_controller.dart';
 
 /// The orders for one of the player's cities, in the side panel: the
 /// recruitment switch (with an office); a row of its five buildings as
-/// coloured icons (hover: the name; click: its details and orders below);
-/// and the construction queue.
+/// coloured icons (hover: the name; click: its details and orders below;
+/// double-click: build it, or queue it); and the construction queue.
 class CityOrders extends StatefulWidget {
   const CityOrders({super.key, required this.game, required this.provinceId});
 
@@ -27,6 +29,24 @@ class _CityOrdersState extends State<CityOrders> {
   /// built, if any.
   late Building? _picked =
       game.state.provinces[provinceId]!.construction?.building;
+
+  /// The last icon clicked, and how long ago: a second click on it soon
+  /// after is a double-click.
+  Building? _lastTapped;
+  final _sinceTap = Stopwatch();
+
+  /// A click on [b]'s icon: picks it, at once. A double-click also orders
+  /// it (build, repair, or queue it if the city is busy), when it can be
+  /// ordered (see buildProblem).
+  void _tapIcon(Building b) {
+    final double = b == _lastTapped && _sinceTap.elapsed < kDoubleTapTimeout;
+    _lastTapped = double ? null : b; // a third click starts anew
+    _sinceTap
+      ..reset()
+      ..start();
+    setState(() => _picked = b);
+    if (double) game.buildInSelected(b);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +85,7 @@ class _CityOrdersState extends State<CityOrders> {
                     ? constructionProgress(game.state, provinceId)
                     : null,
                 picked: b == picked,
-                onTap: () => setState(() => _picked = b),
+                onTap: () => _tapIcon(b),
               ),
           ],
         ),

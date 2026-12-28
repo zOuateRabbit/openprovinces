@@ -275,7 +275,10 @@ economy (see Open questions).
   **grey** damaged, **red** not built. Hover: its name; click: its
   details below: cost and time with Build / Repair (or "Queue: build"
   when busy; disabled with the reason as tooltip), or the progress bar
-  with Speed up / Finish now, or Cancel for a queued one. Then the QUEUE.
+  with Speed up / Finish now, or Cancel for a queued one. A
+  **double-click** on an icon orders it at once: build or repair it, or
+  queue it when the city is busy (nothing if it can't be ordered). Then
+  the QUEUE.
   The details show "Buildings: Recruitment office, Fortress (damaged)" and
   "Building: Farm, ready in 1d 4h".
 - **Map**: by each city, its built (green), damaged (grey) and building
