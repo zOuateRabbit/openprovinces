@@ -49,6 +49,8 @@ void main() {
       state.armies.where((a) => a.id == id).firstOrNull;
 
   test('the damage falls evenly with distance', () {
+    expect(rangeDamageAt(5, 100, 6), closeTo(250, 1e-9));
+    expect(rangeDamageAt(5, 50, 0), closeTo(250, 1e-9));
     expect(rangeFactor(0), 1);
     expect(rangeFactor(6), 0.5);
     expect(rangeFactor(gunRangeKm), 0);
@@ -69,6 +71,15 @@ void main() {
     expect(
       barrageOf(advance(start, map, Duration.zero), 'army-1')!.startedAt,
       start.gameTime,
+    );
+    // From a spot it could move to: Midvale 1 km away; Northwood (15, 0)
+    // 15 km away, out of range.
+    expect(
+      [
+        for (final t in targetsFrom(start, map, const Point(14, 15), 'p1'))
+          t.km,
+      ],
+      [1.0],
     );
     final state = advance(start, map, const Duration(days: 2));
     final barrage = barrageOf(state, 'army-1')!;
@@ -190,7 +201,92 @@ void main() {
       () => setFireMode(state, 'p2', 'army-1', FireMode.atWill),
       throwsStateError,
     );
+    // A new mode stops the barrage at once (while paused too).
+    final firing = advance(game(), map, const Duration(hours: 2));
+    expect(firing.barrages, hasLength(1));
+    final held = setFireMode(firing, 'p1', 'army-1', FireMode.hold);
+    expect(held.barrages, isEmpty);
+    expect(setFireMode(firing, 'p1', 'army-1', FireMode.atWill), same(firing));
+
     // A new army returns fire.
     expect(army(game(), 'army-2')!.fireMode, FireMode.returnFire);
+  });
+
+  group('orderBombard', () {
+    const midvale = BombardTarget(provinceId: 'C');
+
+    test('it goes to the soonest spot that far, then shells its target', () {
+      // From Westmark, 15 km from Midvale: 6 km short of it on r2 (other
+      // spots 6 km away are past Midvale).
+      var state = orderBombard(
+        game(km: 0, mode: FireMode.returnFire),
+        map,
+        'p1',
+        'army-1',
+        midvale,
+        6,
+      );
+      final sent = army(state, 'army-1')!;
+      expect(sent.roadId, 'r2');
+      expect(sent.stopKm, closeTo(9, 1e-9));
+      expect(sent.bombard, midvale);
+      state = advance(state, map, const Duration(days: 1));
+      expect(army(state, 'army-1')!.moving, isFalse);
+      expect(army(state, 'army-1')!.progress, closeTo(0.6, 1e-9));
+      // Returning fire, yet it fires: the order.
+      expect(barrageOf(state, 'army-1')!.provinceId, 'C');
+    });
+
+    test('locked on its target, even with a larger one as near', () {
+      // Eastholm's army in Midvale too, 8 km away like its garrison: firing
+      // at will, the guns pick the larger, the army.
+      var state = game();
+      state = state.copyWith(
+        armies: [
+          for (final a in state.armies) a.id == 'army-2' ? a.enterCity('C') : a,
+        ],
+      );
+      state = advance(state, map, Duration.zero);
+      expect(barrageOf(state, 'army-1')!.targetArmyId, 'army-2');
+      // Already within 10 km: it stays, and turns to the garrison.
+      state = orderBombard(state, map, 'p1', 'army-1', midvale, 10);
+      expect(army(state, 'army-1')!.moving, isFalse);
+      state = advance(state, map, const Duration(hours: 2));
+      final barrage = barrageOf(state, 'army-1')!;
+      expect(barrage.targetArmyId, isNull);
+      expect(barrage.provinceId, 'C');
+    });
+
+    test('a move or a fire mode cancels it; held fire turns to return', () {
+      final ordered = orderBombard(
+        game(mode: FireMode.hold),
+        map,
+        'p1',
+        'army-1',
+        midvale,
+        10,
+      );
+      expect(army(ordered, 'army-1')!.fireMode, FireMode.returnFire);
+      final moved = orderMove(ordered, map, 'p1', 'army-1', 'A');
+      expect(army(moved, 'army-1')!.bombard, isNull);
+      final mode = setFireMode(ordered, 'p1', 'army-1', FireMode.atWill);
+      expect(army(mode, 'army-1')!.bombard, isNull);
+      expect(
+        () => orderBombard(game(guns: 0), map, 'p1', 'army-1', midvale, 6),
+        throwsStateError,
+      );
+    });
+
+    test('dropped when its target is gone', () {
+      final ordered = orderBombard(game(), map, 'p1', 'army-1', midvale, 10);
+      final emptied = ordered.copyWith(
+        provinces: {
+          ...ordered.provinces,
+          'C': ordered.provinces['C']!.copyWith(garrison: const {}),
+        },
+      );
+      final after = advance(emptied, map, Duration.zero);
+      expect(army(after, 'army-1')!.bombard, isNull);
+    });
   });
 }

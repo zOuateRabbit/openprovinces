@@ -350,9 +350,9 @@ economy (see Open questions).
   counters), the details "4 guns", the hover
   card "1st Army: 10k, 4 guns", the battle lines "Westmark: 10k + 4
   guns". (The battle report's cards and chart stay in men.)
-- Step 3: **fire at range**, in three pieces: 3a the rules (built), 3b
-  the map (a range disc and fire arcs), 3c the numbers (damage on the map,
-  "Under fire" in the details, a bombardment report).
+- Step 3: **fire at range**, in three pieces: 3a the rules and 3b the
+  map (both built), 3c the numbers (damage on the map, "Under fire" in
+  the details, a bombardment report).
   - An army's guns fire at **enemies within range**: other players'
     armies, and the garrisons of other players' and neutral cities.
     Distance in a straight line; the range is **12 km** *(placeholder)*,
@@ -374,7 +374,40 @@ economy (see Open questions).
     allowed.
   - **Fire modes**, per army: **Fire at will** (any enemy within range),
     **Return fire** (the default: only at armies whose guns fire at it),
-    **Hold fire** (never). Set in the army's panel (3b); no key for now.
+    **Hold fire** (never). Set in the army's panel, for an army or a
+    group with guns: a 3-way switch, "Guns fire (range 12 km)" (none lit
+    for a group whose armies differ); no key for now. A new mode stops
+    the barrage at once, and the next advance fires again if it allows.
+  - **Bombard**, an order for an army or a group with guns: the
+    **Bombard** button, under the march orders, then a click on the
+    target on the map (an enemy army, or a city with a hostile garrison;
+    Esc cancels). A popup asks **from how far**: a slider from 0 to
+    11.5 km by half km, showing the target, how far it is now, and
+    "6.0 km · 50 % damage · ~250 men a day (5 guns)". It starts at
+    **6 km**, then at the last distance chosen (kept between runs).
+    Each army then goes to the **soonest spot that far** from the target
+    (where a road crosses that circle; it stays if already that close),
+    and fires at **that target, locked**: before any other, whatever its
+    mode (Hold fire becomes Return fire). It does not chase a target that
+    moves away; it drops the order once the target is gone. Any move
+    order or a new fire mode cancels it. The panel says "Bombarding
+    Midvale".
+  - **On the map** (3b): the selected army with guns shows its **range
+    disc**, in its owner's colour, strong at the centre and fading to
+    nothing at the edge as the damage does, with a thin ring at half
+    damage; hovered armies' discs are lighter. While choosing where an
+    army with guns goes (a drag, Move to), its disc shows **where it would
+    stop**, and the note by the pointer adds what its guns would hit from
+    there: the nearest enemy within range and the men a day, e.g.
+    "Guns: Midvale 1k at 8.0 km, ~170/day" (or "nothing in range"),
+    with " if fired on" for return fire, or "Guns: holding fire". Every
+    barrage shows as an
+    **arc** from the guns to the target, bowed upward, in the firer's
+    colour, its dashes running toward the target, thicker and stronger
+    the nearer; and a **puff** at the target. They move only while the
+    game runs. Our boxes not on the default mode carry a mark on their
+    top right corner: a **red crosshair** (at will) or a **grey sign**
+    (hold fire); not shown on other players' boxes.
   - A target loses men, its guns in step with them, and (an army) morale
     as in a battle; an army shelled to its last man is destroyed.
     Shelling never takes a city: that needs an army in it.

@@ -1,11 +1,13 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:engine/engine.dart' show Building, Point, Resource, troopCount;
+import 'package:engine/engine.dart'
+    show Building, FireMode, Point, Resource, troopCount;
 import 'package:material_ui/material_ui.dart'
     show
         Brightness,
         Card,
         CheckedPopupMenuItem,
         CustomPaint,
+        FilledButton,
         InteractiveViewer,
         ListTile,
         Matrix4,
@@ -18,7 +20,7 @@ import 'package:openprovinces/main.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:openprovinces/game/side_panel.dart';
 import 'package:openprovinces/settings.dart'
-    show panelOpen, themeMode, unitSymbols;
+    show bombardKm, panelOpen, themeMode, unitSymbols;
 import 'package:openprovinces/map/army_labels.dart';
 import 'package:openprovinces/map/details.dart' show formatMen;
 import 'package:openprovinces/map/hover_card.dart';
@@ -117,6 +119,7 @@ void main() {
         .single;
 
     game.clickOn(army: game.state.armies[0]);
+    game.setSelectedFireMode(FireMode.atWill);
     game.toggleChoosingMove();
     await tester.pump();
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -127,7 +130,20 @@ void main() {
     final preview = painter().drag!;
     expect(preview.armies.single.id, 'army-1');
     expect(preview.note, startsWith('To Eastholm'));
+    // Its 100 guns there: Eastholm's garrison (before its army: ties go to
+    // the larger, then by id), 100 × 100 men a day at 0 km.
+    expect(preview.note, endsWith('\nGuns: Eastholm 10k at 0.0 km, ~10k/day'));
     expect(game.state.armies[0].moving, isFalse); // only a preview
+
+    // Returning fire (the default), it fires only if fired on.
+    game.setSelectedFireMode(FireMode.returnFire);
+    await mouse.moveTo(topLeft + layout.toScreen(game.map.province('C').city));
+    await tester.pump();
+    expect(painter().drag!.note, endsWith('~10k/day if fired on'));
+    game.setSelectedFireMode(FireMode.hold);
+    await mouse.moveTo(topLeft + layout.toScreen(game.map.province('E').city));
+    await tester.pump();
+    expect(painter().drag!.note, endsWith('\nGuns: holding fire'));
   });
 
   testWidgets('build a recruitment office in Northwood from the panel', (
@@ -514,6 +530,63 @@ void main() {
     await tester.pump();
     expect(game.selectedArmy!.targetMen, isNull);
     expect(find.byTooltip('More'), findsNothing);
+  });
+
+  testWidgets('fire modes: the switch in the army panel sets them', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    final army = game.state.armies.firstWhere((a) => a.ownerId == 'p1');
+    expect(army.guns, greaterThan(0)); // the test game starts with guns
+    game.clickOn(army: army);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Guns fire (range 12 km):'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('At will'));
+    await tester.tap(find.text('At will'));
+    await tester.pump();
+    expect(game.selectedArmy!.fireMode, FireMode.atWill);
+    await tester.tap(find.text('Hold'));
+    await tester.pump();
+    expect(game.selectedArmy!.fireMode, FireMode.hold);
+  });
+
+  testWidgets('bombard: the button, a click on the enemy, the distance', (
+    tester,
+  ) async {
+    await startApp(tester);
+    addTearDown(() => bombardKm.value = 6); // a global
+    bombardKm.value = 4; // the last distance chosen
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    final ours = game.state.armies.firstWhere((a) => a.ownerId == 'p1');
+    final theirs = game.state.armies.firstWhere((a) => a.ownerId == 'p2');
+    game.clickOn(army: ours);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.ensureVisible(find.text('Bombard'));
+    await tester.tap(find.text('Bombard'));
+    await tester.pump();
+    expect(game.choosingBombard, isTrue);
+    expect(find.textContaining('should bombard · Esc'), findsOneWidget);
+    expect(find.text('Cancel bombard'), findsOneWidget);
+
+    // The enemy clicked: the popup, at the last distance chosen.
+    game.clickOn(army: theirs);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("Bombard Eastholm's ${theirs.name}"), findsOneWidget);
+    expect(find.textContaining('4.0 km · 67 % damage · ~'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Bombard'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final army = game.state.armies.firstWhere((a) => a.id == ours.id);
+    expect(army.bombard?.armyId, theirs.id);
+    expect(bombardKm.value, 4);
+    expect(find.text("Bombarding Eastholm's ${theirs.name}"), findsOneWidget);
   });
 
   testWidgets('forced march: the button and F turn it on and off', (

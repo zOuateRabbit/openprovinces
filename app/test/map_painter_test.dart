@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PictureRecorder, Canvas, Size;
 
 import 'package:engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:material_ui/material_ui.dart'
+    show AlwaysStoppedAnimation, Icons, TransformationController;
 import 'package:openprovinces/game/building_status.dart';
 import 'package:openprovinces/map/map_painter.dart';
 
@@ -51,6 +53,54 @@ void main() {
       [for (final i in cityIcons(both, 'A')) i.icon],
       [Icons.badge, Icons.agriculture],
     );
+  });
+
+  testWidgets('guns firing: range disc, arc and mark paint', (tester) async {
+    // Westmark's 1st Army, 5 guns, firing at will 7 km from Midvale's
+    // neutral garrison.
+    var firing = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+      cityGarrison: 1000,
+      startingGuns: 5,
+    );
+    firing = firing.copyWith(
+      armies: [
+        for (final a in firing.armies)
+          a.id == 'army-1'
+              ? a
+                    .startRoad('r2', const [])
+                    .copyWith(
+                      progress: 8 / 15,
+                      moving: false,
+                      fireMode: FireMode.atWill,
+                    )
+              : a,
+      ],
+    );
+    firing = advance(firing, map, const Duration(hours: 1));
+    expect(firing.barrages.single.provinceId, 'C');
+
+    final transform = TransformationController();
+    addTearDown(transform.dispose);
+    final painter = MapPainter(
+      map,
+      firing,
+      transform,
+      selectedArmyId: 'army-1',
+      hoveredArmyIds: const {'army-2'},
+      playerId: 'p1',
+      fire: const AlwaysStoppedAnimation(0.3),
+    );
+    final recorder = PictureRecorder();
+    painter.paint(Canvas(recorder), const Size(800, 600));
+    recorder.endRecording().dispose();
+    expect(atWillIcon.icon, Icons.gps_fixed);
+    expect(holdFireIcon.icon, Icons.block);
   });
 
   test('a captured city shows a damaged office, grey', () {

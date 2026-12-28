@@ -226,6 +226,12 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             ),
             const SizedBox(height: 8),
             _moveOrders(group, stop: false),
+            if (group.any((a) => a.guns > 0)) ...[
+              const SizedBox(height: 8),
+              _bombardOrder(group, hint),
+              const SizedBox(height: 12),
+              _fireModes(hint),
+            ],
           ],
         ] else if (item == null)
           Text(
@@ -285,6 +291,12 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             ),
           const SizedBox(height: 8),
           _moveOrders([army], stop: true),
+          if (army.guns > 0) ...[
+            const SizedBox(height: 8),
+            _bombardOrder([army], hint),
+            const SizedBox(height: 12),
+            _fireModes(hint),
+          ],
         ],
         if (ourArmy) ...[
           const SizedBox(height: 16),
@@ -402,6 +414,75 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
                   icon: const Icon(Icons.directions_run),
                   label: const Text('Forced march (F)'),
                 ),
+        ),
+      ],
+    );
+  }
+
+  /// The Bombard order of our selected army or group ([armies], some with
+  /// guns): a button that asks to click the target on the map (on while
+  /// choosing it), and what they bombard now: "Bombarding Midvale".
+  Widget _bombardOrder(List<Army> armies, TextStyle? hint) {
+    final targets = {for (final a in armies) ?a.bombard};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        game.choosingBombard
+            ? FilledButton.tonalIcon(
+                onPressed: game.toggleChoosingBombard,
+                icon: const Icon(Icons.close),
+                label: const Text('Cancel bombard'),
+              )
+            : OutlinedButton.icon(
+                onPressed: game.toggleChoosingBombard,
+                icon: const Icon(Icons.track_changes),
+                label: const Text('Bombard'),
+              ),
+        for (final t in targets)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Bombarding ${game.bombardTargetName(t)}', style: hint),
+          ),
+      ],
+    );
+  }
+
+  /// When the guns of our selected army or group fire at enemies within
+  /// range: a 3-way switch (none lit for a group whose armies differ).
+  Widget _fireModes(TextStyle? hint) {
+    final mode = game.selectedFireMode;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Guns fire (range ${gunRangeKm.round()} km):', style: hint),
+        const SizedBox(height: 4),
+        SegmentedButton<FireMode>(
+          segments: const [
+            ButtonSegment(
+              value: FireMode.atWill,
+              icon: Icon(Icons.gps_fixed),
+              label: Text('At will'),
+              tooltip: 'At any enemy within range',
+            ),
+            ButtonSegment(
+              value: FireMode.returnFire,
+              icon: Icon(Icons.reply),
+              label: Text('Return'),
+              tooltip: 'Only at armies whose guns fire at it',
+            ),
+            ButtonSegment(
+              value: FireMode.hold,
+              icon: Icon(Icons.block),
+              label: Text('Hold'),
+              tooltip: 'Never',
+            ),
+          ],
+          selected: {?mode},
+          emptySelectionAllowed: true,
+          showSelectedIcon: false,
+          onSelectionChanged: (picked) {
+            if (picked.isNotEmpty) game.setSelectedFireMode(picked.first);
+          },
         ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' // not in material_ui
     show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
+import '../game/bombard_dialog.dart';
 import '../game/clock_bar.dart';
 import '../game/event_toasts.dart';
 import '../game/game_controller.dart';
@@ -10,7 +11,8 @@ import '../game/history_sheet.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
 import 'unit_symbols.dart' show UnitSymbolStyle;
-import '../settings.dart' show nextThemeMode, panelOpen, themeMode, unitSymbols;
+import '../settings.dart'
+    show bombardKm, nextThemeMode, panelOpen, themeMode, unitSymbols;
 import 'map_loader.dart';
 import 'map_view.dart';
 
@@ -35,7 +37,9 @@ class _MapScreenState extends State<MapScreen>
     HardwareKeyboard.instance.addHandler(_onKey);
     _startTestGame().then(
       (game) {
-        if (mounted) setState(() => _game = game);
+        if (!mounted) return game.dispose();
+        game.addListener(_askBombardDistance);
+        setState(() => _game = game);
       },
       onError: (Object e) {
         if (mounted) setState(() => _error = e);
@@ -54,7 +58,7 @@ class _MapScreenState extends State<MapScreen>
       start: DateTime.utc(1914, 6, 1), // placeholder until eras
       extraOwners: {'B': 'p1', 'D': 'p2'},
       cityGarrison: 1000, // to try: every other city defends
-      startingGuns: 5,
+      startingGuns: 100,
     );
 
     return GameController(
@@ -69,8 +73,32 @@ class _MapScreenState extends State<MapScreen>
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _game?.removeListener(_askBombardDistance);
     _game?.dispose();
     super.dispose();
+  }
+
+  bool _askingBombard = false; // the popup is open
+
+  /// Once a target to bombard is picked, asks from how far (starting at
+  /// the last distance chosen), then gives the order, or cancels it.
+  Future<void> _askBombardDistance() async {
+    final game = _game;
+    final target = game?.pendingBombard;
+    if (game == null || target == null || _askingBombard) return;
+    _askingBombard = true;
+    final km = await showBombardDialog(
+      context,
+      targetName: game.bombardTargetName(target),
+      gunners: game.selectedGunners,
+      initialKm: bombardKm.value,
+      nowKm: game.bombardDistance(target),
+    );
+    _askingBombard = false;
+    if (!mounted) return;
+    if (km == null) return game.cancelBombard();
+    bombardKm.value = km; // the next popup starts there
+    game.bombardSelected(km);
   }
 
   /// How long the panel takes to slide open or shut.
@@ -280,6 +308,8 @@ class _ChoosingBanner extends StatelessWidget {
         ? 'Click where $who should go · Esc to cancel'
         : game.addingStop
         ? 'Click cities or road spots to add stops · Esc when done'
+        : game.choosingBombard
+        ? 'Click the enemy army or city $who should bombard · Esc to cancel'
         : null;
     if (text == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;

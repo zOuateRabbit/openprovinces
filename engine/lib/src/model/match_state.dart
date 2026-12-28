@@ -268,6 +268,28 @@ enum FireMode {
   hold,
 }
 
+/// What an army was ordered to bombard: an army ([armyId]), or the
+/// garrison of [provinceId]'s city ([armyId] null). For an army, the
+/// province is where it was when ordered.
+class BombardTarget {
+  final String? armyId;
+  final String provinceId;
+
+  const BombardTarget({this.armyId, required this.provinceId});
+
+  @override
+  bool operator ==(Object other) =>
+      other is BombardTarget &&
+      other.armyId == armyId &&
+      (armyId != null || other.provinceId == provinceId);
+
+  @override
+  int get hashCode => armyId?.hashCode ?? provinceId.hashCode;
+
+  @override
+  String toString() => 'BombardTarget(${armyId ?? 'garrison of $provinceId'})';
+}
+
 /// An army: troops standing in a city, or on a road.
 class Army {
   final String id;
@@ -307,6 +329,10 @@ class Army {
   /// When its guns fire at enemies within range (see range_fire.dart).
   final FireMode fireMode;
 
+  /// What it was ordered to bombard: while that is within range, its guns
+  /// fire only at it, whatever [fireMode] allows. Null: no such order.
+  final BombardTarget? bombard;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -327,6 +353,7 @@ class Army {
     this.guns = 0,
     this.gunWear = 0,
     this.fireMode = FireMode.returnFire,
+    this.bombard,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -366,6 +393,7 @@ class Army {
     guns: guns ?? this.guns,
     gunWear: gunWear ?? this.gunWear,
     fireMode: fireMode ?? this.fireMode,
+    bombard: bombard,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -388,6 +416,7 @@ class Army {
     guns: guns,
     gunWear: gunWear,
     fireMode: fireMode,
+    bombard: bombard,
   );
 
   /// This army with a troop target of [men] (null: it doesn't refill).
@@ -409,6 +438,29 @@ class Army {
     guns: guns,
     gunWear: gunWear,
     fireMode: fireMode,
+    bombard: bombard,
+  );
+
+  /// This army ordered to bombard [target] (null: no such order).
+  Army withBombard(BombardTarget? target) => Army(
+    id: id,
+    name: name,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+    roadId: roadId,
+    progress: progress,
+    path: path,
+    moving: moving,
+    stopKm: stopKm,
+    waypoints: waypoints,
+    targetMen: targetMen,
+    forcedMarch: forcedMarch,
+    guns: guns,
+    gunWear: gunWear,
+    fireMode: fireMode,
+    bombard: target,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
@@ -428,6 +480,7 @@ class Army {
     guns: guns,
     gunWear: gunWear,
     fireMode: fireMode,
+    bombard: bombard,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -449,6 +502,7 @@ class Army {
     guns: guns,
     gunWear: gunWear,
     fireMode: fireMode,
+    bombard: bombard,
   );
 }
 

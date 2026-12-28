@@ -10,10 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import '../game/game_controller.dart';
 import 'army_drag.dart';
 import 'army_labels.dart';
-import 'details.dart' show destinationName, formatDuration;
+import 'details.dart' show destinationName, formatDuration, formatMen;
 import 'hover_card.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
+import 'player_colors.dart' show playerName;
 import '../settings.dart' show unitSymbols;
 
 /// Shows a game in the graph view, filling the space it's given.
@@ -29,9 +30,27 @@ class MapView extends StatefulWidget {
   State<MapView> createState() => _MapViewState();
 }
 
-class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
+class _MapViewState extends State<MapView> with TickerProviderStateMixin {
   /// Zoom and pan: InteractiveViewer writes them, the painter reads them.
   final _transform = TransformationController();
+
+  /// Moves the fire arcs' dashes and puffs: runs, again and again, only
+  /// while guns fire and the game isn't paused (see [_animateFire]).
+  late final AnimationController _fire = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  /// Starts or stops [_fire] to match the game.
+  void _animateFire() {
+    final game = widget.game;
+    final firing = game.state.barrages.isNotEmpty && !game.paused;
+    if (firing && !_fire.isAnimating) {
+      _fire.repeat();
+    } else if (!firing && _fire.isAnimating) {
+      _fire.stop();
+    }
+  }
 
   /// Where army boxes were last frame, and the labels on screen: the
   /// painter writes it, clicks and hovering read it.
@@ -195,6 +214,7 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
     widget.game.lookRequests.removeListener(_lookAt);
     _glideCurve.dispose();
     _glide.dispose();
+    _fire.dispose();
     _transform.dispose(); // controllers must be released
     super.dispose();
   }
@@ -338,15 +358,55 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
       microseconds: (days * Duration.microsecondsPerDay).round(),
     );
     final where = 'To ${destinationName(planned.first, game.map)}';
+    final guns = _gunsNote(planned);
     return (
       armies: planned,
       pointer: pointer,
       note: [
-        if (armies.length > 1) '${armies.length} armies',
-        where,
-        formatDuration(time),
-      ].join(' · '),
+        [
+          if (armies.length > 1) '${armies.length} armies',
+          where,
+          formatDuration(time),
+        ].join(' · '),
+        ?guns,
+      ].join('\n'),
     );
+  }
+
+  /// For armies with guns among [planned] (moves not made yet): what their
+  /// guns would hit where they stop, the nearest enemy within range and
+  /// the men a day they would kill, e.g. "Guns: Midvale 1k at 8.0 km,
+  /// ~170/day", "if fired on" when none fires at will, "Guns: holding
+  /// fire" when all hold. Null if none has guns.
+  String? _gunsNote(List<Army> planned) {
+    final game = widget.game;
+    final gunners = [
+      for (final a in planned)
+        if (a.guns > 0) a,
+    ];
+    if (gunners.isEmpty) return null;
+    if (gunners.every((a) => a.fireMode == FireMode.hold)) {
+      return 'Guns: holding fire';
+    }
+    final first = gunners.any((a) => a.fireMode == FireMode.atWill);
+    final at = plannedRouteOf(gunners.first, game.map).last;
+    final target = targetsFrom(
+      game.state,
+      game.map,
+      at,
+      gunners.first.ownerId,
+    ).firstOrNull;
+    if (target == null) return 'Guns: nothing in range';
+    final who = target.armyId == null
+        ? game.map.province(target.provinceId).name
+        : "${playerName(game.state, target.ownerId)}'s army";
+    final perDay = gunners.fold(
+      0.0,
+      (sum, a) => sum + rangeDamageAt(a.guns, a.morale, target.km),
+    );
+    return 'Guns: $who ${formatMen(target.men)} '
+        'at ${target.km.toStringAsFixed(1)} km, ~${formatMen(perDay.round())}/day'
+        '${first ? '' : ' if fired on'}';
   }
 
   @override
@@ -355,6 +415,7 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
       final size = constraints.biggest;
       _size = size; // for look requests, which come from outside
       final game = widget.game;
+      _animateFire();
       // The hovered armies: their routes are drawn too, lighter.
       final hoveredArmyIds = switch (game.hovered) {
         Army a => {a.id},
@@ -372,8 +433,9 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
             ? SystemMouseCursors.grabbing
             : _overOwnArmy
             ? SystemMouseCursors.grab
-            // Choosing where an army goes (Move to, Add stop): aim.
-            : game.choosingMove || game.addingStop
+            // Choosing where an army goes (Move to, Add stop) or what it
+            // bombards: aim.
+            : game.choosingMove || game.addingStop || game.choosingBombard
             ? SystemMouseCursors.precise
             : MouseCursor.defer,
         onHover: (e) {
@@ -431,6 +493,7 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
                         drag: _preview(size),
                         dark: Theme.of(context).brightness == Brightness.dark,
                         symbols: symbols,
+                        fire: _fire,
                       ),
                     ),
                   ),

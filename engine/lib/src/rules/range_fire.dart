@@ -7,6 +7,8 @@ import '../model/match_state.dart';
 import 'battle.dart';
 import 'guns.dart';
 import 'luck.dart';
+import 'movement.dart';
+import 'orders.dart';
 import 'position.dart';
 
 /// How far guns reach, in km in a straight line: their damage falls evenly
@@ -38,7 +40,9 @@ typedef FireTarget = ({
 });
 
 /// [state] with army [armyId]'s fire mode set to [mode]. Only its owner,
-/// [playerId], may.
+/// [playerId], may. A new mode stops its barrage at once (its losses are
+/// taken off up to now already): the next advance fires again, from then,
+/// if the new mode allows it. It also cancels a bombard order.
 GameState setFireMode(
   GameState state,
   String playerId,
@@ -52,10 +56,15 @@ GameState setFireMode(
   if (army.ownerId != playerId) {
     throw StateError('Army $armyId does not belong to $playerId');
   }
+  if (army.fireMode == mode) return state;
   return state.copyWith(
     armies: [
       for (final a in state.armies)
-        a.id == armyId ? a.copyWith(fireMode: mode) : a,
+        a.id == armyId ? a.copyWith(fireMode: mode).withBombard(null) : a,
+    ],
+    barrages: [
+      for (final b in state.barrages)
+        if (b.armyId != armyId) b,
     ],
   );
 }
@@ -68,14 +77,28 @@ bool canFire(GameState state, Army army) =>
     army.fireMode != FireMode.hold &&
     battleOf(state, army) == null;
 
+/// The men a day [guns] guns at [morale] kill at [km], on average (luck
+/// aside): [gunWorth] each at 0 km, falling evenly to none at [gunRangeKm].
+double rangeDamageAt(int guns, double morale, double km) =>
+    guns * gunWorth * morale / 100 * rangeFactor(km) * rangeDamagePerDay;
+
 /// Everything hostile within [army]'s range, nearest first (ties: the
 /// larger, then by id): other players' armies, and the garrisons of other
 /// players' and neutral cities. Whatever its fire mode allows.
-List<FireTarget> targetsInRange(GameState state, GameMap map, Army army) {
-  final from = positionOf(army, map);
+List<FireTarget> targetsInRange(GameState state, GameMap map, Army army) =>
+    targetsFrom(state, map, positionOf(army, map), army.ownerId);
+
+/// What [ownerId]'s guns would have within range at [from] (a spot an army
+/// could move to), as [targetsInRange] gives it.
+List<FireTarget> targetsFrom(
+  GameState state,
+  GameMap map,
+  Point from,
+  String ownerId,
+) {
   final targets = <FireTarget>[
     for (final MapEntry(key: id, value: p) in state.provinces.entries)
-      if (garrisonSide(p) != army.ownerId && troopCount(p.garrison) > 0)
+      if (garrisonSide(p) != ownerId && troopCount(p.garrison) > 0)
         (
           armyId: null,
           provinceId: id,
@@ -84,7 +107,7 @@ List<FireTarget> targetsInRange(GameState state, GameMap map, Army army) {
           km: from.distanceTo(map.province(id).city),
         ),
     for (final a in state.armies)
-      if (a.ownerId != army.ownerId)
+      if (a.ownerId != ownerId)
         (
           armyId: a.id,
           provinceId: a.provinceId,
@@ -123,9 +146,16 @@ List<Barrage> barragesAt(GameState state, String armyId) => [
 /// fire mode allows.
 ///
 /// Armies firing at will go first, so return fire answers in the same
-/// slice.
+/// slice. A bombard order whose target is gone (the army destroyed, the
+/// city's garrison empty or no longer hostile) is dropped.
 GameState fireGuns(GameState state, GameMap map) {
   var next = state.copyWith(
+    armies: [
+      for (final a in state.armies)
+        a.bombard != null && !_bombardTargetLeft(state, a)
+            ? a.withBombard(null)
+            : a,
+    ],
     barrages: [
       for (final b in state.barrages)
         if (state.armies.any((a) => a.id == b.armyId)) b,
@@ -140,6 +170,138 @@ GameState fireGuns(GameState state, GameMap map) {
     next = _fireArmy(next, map, id);
   }
   return next;
+}
+
+/// Whether what [army] was ordered to bombard is still there to shell: the
+/// enemy army, or a hostile garrison with men.
+bool _bombardTargetLeft(GameState state, Army army) {
+  final target = army.bombard!;
+  final armyId = target.armyId;
+  if (armyId != null) {
+    return state.armies.any((a) => a.id == armyId && a.ownerId != army.ownerId);
+  }
+  final province = state.provinces[target.provinceId]!;
+  return garrisonSide(province) != army.ownerId &&
+      troopCount(province.garrison) > 0;
+}
+
+/// Where [target] is now: the army's position, or its garrison's city.
+/// Null if the army is gone.
+Point? bombardSpot(GameState state, GameMap map, BombardTarget target) {
+  final armyId = target.armyId;
+  if (armyId == null) return map.province(target.provinceId).city;
+  final army = state.armies.where((a) => a.id == armyId).firstOrNull;
+  return army == null ? null : positionOf(army, map);
+}
+
+/// [state] with army [armyId] of [playerId], which has guns, ordered to
+/// bombard [target] from [km] away: sent to the spot on a road that far
+/// from it (in a straight line) that it reaches soonest, unless it is
+/// already that close (then it stays). While [target] is within range,
+/// its guns fire only at it, whatever its fire mode allows; one holding
+/// its fire goes back to returning it. A new move order or fire mode
+/// cancels it. No chase: an army target that moves away is fired at only
+/// while in range.
+GameState orderBombard(
+  GameState state,
+  GameMap map,
+  String playerId,
+  String armyId,
+  BombardTarget target,
+  double km,
+) {
+  final army = state.armies.firstWhere(
+    (a) => a.id == armyId,
+    orElse: () => throw ArgumentError('No army $armyId'),
+  );
+  if (army.ownerId != playerId) {
+    throw StateError('Army $armyId does not belong to $playerId');
+  }
+  if (army.guns == 0) throw StateError('Army $armyId has no guns');
+  final at = bombardSpot(state, map, target);
+  if (at == null) throw ArgumentError('No target $target');
+
+  var next = state;
+  if (positionOf(army, map).distanceTo(at) > km + 1e-6) {
+    next = _toSoonestSpot(state, map, playerId, armyId, at, km);
+  }
+  return next.copyWith(
+    armies: [
+      for (final a in next.armies)
+        if (a.id != armyId)
+          a
+        else
+          a
+              .copyWith(
+                fireMode: a.fireMode == FireMode.hold
+                    ? FireMode.returnFire
+                    : null,
+              )
+              .withBombard(target),
+    ],
+  );
+}
+
+/// [state] with army [armyId] sent to the spot [km] from [at] (in a
+/// straight line), on any road, that it reaches soonest; [state] unchanged
+/// if it can reach none.
+GameState _toSoonestSpot(
+  GameState state,
+  GameMap map,
+  String playerId,
+  String armyId,
+  Point at,
+  double km,
+) {
+  GameState? best;
+  var bestDays = double.infinity;
+  for (final road in map.roads) {
+    for (final spot in _spotsAt(road, at, km)) {
+      final sent = orderMoveTo(state, map, playerId, armyId, road.id, spot);
+      if (identical(sent, state)) continue; // no route
+      final days = daysToArrive(
+        sent.armies.firstWhere((a) => a.id == armyId),
+        map,
+      );
+      if (days < bestDays) {
+        best = sent;
+        bestDays = days;
+      }
+    }
+  }
+  return best ?? state;
+}
+
+/// Where along [road] (in km from its provinceA end) it is exactly [km]
+/// from [at] in a straight line: where each of its segments crosses the
+/// circle of that radius around [at].
+List<double> _spotsAt(Road road, Point at, double km) {
+  final spots = <double>[];
+  var walked = 0.0;
+  for (var i = 0; i + 1 < road.points.length; i++) {
+    final a = road.points[i];
+    final b = road.points[i + 1];
+    final dx = b.x - a.x;
+    final dy = b.y - a.y;
+    final length = sqrt(dx * dx + dy * dy);
+    // |a + t(b − a) − at|² = km², for t from 0 to 1.
+    final fx = a.x - at.x;
+    final fy = a.y - at.y;
+    final qa = dx * dx + dy * dy;
+    final qb = 2 * (fx * dx + fy * dy);
+    final qc = fx * fx + fy * fy - km * km;
+    final disc = qb * qb - 4 * qa * qc;
+    if (qa > 0 && disc >= 0) {
+      for (final t in {
+        (-qb - sqrt(disc)) / (2 * qa),
+        (-qb + sqrt(disc)) / (2 * qa),
+      }) {
+        if (t >= 0 && t <= 1) spots.add(walked + t * length);
+      }
+    }
+    walked += length;
+  }
+  return spots;
 }
 
 /// [state] with army [armyId]'s guns fired up to the current story time.
@@ -169,22 +331,34 @@ GameState _fireArmy(GameState state, GameMap map, String armyId) {
   }
 }
 
-/// Whether [army] may go on firing [barrage]: it can still fire, and its
-/// target is still there, hostile, within range and allowed by its mode.
+/// Whether [army] may go on firing [barrage]: it can still fire, its
+/// target is still there, hostile, within range and allowed by its mode,
+/// and it isn't kept from the target it was ordered to bombard, now in
+/// range.
 bool _stillValid(GameState state, GameMap map, Army army, Barrage barrage) {
   if (!canFire(state, army)) return false;
-  final target = targetsInRange(state, map, army)
+  final inRange = targetsInRange(state, map, army);
+  final target = inRange
       .where(
         (t) =>
             t.armyId == barrage.targetArmyId &&
             (t.armyId != null || t.provinceId == barrage.provinceId),
       )
       .firstOrNull;
-  return target != null && _allowed(state, army, target);
+  if (target == null || !_allowed(state, army, target)) return false;
+  return _isBombarded(army, target) ||
+      !inRange.any((t) => _isBombarded(army, t));
 }
 
-/// Whether [army]'s fire mode lets it fire at [target].
+/// Whether [target] is what [army] was ordered to bombard.
+bool _isBombarded(Army army, FireTarget target) =>
+    army.bombard ==
+    BombardTarget(armyId: target.armyId, provinceId: target.provinceId);
+
+/// Whether [army] may fire at [target]: what it was ordered to bombard, or
+/// what its fire mode allows.
 bool _allowed(GameState state, Army army, FireTarget target) =>
+    _isBombarded(army, target) ||
     switch (army.fireMode) {
       FireMode.atWill => true,
       FireMode.returnFire =>
@@ -193,9 +367,10 @@ bool _allowed(GameState state, Army army, FireTarget target) =>
       FireMode.hold => false,
     };
 
-/// [army]'s next hour of fire from story time [t], at the nearest target
-/// its mode allows (null: none, or it can't fire). Fired at the same target
-/// as [previous], it carries on that barrage.
+/// [army]'s next hour of fire from story time [t]: at what it was ordered
+/// to bombard if that is within range, else at the nearest target its mode
+/// allows (null: none, or it can't fire). Fired at the same target as
+/// [previous], it carries on that barrage.
 Barrage? _plan(
   GameState state,
   GameMap map,
@@ -204,11 +379,10 @@ Barrage? _plan(
   DateTime t,
 ) {
   if (!canFire(state, army)) return null;
-  final target = targetsInRange(
-    state,
-    map,
-    army,
-  ).where((x) => _allowed(state, army, x)).firstOrNull;
+  final inRange = targetsInRange(state, map, army);
+  final target =
+      inRange.where((x) => _isBombarded(army, x)).firstOrNull ??
+      inRange.where((x) => _allowed(state, army, x)).firstOrNull;
   if (target == null) return null;
   final perStep =
       rangeDamagePerDay * fireStep.inMicroseconds / Duration.microsecondsPerDay;

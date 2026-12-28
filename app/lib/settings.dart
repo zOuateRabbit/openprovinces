@@ -16,9 +16,14 @@ final panelOpen = ValueNotifier(true);
 /// menu. (Every style is free for now.)
 final unitSymbols = ValueNotifier(UnitSymbolStyle.military);
 
+/// The distance, in km, the Bombard popup starts at: the one chosen last
+/// (6 km, half damage, at first).
+final bombardKm = ValueNotifier(6.0);
+
 const _themeKey = 'themeMode';
 const _panelKey = 'panelOpen';
 const _symbolsKey = 'unitSymbols';
+const _bombardKey = 'bombardKm';
 
 /// Reads the saved settings into the notifiers, then saves every change.
 Future<void> loadSettings() async {
@@ -26,6 +31,8 @@ Future<void> loadSettings() async {
   themeMode.value = themeModeNamed(await saved.getString(_themeKey));
   panelOpen.value = await saved.getBool(_panelKey) ?? true;
   unitSymbols.value = unitSymbolStyleNamed(await saved.getString(_symbolsKey));
+  bombardKm.value = await saved.getDouble(_bombardKey) ?? 6.0;
+  bombardKm.addListener(() => saved.setDouble(_bombardKey, bombardKm.value));
   themeMode.addListener(() => saved.setString(_themeKey, themeMode.value.name));
   panelOpen.addListener(() => saved.setBool(_panelKey, panelOpen.value));
   unitSymbols.addListener(

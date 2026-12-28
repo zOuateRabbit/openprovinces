@@ -18,7 +18,10 @@ void main() {
   /// A controller on a new test game. TestVSync gives it a ticker driven
   /// by tester.pump(), so each pump is one frame. One first frame starts the
   /// ticker's count (it reports 0 elapsed), so later frames carry time.
-  Future<GameController> newController(WidgetTester tester) async {
+  Future<GameController> newController(
+    WidgetTester tester, {
+    int startingGuns = 0,
+  }) async {
     final game = GameController(
       map: map,
       playerId: 'p1',
@@ -29,6 +32,7 @@ void main() {
           Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
         ],
         start: start,
+        startingGuns: startingGuns,
       ),
       vsync: const TestVSync(),
     );
@@ -274,6 +278,61 @@ void main() {
       expect(army.path, ['r7']);
       expect(army.stopKm, 7.5);
     });
+  });
+
+  testWidgets('fire mode: the selected army returns fire, then at will', (
+    tester,
+  ) async {
+    final game = await newController(tester);
+    expect(game.selectedFireMode, isNull); // nothing selected
+    game.clickOn(army: game.state.armies[0]);
+    expect(game.selectedFireMode, FireMode.returnFire);
+    game.setSelectedFireMode(FireMode.atWill);
+    expect(game.state.armies[0].fireMode, FireMode.atWill);
+    expect(game.selectedFireMode, FireMode.atWill);
+  });
+
+  testWidgets('bombard: pick the enemy army, then send ours that far', (
+    tester,
+  ) async {
+    final game = await newController(tester, startingGuns: 5);
+    final ours = game.state.armies.firstWhere((a) => a.ownerId == 'p1');
+    final theirs = game.state.armies.firstWhere((a) => a.ownerId == 'p2');
+    game.clickOn(army: ours);
+    expect(game.selectedGunners.map((a) => a.id), [ours.id]);
+    game.toggleChoosingBombard();
+    expect(game.choosingBombard, isTrue);
+
+    // The click picks the target: the mode ends, ours stays selected.
+    game.clickOn(army: theirs);
+    final target = BombardTarget(
+      armyId: theirs.id,
+      provinceId: theirs.provinceId,
+    );
+    expect(game.pendingBombard, target);
+    expect(game.choosingBombard, isFalse);
+    expect(game.selectedArmy?.id, ours.id);
+    expect(game.bombardTargetName(target), "Eastholm's ${theirs.name}");
+    expect(game.bombardDistance(target), greaterThan(6));
+
+    // The distance given: on its way to bombard from 6 km.
+    game.bombardSelected(6);
+    expect(game.pendingBombard, isNull);
+    final army = game.state.armies.firstWhere((a) => a.id == ours.id);
+    expect(army.bombard, target);
+    expect(army.moving, isTrue);
+  });
+
+  testWidgets('bombard: no distance given, no order', (tester) async {
+    final game = await newController(tester, startingGuns: 5);
+    final ours = game.state.armies.firstWhere((a) => a.ownerId == 'p1');
+    final theirs = game.state.armies.firstWhere((a) => a.ownerId == 'p2');
+    game.clickOn(army: ours);
+    game.toggleChoosingBombard();
+    game.clickOn(army: theirs);
+    game.cancelBombard();
+    expect(game.pendingBombard, isNull);
+    expect(game.state.armies.firstWhere((a) => a.id == ours.id).bombard, null);
   });
 
   group('dropArmies', () {

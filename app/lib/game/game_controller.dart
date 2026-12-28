@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart' show listEquals; // not in material_ui
 import 'package:flutter/scheduler.dart' show Ticker; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
+import '../map/player_colors.dart' show playerName;
+
 /// Runs a local game: holds its state and advances it every frame by the
 /// real time elapsed × speed. Widgets listen to it and rebuild; the map
 /// also listens to [frame], to move on every frame.
@@ -293,6 +295,27 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The fire mode of our selected army, or of the selected group if all
+  /// its armies share one; null if they don't, or nothing of ours is
+  /// selected.
+  FireMode? get selectedFireMode {
+    final armies = _ourSelectedArmies;
+    if (armies.isEmpty) return null;
+    final mode = armies.first.fireMode;
+    return armies.every((a) => a.fireMode == mode) ? mode : null;
+  }
+
+  /// Sets the fire mode of our selected army, or of every army of the
+  /// selected group, to [mode].
+  void setSelectedFireMode(FireMode mode) {
+    final armies = _ourSelectedArmies;
+    if (armies.isEmpty) return;
+    for (final a in armies) {
+      _state = setFireMode(_state, playerId, a.id, mode);
+    }
+    notifyListeners();
+  }
+
   /// Whether one of our armies, or a group of ours, is selected.
   bool get _oursSelected =>
       selectedArmy?.ownerId == playerId ||
@@ -305,7 +328,10 @@ class GameController extends ChangeNotifier {
   bool _addingStop = false;
   void toggleAddingStop() {
     _addingStop = !addingStop;
-    if (_addingStop) _choosingMove = false;
+    if (_addingStop) {
+      _choosingMove = false;
+      _choosingBombard = false;
+    }
     notifyListeners();
   }
 
@@ -316,16 +342,87 @@ class GameController extends ChangeNotifier {
   bool _choosingMove = false;
   void toggleChoosingMove() {
     _choosingMove = !choosingMove;
-    if (_choosingMove) _addingStop = false;
+    if (_choosingMove) {
+      _addingStop = false;
+      _choosingBombard = false;
+    }
     notifyListeners();
   }
 
-  /// Esc: ends the Move to or Add stop mode if one is on; otherwise
-  /// clears the selection.
-  void escape() {
-    if (choosingMove || addingStop) {
+  /// Whether the next click on an enemy army, or on a city with a hostile
+  /// garrison, picks what the selected army (or group) bombards: the
+  /// "Bombard" button's mode. The pick asks for the distance (see
+  /// [pendingBombard]); Esc cancels.
+  bool get choosingBombard => _choosingBombard && _oursSelected;
+  bool _choosingBombard = false;
+  void toggleChoosingBombard() {
+    _choosingBombard = !choosingBombard;
+    if (_choosingBombard) {
       _choosingMove = false;
       _addingStop = false;
+    }
+    notifyListeners();
+  }
+
+  /// The target just picked to bombard, waiting for its distance (the map
+  /// screen asks for it): then [bombardSelected], or [cancelBombard].
+  BombardTarget? get pendingBombard => _pendingBombard;
+  BombardTarget? _pendingBombard;
+
+  /// Our selected armies with guns: those a bombard order is for.
+  List<Army> get selectedGunners => [
+    for (final a in _ourSelectedArmies)
+      if (a.guns > 0) a,
+  ];
+
+  /// What [target] is, for people: "Midvale", or "Eastholm's 1st Army".
+  String bombardTargetName(BombardTarget target) {
+    final armyId = target.armyId;
+    if (armyId == null) return map.province(target.provinceId).name;
+    final army = _state.armies.where((a) => a.id == armyId).firstOrNull;
+    if (army == null) return 'an army';
+    return "${playerName(_state, army.ownerId)}'s ${army.name}";
+  }
+
+  /// How far the nearest of [selectedGunners] is from [target] now, in
+  /// km; null if there is none, or the target is gone.
+  double? bombardDistance(BombardTarget target) {
+    final at = bombardSpot(_state, map, target);
+    if (at == null) return null;
+    double? best;
+    for (final a in selectedGunners) {
+      final km = positionOf(a, map).distanceTo(at);
+      if (best == null || km < best) best = km;
+    }
+    return best;
+  }
+
+  /// Every selected army of ours with guns sent to bombard
+  /// [pendingBombard] from [km] away (see orderBombard).
+  void bombardSelected(double km) {
+    final target = _pendingBombard;
+    _pendingBombard = null;
+    if (target != null && bombardSpot(_state, map, target) != null) {
+      for (final a in selectedGunners) {
+        _state = orderBombard(_state, map, playerId, a.id, target, km);
+      }
+    }
+    notifyListeners();
+  }
+
+  /// The distance was not given: no bombard order.
+  void cancelBombard() {
+    _pendingBombard = null;
+    notifyListeners();
+  }
+
+  /// Esc: ends the Move to, Add stop or Bombard mode if one is on;
+  /// otherwise clears the selection.
+  void escape() {
+    if (choosingMove || addingStop || choosingBombard) {
+      _choosingMove = false;
+      _addingStop = false;
+      _choosingBombard = false;
       return notifyListeners();
     }
     clickOn();
@@ -344,6 +441,16 @@ class GameController extends ChangeNotifier {
     double? km,
     bool addStop = false,
   }) {
+    // Choosing what to bombard: an enemy army, or a hostile garrison.
+    if (choosingBombard) {
+      final target = _bombardTargetAt(army: army, province: province);
+      if (target != null) {
+        _pendingBombard = target;
+        _choosingBombard = false;
+        notifyListeners();
+        return;
+      }
+    }
     final adding = addStop || addingStop;
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
     final ours = mine != null
@@ -369,11 +476,29 @@ class GameController extends ChangeNotifier {
     // Anything else selects what was clicked, which ends the modes.
     _choosingMove = false;
     _addingStop = false;
+    _choosingBombard = false;
     _selectedGroupIds = const [];
     _selectedArmyId = army?.id; // any army (an enemy's only to read it)
     _selectedProvinceId = army == null ? province?.id : null;
     _selectedBattleId = null;
     notifyListeners();
+  }
+
+  /// What a click on [army] or [province] picks to bombard: another
+  /// player's army, or a city whose garrison is hostile and has men; null
+  /// for anything else.
+  BombardTarget? _bombardTargetAt({Army? army, MapProvince? province}) {
+    if (army != null) {
+      return army.ownerId == playerId
+          ? null
+          : BombardTarget(armyId: army.id, provinceId: army.provinceId);
+    }
+    if (province == null) return null;
+    final p = _state.provinces[province.id]!;
+    if (garrisonSide(p) == playerId || troopCount(p.garrison) == 0) {
+      return null;
+    }
+    return BombardTarget(provinceId: province.id);
   }
 
   /// [armies] as they would be if sent to [province], or to [road] at [km]

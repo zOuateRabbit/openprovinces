@@ -28,10 +28,15 @@ class MapPainter extends CustomPainter {
     this.drag,
     this.dark = false,
     this.symbols = UnitSymbolStyle.military,
-  }) : super(repaint: transform);
+    this.fire,
+  }) : super(repaint: Listenable.merge([transform, ?fire]));
 
   /// How unit symbols are drawn in army boxes (a setting).
   final UnitSymbolStyle symbols;
+
+  /// Runs from 0 to 1 again and again while guns fire: moves the dashes of
+  /// fire arcs and the puffs at their targets. Null: drawn still.
+  final Animation<double>? fire;
 
   /// Drawn for a dark theme: light roads and names on a dark ground.
   final bool dark;
@@ -144,6 +149,42 @@ class MapPainter extends CustomPainter {
       );
     }
 
+    // 2c. Under the cities too: the range of the selected army's guns, a
+    //     disc in its owner's colour, strong at its centre and fading to
+    //     nothing at its edge, as the damage does; a thin ring at half
+    //     damage. Hovered armies' discs are lighter.
+    final kmToPx = layout.scale * layout.zoom;
+    for (final army in state.armies) {
+      if (army.guns == 0) continue;
+      final selectedOne = army.id == selectedArmyId;
+      if (!selectedOne && !hoveredArmyIds.contains(army.id)) continue;
+      _drawRange(
+        canvas,
+        toScreen(positionOf(army, map)),
+        gunRangeKm * kmToPx,
+        colorOf(state, army.ownerId),
+        s,
+        alpha: selectedOne ? 0.35 : 0.18,
+      );
+    }
+
+    // While choosing where armies go (a drag, Move to): those with guns
+    // show their range where they would stop, one disc per spot.
+    final spots = <(double, double)>{};
+    for (final moving in drag?.armies ?? const <Army>[]) {
+      if (moving.guns == 0) continue;
+      final end = plannedRouteOf(moving, map).last;
+      if (!spots.add((end.x, end.y))) continue;
+      _drawRange(
+        canvas,
+        toScreen(end),
+        gunRangeKm * kmToPx,
+        colorOf(state, moving.ownerId),
+        s,
+        alpha: 0.35,
+      );
+    }
+
     // 3. Cities: a circle filled with the owner's colour (it hides the road
     //    ends), the first letter, then the name. An amber ring marks a
     //    capital.
@@ -251,6 +292,22 @@ class MapPainter extends CustomPainter {
       if (b.roadId == null) continue;
       _drawSwords(canvas, roadSwordsRect(layout, b).center, s);
     }
+    // Guns firing at range: an arc from the guns to their target, its
+    // dashes running toward it, thicker and stronger the nearer (the more
+    // harm); a puff at the target.
+    for (final b in state.barrages) {
+      final from = state.armies.where((a) => a.id == b.armyId).firstOrNull;
+      final to = _targetSpot(b);
+      if (from == null || to == null) continue;
+      _drawFire(
+        canvas,
+        toScreen(positionOf(from, map)),
+        toScreen(to),
+        colorOf(state, b.ownerId),
+        rangeFactor(b.km),
+        s,
+      );
+    }
     for (final label in labels) {
       final selected = label.armies.any(
         (a) => a.id == selectedArmyId || selectedGroupIds.contains(a.id),
@@ -281,6 +338,32 @@ class MapPainter extends CustomPainter {
             ..strokeWidth = 1 * s,
         );
       }
+      // Our guns not on the default (Return fire): firing at will, a red
+      // crosshair; holding fire, a grey sign; on the box's top right corner.
+      if (label.ownerId == playerId) {
+        final gunners = [
+          for (final a in label.armies)
+            if (a.guns > 0) a,
+        ];
+        final mark = gunners.any((a) => a.fireMode == FireMode.atWill)
+            ? atWillIcon
+            : gunners.isNotEmpty &&
+                  gunners.every((a) => a.fireMode == FireMode.hold)
+            ? holdFireIcon
+            : null;
+        if (mark != null) {
+          final c = label.box.topRight;
+          _drawIcon(canvas, mark, c, s);
+          canvas.drawCircle(
+            c,
+            _iconBox * s / 2,
+            Paint()
+              ..color = Colors.white
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1 * s,
+          );
+        }
+      }
     }
 
     // 5. On top of everything: the dragged armies' note, by the pointer.
@@ -289,6 +372,99 @@ class MapPainter extends CustomPainter {
     if (preview != null && note != null) {
       _drawNote(canvas, note, preview.pointer);
     }
+  }
+
+  /// Where [barrage]'s target is: the army fired at, or the city whose
+  /// garrison is; null if the army is gone.
+  Point? _targetSpot(Barrage barrage) {
+    final id = barrage.targetArmyId;
+    if (id == null) return map.province(barrage.provinceId).city;
+    final army = state.armies.where((a) => a.id == id).firstOrNull;
+    return army == null ? null : positionOf(army, map);
+  }
+
+  /// A range disc of [radius] pixels around [c] in [color]: [alpha] at the
+  /// centre, fading evenly to nothing at the edge (as the damage falls),
+  /// with a thin ring at half the range and a fainter one at its edge.
+  void _drawRange(
+    Canvas canvas,
+    Offset c,
+    double radius,
+    Color color,
+    double s, {
+    required double alpha,
+  }) {
+    final disc = Rect.fromCircle(center: c, radius: radius);
+    canvas.drawCircle(
+      c,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: 0),
+          ],
+        ).createShader(disc),
+    );
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1 * s;
+    canvas.drawCircle(
+      c,
+      radius / 2,
+      ring..color = color.withValues(alpha: alpha * 1.5),
+    );
+    canvas.drawCircle(c, radius, ring..color = color.withValues(alpha: alpha));
+  }
+
+  /// Fire from [from] to [to] in [color], at [strength] (0 to 1: the share
+  /// of full damage): a dashed arc bowed upward whose dashes run toward the
+  /// target as [fire] goes by, and a puff growing and fading at the target.
+  void _drawFire(
+    Canvas canvas,
+    Offset from,
+    Offset to,
+    Color color,
+    double strength,
+    double s,
+  ) {
+    final d = to - from;
+    if (d.distance < 1) return;
+    // The arc bows by a quarter of its length, upward on screen.
+    var normal = Offset(-d.dy, d.dx) / d.distance;
+    if (normal.dy > 0) normal = -normal;
+    final control = from + d / 2 + normal * d.distance * 0.25;
+    final arc = Path()
+      ..moveTo(from.dx, from.dy)
+      ..quadraticBezierTo(control.dx, control.dy, to.dx, to.dy);
+    final phase = fire?.value ?? 0;
+    final dash = 6 * s;
+    final period = dash + 5 * s;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = (1.5 + 2.5 * strength) * s
+      ..color = color.withValues(alpha: 0.5 + 0.5 * strength);
+    for (final metric in arc.computeMetrics()) {
+      for (var at = phase * period - period; at < metric.length; at += period) {
+        final start = math.max(0.0, at);
+        final end = math.min(metric.length, at + dash);
+        if (end > start) canvas.drawPath(metric.extractPath(start, end), paint);
+      }
+    }
+    // The puff: a burst at the target, twice per turn of [fire].
+    final burst = (phase * 2) % 1;
+    final size = (3 + 5 * strength) * s;
+    canvas.drawCircle(
+      to,
+      size * (0.4 + burst),
+      Paint()..color = Colors.orange.withValues(alpha: 0.8 * (1 - burst)),
+    );
+    canvas.drawCircle(
+      to,
+      size * 0.35,
+      Paint()..color = Colors.deepOrange.withValues(alpha: 0.9),
+    );
   }
 
   /// [note] in a dark box, just above and right of [pointer].
@@ -579,7 +755,8 @@ class MapPainter extends CustomPainter {
       oldDelegate.playerId != playerId ||
       oldDelegate.drag != drag ||
       oldDelegate.dark != dark ||
-      oldDelegate.symbols != symbols;
+      oldDelegate.symbols != symbols ||
+      oldDelegate.fire != fire;
 }
 
 /// One small icon by a city: what it shows, on which colour, for the
@@ -591,6 +768,22 @@ typedef CityIcon = ({IconData icon, Color color, double? progress, int? level});
 final CityIcon forcedMarchIcon = (
   icon: Icons.directions_run,
   color: Colors.orange.shade800,
+  progress: null,
+  level: null,
+);
+
+/// The mark on the box of our army whose guns fire at will.
+final CityIcon atWillIcon = (
+  icon: Icons.gps_fixed,
+  color: Colors.red.shade700,
+  progress: null,
+  level: null,
+);
+
+/// The mark on the box of our army whose guns hold their fire.
+final CityIcon holdFireIcon = (
+  icon: Icons.block,
+  color: Colors.grey.shade600,
   progress: null,
   level: null,
 );
