@@ -509,9 +509,13 @@ side panel becomes a bottom sheet):
 - **Camera**: glides (0.4 s) rather than jumps. A **double-click** zooms
   in ×2 there; the **whole-map** button (bottom right) or **Home** zooms
   out; clicking an army or event in a list glides there if it is off
-  screen (from the whole map, zooming in ×3). Smooth wheel zoom: later.
+  screen (from the whole map, zooming in ×3). The **mouse wheel** zooms
+  around the pointer in short glides (0.15 s), quick turns adding up.
 - **Keys**: Space pause/play, 1–4 speed, S stop the selected army, Esc
-  clear the selection, Home whole map.
+  clear the selection, Home whole map, P hide/show the panel.
+- **Hiding the panel**: a button at the top right of the map (or P)
+  slides the side panel shut, giving the map the whole width; it keeps
+  its tab and sliders for when it comes back. Not kept between runs.
 - **Theme**: an olive seed colour; light, dark or as the system, with the
   AppBar button, kept between runs (shared_preferences).
 - **Refresh**: the map moves every frame; the panel, stocks and clock
@@ -699,6 +703,4 @@ Not decided: ideas to discuss before building them.
   of **morale** (tired, exhausted troops). Useful to reach a city before
   the enemy, risky if a battle follows. Open: how much faster, the morale
   cost per day, and whether it can break an army.
-- **Faster construction**: pay extra money to finish a building sooner.
-  Open: the price (e.g. growing with the time saved) and whether it is
-  instant or just faster.
+- ~~**Faster construction**~~: built, see §5b (Speed up / Finish now).

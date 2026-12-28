@@ -68,9 +68,18 @@ class _MapScreenState extends State<MapScreen>
     super.dispose();
   }
 
+  /// Whether the side panel shows; hidden, the map has the whole width.
+  bool _panelOpen = true;
+
+  /// How long the panel takes to slide open or shut.
+  static const panelSlide = Duration(milliseconds: 250);
+
+  void _togglePanel() => setState(() => _panelOpen = !_panelOpen);
+
   /// The game's keys, wherever the keyboard focus is: Space pauses or
   /// plays, 1 to 4 pick a speed, S stops the selected army, Escape clears
-  /// the selection. (Home, for the camera, is in MapView.)
+  /// the selection, P hides or shows the panel. (Home, for the camera, is
+  /// in MapView.)
   bool _onKey(KeyEvent e) {
     final game = _game;
     if (game == null || e is! KeyDownEvent) return false;
@@ -89,6 +98,8 @@ class _MapScreenState extends State<MapScreen>
       game.stopSelected();
     } else if (key == LogicalKeyboardKey.escape) {
       game.clickOn(); // a click on nothing: clears the selection
+    } else if (key == LogicalKeyboardKey.keyP) {
+      _togglePanel();
     } else {
       return false; // not ours: let others have it
     }
@@ -142,17 +153,47 @@ class _MapScreenState extends State<MapScreen>
                         // News, at the top of the map.
                         Positioned(
                           top: 8,
-                          left: 8,
-                          right: 8,
+                          left: 56,
+                          right: 56, // clear of the panel button
                           child: Center(child: EventToasts(game: g)),
+                        ),
+                        // Hides or shows the side panel (also the P key).
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: IconButton.filledTonal(
+                            icon: Icon(
+                              _panelOpen
+                                  ? Icons.chevron_right
+                                  : Icons.chevron_left,
+                            ),
+                            tooltip: _panelOpen
+                                ? 'Hide the panel (P)'
+                                : 'Show the panel (P)',
+                            onPressed: _togglePanel,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  // The rest: at once on actions, else once a second.
-                  ListenableBuilder(
-                    listenable: g,
-                    builder: (context, _) => SidePanel(game: g),
+                  // The rest: at once on actions, else once a second. It
+                  // slides shut to give the map the whole width, keeping
+                  // its state (tab, sliders) for when it comes back.
+                  AnimatedContainer(
+                    duration: panelSlide,
+                    curve: Curves.easeInOut,
+                    width: _panelOpen ? SidePanel.width : 0,
+                    child: ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.centerLeft,
+                        minWidth: SidePanel.width,
+                        maxWidth: SidePanel.width,
+                        child: ListenableBuilder(
+                          listenable: g,
+                          builder: (context, _) => SidePanel(game: g),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),

@@ -1,6 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:engine/engine.dart';
-import 'package:flutter/gestures.dart'
-    show kDoubleTapTimeout; // not in material_ui
+import 'package:flutter/gestures.dart' // not in material_ui
+    show PointerScrollEvent, kDoubleTapTimeout;
 import 'package:flutter/services.dart' // not in material_ui
     show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
@@ -50,9 +52,40 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
 
   /// Moves the camera smoothly from where it is to [target] (a zoom/pan
   /// matrix, as InteractiveViewer keeps it).
-  void _glideTo(Matrix4 target) {
+  void _glideTo(Matrix4 target, {Duration duration = glideTime}) {
     _glideTween = Matrix4Tween(begin: _transform.value.clone(), end: target);
+    _glide.duration = duration;
     _glide.forward(from: 0);
+  }
+
+  /// How long the glide of one mouse-wheel step takes: short, so the map
+  /// follows the wheel closely.
+  static const wheelGlideTime = Duration(milliseconds: 150);
+
+  /// Set by a wheel step, so the interaction InteractiveViewer starts for
+  /// the same event doesn't stop the glide the step began.
+  bool _wheeling = false;
+
+  /// How much the wheel zooms: ×e for each this many pixels of scroll, as
+  /// InteractiveViewer did (a mouse notch sends 20 per line scrolled).
+  static const wheelScale = 200.0;
+
+  /// The mouse wheel turned by [dy] pixels (up: negative, zooms in) with
+  /// the pointer at [pos]: a short glide to the new zoom, around [pos].
+  /// Steps that come before the last glide ends add to where it goes.
+  void _wheel(Size size, Offset pos, double dy) {
+    final gliding = _glide.isAnimating && _glideTween != null;
+    final from = gliding ? _glideTween!.end! : _transform.value;
+    final zoom = from.getMaxScaleOnAxis();
+    final t = from.getTranslation();
+    final pan = Offset(t.x, t.y);
+    final wanted = zoom * math.exp(-dy / wheelScale);
+    final factor = wanted.clamp(1.0, maxZoom) / zoom;
+    if (factor == 1) return; // at the limit already
+    _glideTo(
+      _camera(size, zoom * factor, pos - (pos - pan) * factor),
+      duration: wheelGlideTime,
+    );
   }
 
   /// Back to the whole map.
@@ -381,9 +414,39 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
                   transformationController: _transform,
                   minScale: 1,
                   maxScale: 8,
-                  // Grabbing the map stops a glide, not fight it.
-                  onInteractionStart: (_) => _glide.stop(),
-                  child: SizedBox.fromSize(size: size),
+                  // Its own wheel zoom, exp(-dy / scaleFactor), made ×1: the
+                  // Listener below zooms smoothly instead.
+                  scaleFactor: double.infinity,
+                  // Grabbing the map stops a glide, not fight it; but the wheel
+                  // also "starts an interaction" here, right after the Listener
+                  // began its glide: that one goes on.
+                  onInteractionStart: (_) {
+                    if (_wheeling) {
+                      _wheeling = false;
+                    } else {
+                      _glide.stop();
+                    }
+                  },
+                  // Inside it, so it gets the wheel before InteractiveViewer.
+                  child: Listener(
+                    // Hit everywhere: its box is empty, so by default the
+                    // wheel would pass through it.
+                    behavior: HitTestBehavior.opaque,
+                    onPointerSignal: (e) {
+                      if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) {
+                        return;
+                      }
+                      _wheeling = true;
+                      // The event's position is in the zoomed content: back to
+                      // the map view's own pixels.
+                      final pos = MatrixUtils.transformPoint(
+                        _transform.value,
+                        e.localPosition,
+                      );
+                      _wheel(size, pos, e.scrollDelta.dy);
+                    },
+                    child: SizedBox.fromSize(size: size),
+                  ),
                 ),
                 // What the pointer is on, next to it (not while dragging:
                 // the drag shows its own note).

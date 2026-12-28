@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:engine/engine.dart'
-    show Building, Point, Resource;
+import 'package:engine/engine.dart' show Building, Point, Resource;
 import 'package:material_ui/material_ui.dart'
     show
         Brightness,
@@ -8,12 +7,14 @@ import 'package:material_ui/material_ui.dart'
         InteractiveViewer,
         ListTile,
         Matrix4,
+        Scaffold,
         Theme,
         ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/main.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:openprovinces/game/side_panel.dart';
 import 'package:openprovinces/map/army_labels.dart';
 import 'package:openprovinces/map/hover_card.dart';
 import 'package:openprovinces/map/map_layout.dart';
@@ -333,6 +334,48 @@ void main() {
     await tester.pump(const Duration(seconds: 1)); // the theme's fade
     expect(brightness(), Brightness.dark);
     expect(find.byTooltip('Theme: dark'), findsOneWidget);
+  });
+
+  testWidgets('the mouse wheel zooms smoothly, around the pointer', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final view = find.byType(MapView);
+    final center = tester.getCenter(view);
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(center));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, -100)));
+    await tester.pump(); // the glide's first frame
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(zoomOf(tester), inExclusiveRange(1, 1.6)); // on its way
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(zoomOf(tester), closeTo(1.6487, 1e-4)); // e^(100/200)
+    // Back out: never below the whole map.
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 500)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(zoomOf(tester), closeTo(1, 1e-9));
+  });
+
+  testWidgets('the panel hides for the whole map, and comes back (P)', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final screen = tester.getSize(find.byType(Scaffold)).width;
+    expect(tester.getSize(find.byType(MapView)).width, lessThan(screen));
+
+    await tester.tap(find.byTooltip('Hide the panel (P)'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300)); // the slide
+    expect(tester.getSize(find.byType(MapView)).width, screen);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester.getSize(find.byType(MapView)).width,
+      screen - SidePanel.width,
+    );
   });
 
   testWidgets('keys: Space pauses, 2 sets 10×, Escape clears', (tester) async {
