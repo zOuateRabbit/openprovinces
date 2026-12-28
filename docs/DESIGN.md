@@ -103,7 +103,10 @@ be balanced by playtesting.
   garrisons** switch (off: no target; on: the men it has now) and **−/+**
   by 1,000; the details say "Refills to 10k" while it is short.
 - **Start**: each capital has a garrison of 10,000 infantry and a "1st
-  Army" of 10,000 infantry *(placeholders)*.
+  Army" of 10,000 infantry *(placeholders)*. Two new-game options, both 0
+  by default: **guns** in each 1st Army, and a **garrison in every other
+  city** (owned or neutral). For now the app starts its test game with 5
+  guns and 1,000 men per city, to try them.
 - Later: **generals**. An army can have a general who buffs it (strength,
   morale, maybe speed). A general captured or killed costs morale (the
   army's or the nation's).
@@ -348,13 +351,14 @@ economy (see Open questions).
 
 - An army entering a province takes it if it is **undefended**: no enemy
   army standing in the city and no garrison (neutral provinces start with
-  none). Provinces passed through on the way are taken too. A defended
-  province needs combat first.
+  none, unless the match gives every city a garrison, see §4). Provinces
+  passed through on the way are taken too. A defended province needs
+  combat first.
 - Its recruitment in progress is lost (reset to 0).
 - A newly taken province starts at **low morale** (20 *(placeholder)*).
 - Every owned province's morale **drifts toward a target**, 5 points per
   story day *(placeholder)*, without passing it. Neutral provinces don't
-  drift.
+  drift: they stay at **50** *(placeholder)*, a militia's morale.
   - A **home** province (its owner held it when the match began) aims at
     100.
   - A **captured** one aims at 40 + 60 × the share of its neighbours (the
@@ -387,8 +391,11 @@ economy (see Open questions).
 
 - A battle starts in a city that holds **two or more sides**: the city's
   garrison fights for its owner, and every army standing there for its
-  player. Everything standing in the city at each step takes part:
-  reinforcements join, armies that leave drop out.
+  player. A **neutral** city's garrison defends too, as its own side,
+  "Neutral" (grey); beaten, the city is taken as usual, holding, it stays
+  neutral. Bots weigh it like any defended city. Everything standing in
+  the city at each step takes part: reinforcements join, armies that
+  leave drop out.
 - An army **entering** a defended city (enemy garrison or enemy army)
   **stops there**, even if it was only passing through. It **keeps its
   route** and carries on by itself once the battle is won.
@@ -406,9 +413,10 @@ economy (see Open questions).
 - At each step, every side deals damage from its **strength**:
   `men × morale / 100 × defender bonuses × luck`. An army uses its own
   morale, a garrison its province's morale (a freshly taken city defends
-  badly). Defender bonuses, for the city's owner only: city ×1.25, terrain
-  plains ×1, forest ×1.1, hills ×1.2, urban ×1.3, mountains ×1.4. Luck ×0.8
-  to ×1.2, drawn for each side at every step. *(all placeholders)*
+  badly). Defender bonuses, for the city's owner (or its neutral
+  garrison) only: city ×1.25, terrain plains ×1, forest ×1.1, hills ×1.2,
+  urban ×1.3, mountains ×1.4. Luck ×0.8 to ×1.2, drawn for each side at
+  every step. *(all placeholders)*
 - A side kills **25 % of its strength** in enemy men per story day, so
   1/24 of that per step *(placeholder)*: 10k against 10k lasts 2 to 3
   days. Losses are shared

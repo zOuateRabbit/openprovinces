@@ -8,9 +8,10 @@ import 'history.dart';
 /// A new match on [map]. Each player owns their capital, plus the provinces
 /// [extraOwners] gives them (province id -> player id). Each capital has a
 /// garrison of [startingGarrison] men and one army of [startingInfantry]
-/// men. Every other province is neutral, and no province but the capitals
-/// has a garrison. Each nation's stock starts with [startingStockDays] of
-/// its production.
+/// men with [startingGuns] guns. Every other province is neutral, at
+/// [neutralMorale] (a militia); every province but the capitals starts
+/// with a garrison of [cityGarrison] men (none by default). Each nation's
+/// stock starts with [startingStockDays] of its production.
 GameState newGame({
   required GameMap map,
   required List<Player> players,
@@ -19,6 +20,8 @@ GameState newGame({
   MatchSettings settings = const MatchSettings(),
   int startingInfantry = 10000,
   int startingGarrison = 10000,
+  int startingGuns = 0,
+  int cityGarrison = 0,
   int randomSeed = 0,
 }) {
   final capitals = {for (final p in players) p.capitalId};
@@ -42,8 +45,11 @@ GameState newGame({
         p.id: ProvinceState(
           ownerId: owners[p.id],
           homeOwnerId: owners[p.id],
+          morale: owners[p.id] == null ? neutralMorale : 100,
           garrison: capitals.contains(p.id)
               ? {'infantry': startingGarrison}
+              : cityGarrison > 0
+              ? {'infantry': cityGarrison}
               : const {},
           // Capitals start with a recruitment office.
           buildings: capitals.contains(p.id)
@@ -61,6 +67,7 @@ GameState newGame({
           units: {'infantry': startingInfantry},
           provinceId: p.capitalId,
           targetMen: startingInfantry,
+          guns: startingGuns,
         ),
     ],
   );
@@ -77,6 +84,10 @@ GameState newGame({
   );
   return takeSnapshot(stocked, start);
 }
+
+/// The morale of a neutral province's garrison: a militia, weaker than a
+/// regular army. (placeholder)
+const neutralMorale = 50.0;
 
 /// How many days of its production a nation's stock starts with.
 /// (placeholder)

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/building_status.dart' show buildingWithLevel;
 import '../game/clock_bar.dart';
+import 'player_colors.dart' show playerName;
 
 /// The details of an army, a province or a road: a bold title, then one
 /// line per fact. Used by the hover card and the side panel.
@@ -18,8 +19,7 @@ class DetailLines extends StatelessWidget {
   final GameState state;
   final Object item;
 
-  String _playerName(String id) =>
-      state.players.firstWhere((p) => p.id == id).name;
+  String _playerName(String id) => playerName(state, id);
 
   /// "Owner: Westmark", "Owner: Westmark (conquered)", or "Neutral".
   String _ownerLine(MapProvince p) {

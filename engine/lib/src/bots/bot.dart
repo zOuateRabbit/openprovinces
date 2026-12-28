@@ -1,6 +1,7 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import '../rules/guns.dart';
 import '../rules/armies.dart';
 import '../rules/battle.dart';
 import '../rules/buildings.dart';
@@ -273,7 +274,8 @@ GameState _raise(GameState state, String playerId) {
 /// city on the way must be one it could take too, or its owner's: a
 /// defended city on the route would halt it there.
 String? _target(GameState state, GameMap map, Army army, Set<String> taken) {
-  final strength = troopCount(army.units) * army.morale / 100;
+  final strength =
+      (troopCount(army.units) + army.guns * gunWorth) * army.morale / 100;
   bool beatable(String id) =>
       state.provinces[id]!.ownerId == army.ownerId ||
       strength >= botAttackRatio * defenceOf(state, map, id, army.ownerId);
@@ -300,9 +302,10 @@ String? _target(GameState state, GameMap map, Army army, Set<String> taken) {
 }
 
 /// How strongly [provinceId] would be defended against [playerId] now:
-/// men × morale of its garrison and of every other player's army standing
-/// in the city, times the city and terrain bonus if it has an owner (as in
-/// a battle, before luck). 0 for an empty neutral city.
+/// (men + guns × gunWorth) × morale of its garrison (a neutral one too) and
+/// of every other player's army standing in the city, times the city and
+/// terrain bonus (as in a battle, before luck). 0 for an empty neutral
+/// city.
 double defenceOf(
   GameState state,
   GameMap map,
@@ -310,14 +313,16 @@ double defenceOf(
   String playerId,
 ) {
   final province = state.provinces[provinceId]!;
-  var strength = troopCount(province.garrison) * province.morale / 100;
+  var strength =
+      (troopCount(province.garrison) + province.guns * gunWorth) *
+      province.morale /
+      100;
   for (final a in state.armies) {
     if (a.ownerId != playerId &&
         a.roadId == null &&
         a.provinceId == provinceId) {
-      strength += troopCount(a.units) * a.morale / 100;
+      strength += (troopCount(a.units) + a.guns * gunWorth) * a.morale / 100;
     }
   }
-  if (province.ownerId == null) return strength;
   return strength * cityDefenceBonus(state, map, provinceId);
 }

@@ -222,8 +222,7 @@ String? actorOf(GameEvent e) => switch (e) {
 /// Eastholm". A `switch` on a sealed class: a new kind of event will not
 /// compile until it has its text here.
 String eventText(GameState state, GameMap map, GameEvent e) {
-  String player(String id) =>
-      state.players.where((p) => p.id == id).firstOrNull?.name ?? id;
+  String player(String id) => playerName(state, id);
   String city(String id) => map.province(id).name;
   String losses(Map<String, int> lost) => [
     for (final MapEntry(key: p, value: n) in lost.entries)

@@ -184,8 +184,7 @@ class BattleReport extends StatelessWidget {
     );
   }
 
-  String _name(String playerId) =>
-      game.state.players.firstWhere((p) => p.id == playerId).name;
+  String _name(String playerId) => playerName(game.state, playerId);
 
   /// The men [playerId]'s side had when it joined: its first row with men.
   static int _startOf(List<BattleHour> rows, String playerId) {

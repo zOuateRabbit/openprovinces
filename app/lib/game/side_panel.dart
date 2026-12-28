@@ -2,6 +2,7 @@ import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart';
+import '../map/player_colors.dart' show playerName;
 import 'battle_report.dart';
 import 'city_orders.dart';
 import 'events_list.dart';
@@ -437,8 +438,7 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
     onTap: () => game.selectArmyFromList(a), // and the map looks at it
   );
 
-  String _playerName(String id) =>
-      game.state.players.firstWhere((p) => p.id == id).name;
+  String _playerName(String id) => playerName(game.state, id);
 
   /// "To Eastholm", or where it stands ("In Westmark", "Stopped on the
   /// road", "Fighting on the road near Midvale"...).

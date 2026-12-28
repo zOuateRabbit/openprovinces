@@ -41,13 +41,19 @@ const _garrisonKey = 'garrison';
 
 String _keyOf(_Troop t) => t.armyId ?? _garrisonKey;
 
+/// The side a city's garrison fights for in battles: neutral cities
+/// defend too, as this side (shown "Neutral", grey).
+const neutralSide = 'neutral';
+
+/// The side [province]'s garrison fights for: its owner, or [neutralSide].
+String garrisonSide(ProvinceState province) => province.ownerId ?? neutralSide;
+
 /// Whether [provinceId]'s city holds troops hostile to [playerId]: a
-/// garrison of another player, or another player's army standing there.
-/// (An unowned garrison is not a side, see [sidesIn].)
+/// garrison of another player or a neutral one, or another player's army
+/// standing there.
 bool hasEnemiesIn(GameState state, String provinceId, String playerId) {
   final province = state.provinces[provinceId]!;
-  final owner = province.ownerId;
-  if (owner != null && owner != playerId && troopCount(province.garrison) > 0) {
+  if (garrisonSide(province) != playerId && troopCount(province.garrison) > 0) {
     return true;
   }
   return state.armies.any(
@@ -58,13 +64,13 @@ bool hasEnemiesIn(GameState state, String provinceId, String playerId) {
   );
 }
 
-/// The players with troops in [provinceId]'s city: the garrison's owner
-/// (if it has men) and the owners of the armies standing there.
+/// The sides with troops in [provinceId]'s city: the garrison's (its owner,
+/// or [neutralSide]; if it has men) and the owners of the armies standing
+/// there.
 Set<String> sidesIn(GameState state, String provinceId) {
   final province = state.provinces[provinceId]!;
   return {
-    if (province.ownerId != null && troopCount(province.garrison) > 0)
-      province.ownerId!,
+    if (troopCount(province.garrison) > 0) garrisonSide(province),
     for (final a in state.armies)
       if (a.roadId == null && a.provinceId == provinceId) a.ownerId,
   };
@@ -170,7 +176,9 @@ GameState _endDay(GameState state, Battle battle) =>
 /// [_lossesUntil].
 GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
   final id = battle.id;
-  final owner = state.provinces[battle.provinceId]!.ownerId;
+  // The defender: the city's garrison side (neutral too); on a road, the
+  // nearer province's owner.
+  final owner = garrisonSide(state.provinces[battle.provinceId]!);
   final troops = _troopsIn(state, battle);
   final sides = {for (final t in troops) t.ownerId};
   final menOf = {
@@ -326,9 +334,9 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
 
     if (key == _garrisonKey) {
       final province = next.provinces[id]!;
-      final owner = province.ownerId;
+      final owner = garrisonSide(province);
       final men = min(due, troopCount(province.garrison));
-      if (owner == null || men == 0) continue;
+      if (men == 0) continue;
       lost[owner] = (lost[owner] ?? 0) + men;
       // Its guns fall in step with its men.
       final guns = gunsAfterLosses(
@@ -650,15 +658,15 @@ BattleSide _side(String playerId, List<_Troop> troops, int lost) {
 }
 
 /// The troops fighting in [battle]: in a city its garrison first (if it has
-/// an owner and men), then the armies fighting, in list order.
+/// men; a neutral one as [neutralSide]), then the armies fighting, in list
+/// order.
 List<_Troop> _troopsIn(GameState state, Battle battle) {
   final province = state.provinces[battle.provinceId]!;
-  final owner = province.ownerId;
   final garrison = troopCount(province.garrison);
   return [
-    if (battle.roadId == null && owner != null && garrison > 0)
+    if (battle.roadId == null && garrison > 0)
       (
-        ownerId: owner,
+        ownerId: garrisonSide(province),
         armyId: null,
         men: garrison,
         guns: province.guns,

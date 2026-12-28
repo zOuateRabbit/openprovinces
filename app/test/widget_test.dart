@@ -509,6 +509,7 @@ void main() {
     await tester.pump();
     expect(game.selectedArmy!.targetMen, size + 1000);
 
+    await tester.ensureVisible(find.text('Refill from garrisons'));
     await tester.tap(find.text('Refill from garrisons'));
     await tester.pump();
     expect(game.selectedArmy!.targetMen, isNull);
