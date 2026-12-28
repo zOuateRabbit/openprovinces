@@ -12,7 +12,10 @@ import 'movement.dart';
 import 'pathfinding.dart';
 
 const battleStep = Duration(hours: 1);
-const damagePerDay = 0.25; // share of its strength a side kills per story day
+
+/// The share of its strength a side kills per story day: 10k against 10k
+/// lasts about a day. (placeholder)
+const damagePerDay = 0.75;
 const cityBonus = 1.25; // for the city's owner, on top of the terrain
 const terrainBonus = {
   Terrain.plains: 1.0,

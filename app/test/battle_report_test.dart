@@ -77,9 +77,9 @@ void main() {
   testWidgets('a running battle: title, sides, chart; Esc closes it', (
     tester,
   ) async {
-    await openReport(tester, fightFor(const Duration(hours: 5)));
+    await openReport(tester, fightFor(const Duration(hours: 2)));
     expect(find.text('Battle of Midvale'), findsOneWidget);
-    expect(find.textContaining('5h so far'), findsOneWidget);
+    expect(find.textContaining('2h so far'), findsOneWidget);
     expect(find.text('Westmark'), findsOneWidget);
     expect(find.text('Eastholm'), findsOneWidget);
     expect(find.byType(BattleChart), findsOneWidget);
@@ -91,7 +91,7 @@ void main() {
   });
 
   testWidgets('a click on the map beside it closes it', (tester) async {
-    await openReport(tester, fightFor(const Duration(hours: 5)));
+    await openReport(tester, fightFor(const Duration(hours: 2)));
     expect(find.text('Battle of Midvale'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10)); // in the margin
     await tester.pump();

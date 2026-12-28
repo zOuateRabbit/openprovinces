@@ -124,7 +124,7 @@ void main() {
             onR7('w', 'p1', 'C'),
             onR7('e', 'p2', 'E', progress: 0.1, moving: false),
           ]),
-          48,
+          12, // met after some 10 hours
         );
         final battle = state.battles.single;
         expect(battle.provinceId, 'E'); // nearer Eastholm: its owner defends
@@ -145,7 +145,8 @@ void main() {
     /// Westmark and Eastholm fighting halfway along r7, with [joiner] then
     /// set off from its start, and [hours] story hours later.
     GameState joinedBy(Army joiner, int hours0) {
-      var state = hours(game([onR7('w', 'p1', 'C'), onR7('e', 'p2', 'E')]), 24);
+      // They meet after under 6 hours; a battle lasts about a day.
+      var state = hours(game([onR7('w', 'p1', 'C'), onR7('e', 'p2', 'E')]), 8);
       state = state.copyWith(armies: [...state.armies, joiner]);
       return hours(state, hours0);
     }
@@ -163,7 +164,7 @@ void main() {
     });
 
     test('a third player joins as a third side', () {
-      final state = joinedBy(onR7('t', 'p3', 'C', men: 5000), 24);
+      final state = joinedBy(onR7('t', 'p3', 'C', men: 5000), 8);
       final battle = state.battles.single;
       expect(battle.armyIds, contains('t'));
       expect(

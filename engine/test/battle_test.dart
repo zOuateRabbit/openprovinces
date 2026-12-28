@@ -148,10 +148,10 @@ void main() {
       expect(battle.lossesTotal, {'p1': lost1, 'p2': lost2});
     });
 
-    test('over a day, the defender loses fewer men than an equal attacker', () {
+    test('over hours, the defender loses fewer men than an equal attacker', () {
       // Both armies in Northwood, Westmark's: Westmark gets the bonuses.
       var state = placed(placed(game(), 'army-1', 'B'), 'army-2', 'B');
-      for (var h = 0; h < 24; h++) {
+      for (var h = 0; h < 12; h++) {
         state = fought(state);
       }
       final lost = state.battles.single.lossesTotal;

@@ -75,9 +75,11 @@ void main() {
   });
 
   test("a recap at story midnight with the day's losses", () {
-    var state = placed(placed(game(), 'army-1', 'C'), 'army-2', 'C');
-    state = advance(state, map, Duration.zero); // starts at 00:00
-    state = hours(state, 30); // past the next midnight, to 06:00
+    // Starts at 18:00 (a battle lasts about a day), seen at 06:00.
+    var state = hours(game(), 18);
+    state = placed(placed(state, 'army-1', 'C'), 'army-2', 'C');
+    state = advance(state, map, Duration.zero);
+    state = hours(state, 12); // past the next midnight
     final recap = state.events.whereType<BattleDay>().single;
     expect(recap.time, DateTime.utc(1914, 6, 2)); // midnight
     expect(recap.day, 1);

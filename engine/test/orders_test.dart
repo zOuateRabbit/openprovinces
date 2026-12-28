@@ -217,7 +217,7 @@ void main() {
         armies: [state.armies[0], state.armies[1].enterCity('C')],
       );
       state = orderMoveTo(state, map, 'p1', 'army-1', 'r7', 10);
-      state = advance(state, map, const Duration(days: 2, hours: 1));
+      state = advance(state, map, const Duration(hours: 16)); // there at 14h24
       final halted = westArmy(state);
       expect(halted.roadId, isNull); // fighting in Midvale
       expect(halted.path, ['r7']);

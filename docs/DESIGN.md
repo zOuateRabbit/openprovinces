@@ -360,11 +360,13 @@ economy (see Open questions).
     technology may raise it.
   - The damage **falls evenly with distance**: full at 0 km, half at 6,
     none at 12. Full damage: a gun kills its worth (100 men) per story
-    day, 4 times a battle's pace; × the army's morale / 100 × luck
+    day, a bit more than a battle's pace; × the army's morale / 100 × luck
     *(placeholders)*. So 5 guns 6 km away kill some 250 men a day.
     Planned hour by hour like a battle (a **barrage**: the hour's men
     worked out when it begins, taken off gradually), so the same men
-    fall whatever the frame sizes.
+    fall whatever the frame sizes. The fraction of a man left over each
+    hour carries into the next, so weak fire (1 gun at 11 km: some 8 men
+    a day) still kills in time.
   - It fires only **standing**: not while marching, nor in a battle
     (there its guns fight with its men). It fires at the **nearest**
     target its mode allows (ties: the larger); it keeps that target for
@@ -450,9 +452,10 @@ economy (see Open questions).
   garrison) only: city ×1.25, terrain plains ×1, forest ×1.1, hills ×1.2,
   urban ×1.3, mountains ×1.4. Luck ×0.8 to ×1.2, drawn for each side at
   every step. *(all placeholders)*
-- A side kills **25 % of its strength** in enemy men per story day, so
-  1/24 of that per step *(placeholder)*: 10k against 10k lasts 2 to 3
-  days. Losses are shared
+- A side kills **75 % of its strength** in enemy men per story day, so
+  1/24 of that per step *(placeholder)*: 10k against 10k lasts about a
+  day (it was 25 %, 2 to 3 days, before the map was made smaller, see §3
+  Scale). Losses are shared
   out over the enemy's troops in the city (armies and garrison) in
   proportion to their size. With three or more sides, each side fights all
   the others, its damage split over them by size (alliances later, with

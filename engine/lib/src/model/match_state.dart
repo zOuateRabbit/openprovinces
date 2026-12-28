@@ -494,6 +494,10 @@ class Barrage {
   final int applied; // of those, lost so far
   final int lost; // men the target lost since [startedAt]
 
+  /// The fraction of a man left over when this hour's [loss] was rounded
+  /// down: added to the next hour's, so weak fire still kills in time.
+  final double carry;
+
   const Barrage({
     required this.armyId,
     required this.ownerId,
@@ -506,15 +510,11 @@ class Barrage {
     required this.loss,
     this.applied = 0,
     this.lost = 0,
+    this.carry = 0,
   });
 
   /// When the current hour ends.
   DateTime get stepEndsAt => stepStartedAt.add(const Duration(hours: 1));
-
-  /// Whether this fires at the same target as [other].
-  bool sameTarget(Barrage other) =>
-      targetArmyId == other.targetArmyId &&
-      (targetArmyId != null || provinceId == other.provinceId);
 
   /// This barrage with [applied] of the hour's loss taken off so far, and
   /// [lost] men lost in all (fewer than planned if the target ran out).
@@ -530,6 +530,7 @@ class Barrage {
     loss: loss,
     applied: applied,
     lost: lost,
+    carry: carry,
   );
 }
 

@@ -140,6 +140,13 @@ void main() {
     expect(army(state, 'army-2')!.morale, lessThan(100));
   });
 
+  test('weak fire still kills in time: fractions carry over', () {
+    // 1 gun, 11 km from C: 100 × 1/12 = some 8 men a day, 0.35 an hour.
+    final state = advance(game(guns: 1, km: 4), map, const Duration(days: 3));
+    expect(barrageOf(state, 'army-1')!.lost, inInclusiveRange(18, 32));
+    expect(barrageOf(state, 'army-1')!.carry, inInclusiveRange(0, 1));
+  });
+
   test('the same men fall whatever the frame sizes', () {
     // From the moment it opens fire (an advance of 0, like a battle).
     final firing = advance(game(), map, Duration.zero);

@@ -187,8 +187,8 @@ void main() {
       int eastLost(GameState s) => s.finishedBattles.isNotEmpty
           ? s.finishedBattles.first.battle.lossesTotal['p2'] ?? 0
           : s.battles.first.lossesTotal['p2'] ?? 0;
-      final without = fight(0, 6);
-      final with20 = fight(20, 6);
+      final without = fight(0, 2);
+      final with20 = fight(20, 2);
       expect(eastLost(with20), greaterThan(eastLost(without)));
       // The report's side counts its guns.
       final sides = battleSides(with20, with20.battles.first);

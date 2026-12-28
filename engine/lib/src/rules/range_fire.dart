@@ -15,8 +15,8 @@ import 'position.dart';
 const gunRangeKm = 12.0;
 
 /// The share of its worth ([gunWorth] men) a gun kills per story day at
-/// 0 km: all of it, 4 times a battle's pace ([damagePerDay]), so shelling
-/// matters. (placeholder)
+/// 0 km: all of it, a bit more than a battle's pace ([damagePerDay]).
+/// (placeholder)
 const rangeDamagePerDay = 1.0;
 
 /// Range fire is planned hour by hour, like a battle.
@@ -216,38 +216,34 @@ Barrage? _plan(
     state.randomSeed,
     'fire|${army.id}|${t.microsecondsSinceEpoch}',
   );
-  final loss =
-      (army.guns *
-              gunWorth *
-              army.morale /
-              100 *
-              rangeFactor(target.km) *
-              perStep *
-              roll)
-          .round();
-  final planned = Barrage(
-    armyId: army.id,
-    ownerId: army.ownerId,
-    targetArmyId: target.armyId,
-    provinceId: target.provinceId,
-    targetOwnerId: target.ownerId,
-    startedAt: t,
-    stepStartedAt: t,
-    km: target.km,
-    loss: loss,
-  );
-  if (previous == null || !planned.sameTarget(previous)) return planned;
+  final exact =
+      army.guns *
+      gunWorth *
+      army.morale /
+      100 *
+      rangeFactor(target.km) *
+      perStep *
+      roll;
+  // Fired at the same target as before: its barrage goes on, with the
+  // fraction of a man left over from its last hour.
+  final same =
+      previous != null &&
+      previous.targetArmyId == target.armyId &&
+      (target.armyId != null || previous.provinceId == target.provinceId);
+  final total = exact + (same ? previous.carry : 0);
+  final loss = total.floor();
   return Barrage(
     armyId: army.id,
     ownerId: army.ownerId,
     targetArmyId: target.armyId,
     provinceId: target.provinceId,
     targetOwnerId: target.ownerId,
-    startedAt: previous.startedAt,
+    startedAt: same ? previous.startedAt : t,
     stepStartedAt: t,
     km: target.km,
     loss: loss,
-    lost: previous.lost,
+    lost: same ? previous.lost : 0,
+    carry: total - loss,
   );
 }
 
