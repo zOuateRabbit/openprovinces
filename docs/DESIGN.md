@@ -629,16 +629,39 @@ class Battle {
 - Map look: drawn province shapes, or real-world borders (Natural Earth,
   OpenStreetMap)
 - License: the code is AGPL-3.0 (decided, see LICENSE); still open: a
-  separate license for art
-  assets
+  separate license for art assets
 - Where the online version runs, and how it's paid for
 - Starting provinces per nation: a section in the map file (until then the
   game setup passes them in)
 - Road battles: the radius value, and which province a point on a road
   belongs to (e.g. the nearer one) for the owner bonus
 
-ideas for later:
+## 12. Ideas for later
 
-- technology tree, for increased range, strength, defense etc...
-- canon range is not binary like supremacy, it should be a continuous value, possibly affected by technology upgrades and terrain. The closer the stronger damage (but they are at risk too so it's a balance to get)
-- each city has some population (working population ?) and you can dedicate some to work (so more resoucres) or they can go to military. And then you can take some to go to military and vice-versa but with some costs (army experience and money cost)
+Not decided: ideas to discuss before building them.
+
+- **Technology tree**: research that improves units step by step: range,
+  attack, defence, speed... Paid with resources and time. Open: what is
+  researched, its cost, and whether it is national or per city.
+- **Artillery with a continuous range**: unlike Supremacy 1914, where a
+  target is either in range or not, a cannon's range is a continuous
+  value: the **closer** the target, the **stronger** the damage. But
+  closing in also puts the artillery at risk from the enemy, so players
+  must find the right distance. The range can grow with **technology** and
+  depend on **terrain** (e.g. longer from hills, shorter in forests).
+  Open: the damage-by-distance curve, and how artillery is protected.
+- **Population**: each city has a population, split between **workers**
+  (who produce resources) and **soldiers** (recruits for the army).
+  Players choose the split: more workers mean a richer economy, more
+  soldiers a bigger army. Moving people from one to the other has a cost:
+  soldiers sent back to work lose their **experience**, and workers turned
+  into soldiers cost **money** (training, equipment). Open: how this fits
+  with the recruitment office and base recruitment (§5), and whether
+  population grows.
+- **Forced marches**: an army can march faster than normal, at the cost
+  of **morale** (tired, exhausted troops). Useful to reach a city before
+  the enemy, risky if a battle follows. Open: how much faster, the morale
+  cost per day, and whether it can break an army.
+- **Faster construction**: pay extra money to finish a building sooner.
+  Open: the price (e.g. growing with the time saved) and whether it is
+  instant or just faster.
