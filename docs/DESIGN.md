@@ -305,7 +305,7 @@ economy (see Open questions).
 - *Later*: **ports** (with sea movement), and factories making other
   unit types (tanks...).
 
-### Guns (artillery, step 1 of 3)
+### Guns (artillery, steps 1 and 2 of 3)
 
 - In a city with a working **factory**, its owner orders **guns in
   batches**: pick how many (1 to 20), paid at the start from the stock,
@@ -315,8 +315,8 @@ economy (see Open questions).
   one before is done and the stock can pay it; a waiting order can be
   cancelled (nothing was paid).
 - Finished guns are **kept in the city** (`ProvinceState.guns`), apart
-  from the garrison: they don't fight yet. Event: "Westmark made 4 guns
-  in Northwood" (a toast for its owner).
+  from the garrison's men. Event: "Westmark made 4 guns in Northwood" (a
+  toast for its owner).
 - When a city changes hands (**captured**, or **rebels**), its new owner
   takes **50 %** *(placeholder, to tune)* of its guns, rounded down; the
   rest are lost, and so are its batch and gun orders. The factory is
@@ -325,9 +325,24 @@ economy (see Open questions).
   made (progress bar), the queue, and a − n + picker with "Make 2 guns"
   (or "Queue 2 guns" while busy) and its cost. The details read "Guns: 4"
   and "Making: 2 guns, ready in 1d 0h". Bots don't build factories yet.
-- Step 2: guns **join armies** (raise, reinforce), march at the speed of
-  the slowest unit, and add strength in battles (a gun ≈ 100 men
-  *(placeholder)*). Step 3: **fire at range** (§12).
+- **Guns in armies** (step 2, built): an army standing in one of its
+  owner's cities **takes** guns from it, or **leaves** them there (side
+  panel pickers); a disbanded army leaves its guns in the city. They are
+  counted apart from men (`Army.guns`; units stay men), need no upkeep,
+  and an army always has men (guns need crews).
+- An army with guns marches at **15 km a day** *(placeholder)* (infantry
+  25), forced marches ×1.5 on top.
+- In battle a gun is worth **100 men** *(placeholder)*: a troop's
+  strength is `(men + guns × 100) × morale / 100 × bonuses × luck`. A
+  city's own guns fight **with its garrison** (at the city's morale; not
+  without men). Guns are **lost in step with men**: losing 10 % of its
+  men loses 10 % of its guns, the fractions adding up (`gunWear`) until
+  they make a whole gun; a destroyed or surrendered army loses them all.
+  Losses are still counted in men.
+- Shown: the army box reads "10k · 4g", the details "4 guns", the hover
+  card "1st Army: 10k, 4 guns", the battle lines "Westmark: 10k + 4
+  guns". (The battle report's cards and chart stay in men.)
+- Step 3: **fire at range** (§12).
 ## 6. Capture, morale and rebellion
 
 - An army entering a province takes it if it is **undefended**: no enemy
@@ -818,8 +833,8 @@ Not decided: ideas to discuss before building them.
   must find the right distance. The range can grow with **technology** and
   depend on **terrain** (e.g. longer from hills, shorter in forests).
   Open: the damage-by-distance curve, and how artillery is protected.
-  In progress, in three steps: 1. factories make guns (built, see §5b
-  Guns); 2. guns in armies and battles; 3. firing at range.
+  In progress, in three steps: 1. factories make guns and 2. guns in
+  armies and battles (both built, see §5b Guns); 3. firing at range.
 - **Population**: each city has a population, split between **workers**
   (who produce resources) and **soldiers** (recruits for the army).
   Players choose the split: more workers mean a richer economy, more

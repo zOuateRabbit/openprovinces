@@ -181,3 +181,90 @@ GameState finishGuns(GameState state) {
         ]),
   );
 }
+
+/// What a gun is worth in a battle's strength, in men: an army's (or a
+/// garrison's) strength is (men + guns × this) × morale. (placeholder)
+const gunWorth = 100;
+
+/// How fast guns march, in km per story day on a normal road: an army with
+/// guns marches at this pace (slower than infantry). (placeholder)
+const gunSpeedKmPerDay = 15.0;
+
+/// [guns] (with [wear], the fraction of a gun lost before) after a troop
+/// of [men] men loses [lost] of them: it loses the same share of its guns,
+/// the fractions adding up in the wear until they make a whole gun. A troop
+/// with no men left has no guns left.
+({int guns, double wear}) gunsAfterLosses(
+  int guns,
+  double wear,
+  int men,
+  int lost,
+) {
+  if (guns == 0) return (guns: 0, wear: 0);
+  if (lost >= men) return (guns: 0, wear: 0);
+  final exact = guns * lost / men + wear;
+  final whole = exact.floor();
+  return (guns: guns - whole, wear: exact - whole);
+}
+
+/// [state] with [guns] of the city's guns taken into army [armyId], which
+/// stands in one of [playerId]'s cities, not fighting.
+GameState takeGuns(GameState state, String playerId, String armyId, int guns) {
+  final (army, province) = _armyInOwnCity(state, playerId, armyId);
+  _checkGuns(guns, province.guns, 'the city');
+  return _moveGuns(state, army, province, guns);
+}
+
+/// [state] with [guns] of army [armyId]'s guns left in the city it stands
+/// in, one of [playerId]'s.
+GameState leaveGuns(GameState state, String playerId, String armyId, int guns) {
+  final (army, province) = _armyInOwnCity(state, playerId, armyId);
+  _checkGuns(guns, army.guns, 'the army');
+  return _moveGuns(state, army, province, -guns);
+}
+
+/// [state] with [guns] guns moved from [province]'s city into [army] (out
+/// of it if negative).
+GameState _moveGuns(
+  GameState state,
+  Army army,
+  ProvinceState province,
+  int guns,
+) => state.copyWith(
+  armies: [
+    for (final a in state.armies)
+      a.id == army.id ? a.copyWith(guns: a.guns + guns) : a,
+  ],
+  provinces: {
+    ...state.provinces,
+    army.provinceId: province.copyWith(guns: province.guns - guns),
+  },
+);
+
+/// Army [armyId] of [playerId], standing in one of [playerId]'s cities, and
+/// that city's province state.
+(Army, ProvinceState) _armyInOwnCity(
+  GameState state,
+  String playerId,
+  String armyId,
+) {
+  final army = state.armies.firstWhere(
+    (a) => a.id == armyId,
+    orElse: () => throw ArgumentError('No army $armyId'),
+  );
+  if (army.ownerId != playerId) {
+    throw StateError('Army $armyId does not belong to $playerId');
+  }
+  final province = state.provinces[army.provinceId]!;
+  if (army.roadId != null || province.ownerId != playerId) {
+    throw StateError('Army $armyId is not in one of your cities');
+  }
+  return (army, province);
+}
+
+/// Throws unless 0 < [guns] <= [available].
+void _checkGuns(int guns, int available, String from) {
+  if (guns <= 0 || guns > available) {
+    throw StateError('Cannot move $guns guns: $from has $available');
+  }
+}

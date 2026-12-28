@@ -79,7 +79,8 @@ class DetailLines extends StatelessWidget {
     return [
       'Battle: ${formatDuration(state.gameTime.difference(battle.startedAt))}',
       for (final side in battleSides(state, battle))
-        '${_playerName(side.playerId)}: ${formatMen(side.men)}, '
+        '${_playerName(side.playerId)}: ${formatMen(side.men)}'
+            '${side.guns > 0 ? ' + ${side.guns} guns' : ''}, '
             'morale ${side.morale.round()}, lost ${formatMen(side.lost)}',
     ];
   }
@@ -101,6 +102,7 @@ class DetailLines extends StatelessWidget {
         'Owner: ${_playerName(a.ownerId)}',
         for (final MapEntry(key: type, value: n) in a.units.entries)
           '${formatMenExact(n)} $type', // exact: the army's own count
+        if (a.guns > 0) '${a.guns} gun${a.guns == 1 ? '' : 's'}',
         if (a.targetMen case final target? when troopCount(a.units) < target)
           'Refills to ${formatMenExact(target)}',
         a.forcedMarch

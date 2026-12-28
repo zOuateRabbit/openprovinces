@@ -155,9 +155,13 @@ List<ArmyLabel> placeLabels(
   final labels = <ArmyLabel>[];
   for (final i in order) {
     final g = groups[i];
-    final text = g.armies.length == 1
-        ? formatMen(g.men)
-        : '${g.armies.length} · ${formatMen(g.men)}';
+    // "10k", "2 · 18k"; with guns "10k · 4g".
+    final guns = g.armies.fold(0, (n, a) => n + a.guns);
+    final text =
+        (g.armies.length == 1
+            ? formatMen(g.men)
+            : '${g.armies.length} · ${formatMen(g.men)}') +
+        (guns > 0 ? ' · ${guns}g' : '');
     final size = badgeSize(text, s);
     Rect boxIn(int slot) => _boxAt(g.anchor, g.anchorRadius, size, slot, s);
 

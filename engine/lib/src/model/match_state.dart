@@ -85,6 +85,10 @@ class ProvinceState {
   /// (artillery step 2: they join armies).
   final int guns;
 
+  /// The fraction of a gun its garrison has lost in battles, not yet a
+  /// whole gun (see gunsAfterLosses).
+  final double gunWear;
+
   /// The batch of guns its factory is making now, or null.
   final GunBatch? gunBatch;
 
@@ -117,6 +121,7 @@ class ProvinceState {
     List<Building> queue = const [],
     this.recruitmentPaused = false,
     this.guns = 0,
+    this.gunWear = 0,
     this.gunBatch,
     List<int> gunQueue = const [],
   }) : queue = List.unmodifiable(queue),
@@ -140,6 +145,7 @@ class ProvinceState {
     List<Building>? queue,
     bool? recruitmentPaused,
     int? guns,
+    double? gunWear,
     List<int>? gunQueue,
   }) => ProvinceState(
     ownerId: ownerId,
@@ -156,6 +162,7 @@ class ProvinceState {
     queue: queue ?? this.queue,
     recruitmentPaused: recruitmentPaused ?? this.recruitmentPaused,
     guns: guns ?? this.guns,
+    gunWear: gunWear ?? this.gunWear,
     gunBatch: gunBatch,
     gunQueue: gunQueue ?? this.gunQueue,
   );
@@ -174,6 +181,7 @@ class ProvinceState {
     queue: queue,
     recruitmentPaused: recruitmentPaused,
     guns: guns,
+    gunWear: gunWear,
     gunBatch: gunBatch,
     gunQueue: gunQueue,
   );
@@ -192,6 +200,7 @@ class ProvinceState {
     queue: queue,
     recruitmentPaused: recruitmentPaused,
     guns: guns,
+    gunWear: gunWear,
     gunBatch: batch,
     gunQueue: gunQueue,
   );
@@ -275,6 +284,13 @@ class Army {
   /// It ends at the route's end, on Stop, or when the army is exhausted.
   final bool forcedMarch;
 
+  /// Its guns (artillery): they march at their own speed and fight like
+  /// men (see guns.dart). Not counted in [units], which are men.
+  final int guns;
+
+  /// The fraction of a gun it has lost in battles, not yet a whole gun.
+  final double gunWear;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -292,6 +308,8 @@ class Army {
     List<Waypoint> waypoints = const [],
     this.targetMen,
     this.forcedMarch = false,
+    this.guns = 0,
+    this.gunWear = 0,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -310,6 +328,8 @@ class Army {
     bool? moving,
     List<Waypoint>? waypoints,
     bool? forcedMarch,
+    int? guns,
+    double? gunWear,
   }) => Army(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -325,6 +345,8 @@ class Army {
     waypoints: waypoints ?? this.waypoints,
     targetMen: targetMen,
     forcedMarch: forcedMarch ?? this.forcedMarch,
+    guns: guns ?? this.guns,
+    gunWear: gunWear ?? this.gunWear,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -344,6 +366,8 @@ class Army {
     waypoints: waypoints,
     targetMen: targetMen,
     forcedMarch: forcedMarch,
+    guns: guns,
+    gunWear: gunWear,
   );
 
   /// This army with a troop target of [men] (null: it doesn't refill).
@@ -362,6 +386,8 @@ class Army {
     waypoints: waypoints,
     targetMen: men,
     forcedMarch: forcedMarch,
+    guns: guns,
+    gunWear: gunWear,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
@@ -378,6 +404,8 @@ class Army {
     waypoints: waypoints,
     targetMen: targetMen,
     forcedMarch: forcedMarch,
+    guns: guns,
+    gunWear: gunWear,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -396,6 +424,8 @@ class Army {
     waypoints: waypoints,
     targetMen: targetMen,
     forcedMarch: forcedMarch,
+    guns: guns,
+    gunWear: gunWear,
   );
 }
 

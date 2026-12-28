@@ -134,7 +134,10 @@ class _CityOrdersState extends State<CityOrders> {
         const SizedBox(height: 16),
         Text('GUNS', style: theme.textTheme.labelSmall),
         Text('In the city: ${province.guns}'),
-        Text('They will join armies later (artillery, step 2).', style: hint),
+        Text(
+          'Select one of your armies in the city to take them.',
+          style: hint,
+        ),
         if (batch != null) ...[
           const SizedBox(height: 4),
           Text(

@@ -6,6 +6,7 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'buildings.dart';
 import 'capture.dart';
+import 'guns.dart';
 import 'luck.dart';
 import 'movement.dart';
 import 'pathfinding.dart';
@@ -27,7 +28,13 @@ const roadBonus = 1.1; // on a road, for the owner of the nearer province
 
 /// One body of troops in a battle: the city's garrison (armyId null) or an
 /// army.
-typedef _Troop = ({String ownerId, String? armyId, int men, double morale});
+typedef _Troop = ({
+  String ownerId,
+  String? armyId,
+  int men,
+  int guns,
+  double morale,
+});
 
 /// A battle plan's key for the city's garrison (armies use their id).
 const _garrisonKey = 'garrison';
@@ -177,9 +184,10 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
       damagePerDay * battleStep.inMicroseconds / Duration.microsecondsPerDay;
   final hit = <String, int>{};
   for (final side in sides) {
+    // Guns fight like [gunWorth] men each.
     final strength = troops
         .where((t) => t.ownerId == side)
-        .fold(0.0, (s, t) => s + t.men * t.morale / 100);
+        .fold(0.0, (s, t) => s + (t.men + t.guns * gunWorth) * t.morale / 100);
     // The defender: the city's owner, or on a road the nearer province's.
     final bonus = side != owner
         ? 1.0
@@ -322,6 +330,13 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
       final men = min(due, troopCount(province.garrison));
       if (owner == null || men == 0) continue;
       lost[owner] = (lost[owner] ?? 0) + men;
+      // Its guns fall in step with its men.
+      final guns = gunsAfterLosses(
+        province.guns,
+        province.gunWear,
+        troopCount(province.garrison),
+        men,
+      );
       next = next.copyWith(
         provinces: {
           ...next.provinces,
@@ -330,6 +345,8 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
               ...province.garrison,
               'infantry': (province.garrison['infantry'] ?? 0) - men,
             },
+            guns: guns.guns,
+            gunWear: guns.wear,
           ),
         },
       );
@@ -343,6 +360,12 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
     final men = min(due, troopCount(army.units));
     lost[army.ownerId] = (lost[army.ownerId] ?? 0) + men;
     final left = troopCount(army.units) - men;
+    final guns = gunsAfterLosses(
+      army.guns,
+      army.gunWear,
+      troopCount(army.units),
+      men,
+    );
     if (left == 0) {
       events.add(
         ArmyDestroyed(
@@ -363,6 +386,8 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
           else if (left > 0)
             a.copyWith(
               units: {...a.units, 'infantry': (a.units['infantry'] ?? 0) - men},
+              guns: guns.guns,
+              gunWear: guns.wear,
               morale: max(
                 0.0,
                 p.morale - moraleLossFactor * 100 * target / p.men,
@@ -596,9 +621,15 @@ bool _fights(Army army, Battle battle) => battle.roadId == null
           battle.armyIds.contains(army.id);
 
 /// One side of a battle, as shown to players.
-typedef BattleSide = ({String playerId, int men, double morale, int lost});
+typedef BattleSide = ({
+  String playerId,
+  int men,
+  int guns,
+  double morale,
+  int lost,
+});
 
-/// The sides fighting in [battle]: men now, morale (averaged over its
+/// The sides fighting in [battle]: men and guns now, morale (averaged over its
 /// troops by their size; a garrison counts with its province's morale) and
 /// men lost since the battle began. The garrison's owner comes first.
 List<BattleSide> battleSides(GameState state, Battle battle) {
@@ -613,8 +644,9 @@ List<BattleSide> battleSides(GameState state, Battle battle) {
 BattleSide _side(String playerId, List<_Troop> troops, int lost) {
   final own = troops.where((t) => t.ownerId == playerId);
   final men = own.fold(0, (n, t) => n + t.men);
+  final guns = own.fold(0, (n, t) => n + t.guns);
   final morale = own.fold(0.0, (m, t) => m + t.morale * t.men) / men;
-  return (playerId: playerId, men: men, morale: morale, lost: lost);
+  return (playerId: playerId, men: men, guns: guns, morale: morale, lost: lost);
 }
 
 /// The troops fighting in [battle]: in a city its garrison first (if it has
@@ -625,13 +657,20 @@ List<_Troop> _troopsIn(GameState state, Battle battle) {
   final garrison = troopCount(province.garrison);
   return [
     if (battle.roadId == null && owner != null && garrison > 0)
-      (ownerId: owner, armyId: null, men: garrison, morale: province.morale),
+      (
+        ownerId: owner,
+        armyId: null,
+        men: garrison,
+        guns: province.guns,
+        morale: province.morale,
+      ),
     for (final a in state.armies)
       if (_fights(a, battle))
         (
           ownerId: a.ownerId,
           armyId: a.id,
           men: troopCount(a.units),
+          guns: a.guns,
           morale: a.morale,
         ),
   ];

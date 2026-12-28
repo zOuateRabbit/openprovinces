@@ -110,6 +110,12 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
   int _garrison(String provinceId) =>
       game.state.provinces[provinceId]!.garrison['infantry'] ?? 0;
 
+  /// The guns kept in [provinceId]'s city.
+  int _cityGuns(String provinceId) => game.state.provinces[provinceId]!.guns;
+
+  /// "1 gun", "4 guns".
+  static String _gunsText(int n) => '$n gun${n == 1 ? '' : 's'}';
+
   bool _isOurs(String provinceId) =>
       game.state.provinces[provinceId]!.ownerId == game.playerId;
 
@@ -295,6 +301,30 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             max: _garrison(army.provinceId),
             label: 'Reinforce',
             onPick: game.reinforceSelected,
+          ),
+        ],
+        if (inOurCity && _cityGuns(army.provinceId) > 0) ...[
+          const SizedBox(height: 16),
+          Text('Take guns from the city:', style: hint),
+          _MenPicker(
+            key: ValueKey('take-guns-${army.id}'),
+            max: _cityGuns(army.provinceId),
+            label: 'Take',
+            step: 1,
+            format: _gunsText,
+            onPick: game.takeGunsIntoSelected,
+          ),
+        ],
+        if (inOurCity && army.guns > 0) ...[
+          const SizedBox(height: 16),
+          Text('Leave guns in the city:', style: hint),
+          _MenPicker(
+            key: ValueKey('leave-guns-${army.id}'),
+            max: army.guns,
+            label: 'Leave',
+            step: 1,
+            format: _gunsText,
+            onPick: game.leaveGunsFromSelected,
           ),
         ],
         if (inOurCity) ...[
@@ -488,8 +518,9 @@ class _TroopTarget extends StatelessWidget {
   }
 }
 
-/// A slider for a number of men, in steps of 1,000 (the last step is
-/// [max] itself), and a button that uses it.
+/// A slider for a number of men, in steps of [step] (the last step is
+/// [max] itself), and a button that uses it. Also for guns: step 1, and
+/// [format] "4 guns".
 class _MenPicker extends StatefulWidget {
   const _MenPicker({
     super.key,
@@ -497,22 +528,26 @@ class _MenPicker extends StatefulWidget {
     required this.label,
     required this.onPick,
     this.labelAtMax,
+    this.step = 1000,
+    this.format = formatMen,
   });
 
   final int max;
   final String label; // "Raise" -> button "Raise 4k"
   final String? labelAtMax; // e.g. "Disband", when all the men are picked
   final void Function(int men) onPick;
+  final int step;
+  final String Function(int n) format;
 
   @override
   State<_MenPicker> createState() => _MenPickerState();
 }
 
 class _MenPickerState extends State<_MenPicker> {
-  static const _step = 1000;
+  int get _step => widget.step;
 
-  /// Slider positions 1.._steps; position i means i × 1,000 men, the last
-  /// one means all of [max].
+  /// Slider positions 1.._steps; position i means i × step, the last one
+  /// means all of [max].
   int get _steps => (widget.max / _step).ceil();
 
   late int _position = (_steps / 2).ceil(); // start at about half
@@ -532,13 +567,13 @@ class _MenPickerState extends State<_MenPicker> {
             min: 1,
             max: _steps.toDouble(),
             divisions: _steps - 1,
-            label: formatMen(men),
+            label: widget.format(men),
             onChanged: (v) => setState(() => _position = v.round()),
           ),
         FilledButton.tonal(
           onPressed: () => widget.onPick(men),
           child: Text(
-            all ? widget.labelAtMax! : '${widget.label} ${formatMen(men)}',
+            all ? widget.labelAtMax! : '${widget.label} ${widget.format(men)}',
           ),
         ),
       ],

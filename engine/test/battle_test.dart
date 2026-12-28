@@ -293,8 +293,14 @@ void main() {
     );
     final sides = battleSides(withLosses, withLosses.battles.single);
     expect(sides, [
-      (playerId: 'p2', men: 12000, morale: 100.0, lost: 0), // garrison first
-      (playerId: 'p1', men: 15000, morale: 80.0, lost: 300),
+      (
+        playerId: 'p2',
+        men: 12000,
+        guns: 0,
+        morale: 100.0,
+        lost: 0,
+      ), // garrison first
+      (playerId: 'p1', men: 15000, guns: 0, morale: 80.0, lost: 300),
     ]);
   });
 

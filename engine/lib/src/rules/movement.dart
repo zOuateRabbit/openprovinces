@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../model/game_map.dart';
 import '../model/match_state.dart';
+import 'guns.dart';
 import 'orders.dart';
 import 'pathfinding.dart';
 
@@ -12,7 +13,8 @@ const unitSpeedsKmPerDay = {'infantry': 25.0};
 /// How much faster an army on a forced march goes. (placeholder)
 const forcedMarchSpeed = 1.5;
 
-/// An army marches at the speed of its slowest unit type, times
+/// An army marches at the speed of its slowest unit type (its guns too, at
+/// [gunSpeedKmPerDay]), times
 /// [forcedMarchSpeed] on a forced march.
 double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
   var slowest = double.infinity;
@@ -22,6 +24,7 @@ double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
     if (speed == null) throw ArgumentError('Unknown unit type: $type');
     slowest = math.min(slowest, speed);
   });
+  if (army.guns > 0) slowest = math.min(slowest, gunSpeedKmPerDay);
   return army.forcedMarch ? slowest * forcedMarchSpeed : slowest;
 }
 

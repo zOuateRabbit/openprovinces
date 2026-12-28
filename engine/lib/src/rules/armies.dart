@@ -49,7 +49,8 @@ GameState reinforce(GameState state, String playerId, String armyId, int men) {
 }
 
 /// [state] with [men] of army [armyId] left in the garrison of the own city
-/// it stands in. Leaving all its men disbands the army.
+/// it stands in. Leaving all its men disbands the army: its guns stay in
+/// the city too.
 GameState leaveGarrison(
   GameState state,
   String playerId,
@@ -65,7 +66,13 @@ GameState leaveGarrison(
   final kept = left != null && target != null && target > size
       ? left.withTarget(size)
       : left;
-  return _replace(state, army, kept, _withGarrison(province, men));
+  final city = _withGarrison(province, men);
+  return _replace(
+    state,
+    army,
+    kept,
+    left == null ? city.copyWith(guns: city.guns + army.guns) : city,
+  );
 }
 
 /// [state] with army [armyId]'s troop target set to [men] (null: it no

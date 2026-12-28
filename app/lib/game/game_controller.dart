@@ -208,6 +208,22 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Moves [guns] of its city's guns into the selected army (see takeGuns).
+  void takeGunsIntoSelected(int guns) {
+    final army = selectedArmy;
+    if (army == null) return;
+    _state = takeGuns(_state, playerId, army.id, guns);
+    notifyListeners();
+  }
+
+  /// Leaves [guns] of the selected army's guns in its city (see leaveGuns).
+  void leaveGunsFromSelected(int guns) {
+    final army = selectedArmy;
+    if (army == null) return;
+    _state = leaveGuns(_state, playerId, army.id, guns);
+    notifyListeners();
+  }
+
   /// Takes the [index]th order out of the selected city's gun queue.
   void cancelGunsInSelected(int index) {
     final province = selectedProvince;

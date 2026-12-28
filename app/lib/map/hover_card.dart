@@ -90,7 +90,10 @@ class HoverCard extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               for (final a in g)
-                Text('${a.name}: ${formatMen(troopCount(a.units))}'),
+                Text(
+                  '${a.name}: ${formatMen(troopCount(a.units))}'
+                  '${a.guns > 0 ? ', ${a.guns} guns' : ''}',
+                ),
             ],
           ),
           _ => DetailLines(map: game.map, state: game.state, item: hovered),
