@@ -494,7 +494,7 @@ side panel becomes a bottom sheet):
 - **Keys**: Space pause/play, 1–4 speed, S stop the selected army, Esc
   clear the selection, Home whole map.
 - **Theme**: an olive seed colour; light, dark or as the system, with the
-  AppBar button (not kept between runs yet).
+  AppBar button, kept between runs (shared_preferences).
 - **Refresh**: the map moves every frame; the panel, stocks and clock
   refresh once a real second (at once on actions), the stocks counting
   smoothly between.
