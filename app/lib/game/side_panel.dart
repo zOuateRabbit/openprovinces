@@ -288,6 +288,14 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             ),
           ],
         ],
+        if (ourArmy) ...[
+          const SizedBox(height: 16),
+          _TroopTarget(
+            target: army.targetMen,
+            men: troopCount(army.units),
+            onChanged: game.setSelectedTroopTarget,
+          ),
+        ],
         if (inOurCity && _garrison(army.provinceId) > 0) ...[
           const SizedBox(height: 16),
           Text('Reinforce from the garrison:', style: hint),
@@ -343,6 +351,74 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
       return 'To ${destinationName(a, game.map)}';
     }
     return armyStatus(game.state, game.map, a);
+  }
+}
+
+/// An army's troop target: a switch to refill from its owner's garrisons
+/// (in the cities it stands in or passes through), and the number of men
+/// it refills to, by steps of 1,000.
+class _TroopTarget extends StatelessWidget {
+  const _TroopTarget({
+    required this.target,
+    required this.men,
+    required this.onChanged,
+  });
+
+  final int? target; // null: it doesn't refill
+  final int men; // the men it has now
+  final void Function(int? men) onChanged;
+
+  static const step = 1000;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = this.target;
+    final hint = Theme.of(context).textTheme.bodySmall;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Refill from garrisons'),
+          // Turned on: it refills to the men it has now.
+          value: target != null,
+          onChanged: (on) => onChanged(on ? men : null),
+        ),
+        if (target != null)
+          Row(
+            children: [
+              Expanded(child: Text('Up to ${formatMen(target)} men')),
+              IconButton(
+                tooltip: 'Fewer',
+                icon: const Icon(Icons.remove),
+                onPressed: target > step
+                    ? () => onChanged(_snap(target, -1))
+                    : null,
+              ),
+              IconButton(
+                tooltip: 'More',
+                icon: const Icon(Icons.add),
+                onPressed: () => onChanged(_snap(target, 1)),
+              ),
+            ],
+          ),
+        if (target != null && men < target)
+          Text(
+            'Short of ${formatMen(target - men)}: it refills in its '
+            'own cities.',
+            style: hint,
+          ),
+      ],
+    );
+  }
+
+  /// [target] one step up ([direction] 1) or down (-1), on a round
+  /// thousand: 10,400 goes to 11,000 or 10,000.
+  static int _snap(int target, int direction) {
+    final down = (target ~/ step) * step;
+    if (direction < 0) return down == target ? target - step : down;
+    return down + step;
   }
 }
 

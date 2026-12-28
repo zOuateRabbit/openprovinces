@@ -188,6 +188,10 @@ class Army {
   /// the army goes on to the next one by the fastest way.
   final List<Waypoint> waypoints;
 
+  /// The men it refills to from its owner's garrisons, when it stands in or
+  /// passes through one of their cities; null = it doesn't refill.
+  final int? targetMen;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -203,6 +207,7 @@ class Army {
     this.moving = false,
     this.stopKm,
     List<Waypoint> waypoints = const [],
+    this.targetMen,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -233,6 +238,7 @@ class Army {
     moving: moving ?? this.moving,
     stopKm: stopKm,
     waypoints: waypoints ?? this.waypoints,
+    targetMen: targetMen,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -250,6 +256,24 @@ class Army {
     moving: moving,
     stopKm: km,
     waypoints: waypoints,
+    targetMen: targetMen,
+  );
+
+  /// This army with a troop target of [men] (null: it doesn't refill).
+  Army withTarget(int? men) => Army(
+    id: id,
+    name: name,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+    roadId: roadId,
+    progress: progress,
+    path: path,
+    moving: moving,
+    stopKm: stopKm,
+    waypoints: waypoints,
+    targetMen: men,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
@@ -264,6 +288,7 @@ class Army {
     provinceId: provinceId,
     stopKm: stopKm,
     waypoints: waypoints,
+    targetMen: targetMen,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -280,6 +305,7 @@ class Army {
     moving: true,
     stopKm: stopKm,
     waypoints: waypoints,
+    targetMen: targetMen,
   );
 }
 

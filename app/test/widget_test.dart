@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:engine/engine.dart' show Building, Point, Resource;
+import 'package:engine/engine.dart' show Building, Point, Resource, troopCount;
 import 'package:material_ui/material_ui.dart'
     show
         Brightness,
@@ -17,6 +17,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:openprovinces/game/side_panel.dart';
 import 'package:openprovinces/settings.dart' show panelOpen, themeMode;
 import 'package:openprovinces/map/army_labels.dart';
+import 'package:openprovinces/map/details.dart' show formatMen;
 import 'package:openprovinces/map/hover_card.dart';
 import 'package:openprovinces/map/map_layout.dart';
 import 'package:openprovinces/map/map_view.dart';
@@ -404,6 +405,30 @@ void main() {
     expect(find.text('Selected'), findsNothing);
     expect(find.text('YOUR ARMIES'), findsNothing); // still the panel's tabs
     expect(find.text('1st Army'), findsOneWidget); // on the Armies tab
+  });
+
+  testWidgets('the troop target: on at the army size, +, then off', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    final army = game.state.armies.firstWhere((a) => a.ownerId == 'p1');
+    final size = troopCount(army.units);
+    game.clickOn(army: army);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Refill from garrisons'), findsOneWidget);
+    expect(find.text('Up to ${formatMen(size)} men'), findsOneWidget);
+
+    await tester.ensureVisible(find.byTooltip('More'));
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    expect(game.selectedArmy!.targetMen, size + 1000);
+
+    await tester.tap(find.text('Refill from garrisons'));
+    await tester.pump();
+    expect(game.selectedArmy!.targetMen, isNull);
+    expect(find.byTooltip('More'), findsNothing);
   });
 
   testWidgets('starts paused; keys: Space plays, 2 sets 10×, Escape clears', (

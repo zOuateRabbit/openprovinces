@@ -59,6 +59,7 @@ GameState newGame({
           ownerId: p.id,
           units: {'infantry': startingInfantry},
           provinceId: p.capitalId,
+          targetMen: startingInfantry,
         ),
     ],
   );

@@ -172,6 +172,7 @@ GameState _rebelIn(
           units: {'infantry': men}, // MVP: infantry only
           provinceId: provinceId,
           morale: fledMorale,
+          targetMen: men,
         );
   final path = fled == null ? null : retreatPath(next, map, fled);
   fled = path == null ? null : fled!.startRoad(path.first, path.sublist(1));

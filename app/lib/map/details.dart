@@ -92,6 +92,8 @@ class DetailLines extends StatelessWidget {
         'Owner: ${_playerName(a.ownerId)}',
         for (final MapEntry(key: type, value: n) in a.units.entries)
           '${formatMen(n)} $type',
+        if (a.targetMen case final target? when troopCount(a.units) < target)
+          'Refills to ${formatMen(target)}',
         'Morale: ${a.morale.round()}',
         if (a.moving)
           'To ${destinationName(a, map)}${_stopsNote(a)}, '

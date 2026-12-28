@@ -91,6 +91,17 @@ be balanced by playtesting.
   N troops from the garrison) and **leave a garrison** (drop N troops into
   it). Armies **never merge automatically**: two armies in one city stay
   separate (merging two armies may come later, as an order).
+- **Troop target** (built): each army has a number of men it **refills
+  to** from its owner's garrisons: when it stands in one of its owner's
+  cities (not in a battle there), and when it passes through one on its
+  way. It takes at once all it needs, or all the garrison has; two armies
+  in one city share it, the first in the list served first. A new army's
+  target is its size when raised (also the starting armies and rebels'
+  fleeing men). Moving men by hand moves the target: leaving men in a
+  garrison lowers it to what is left (or the army would take them back),
+  reinforcing past it raises it. The army's panel has a **Refill from
+  garrisons** switch (off: no target; on: the men it has now) and **−/+**
+  by 1,000; the details say "Refills to 10k" while it is short.
 - **Start**: each capital has a garrison of 10,000 infantry and a "1st
   Army" of 10,000 infantry *(placeholders)*.
 - Later: **generals**. An army can have a general who buffs it (strength,
@@ -739,11 +750,9 @@ Not decided: ideas to discuss before building them.
   marching through hostile or difficult terrain, or when supply lines are
   stretched. Open: the rate of attrition, the effect of terrain and
   weather, and how supply is managed.
-- **Troop target**: each army has a target number of men. When it stands
-  in one of its owner's cities, it refills from that city's garrison up
-  to the target. Open: how fast it refills, whether it also works in
-  allied cities, and whether new men lower the army's morale or
-  experience.
+- ~~**Troop target**~~: built, see §4 (Army ↔ garrison). Still open:
+  allied cities (with alliances), and whether new men lower the army's
+  morale or experience.
 - **Battle report**: a better view of a battle, on a **sheet over the
   map**; a click beside it closes it. It shows each side's **losses per
   hour**, maybe as a chart. Open: what else it shows (morale, the men

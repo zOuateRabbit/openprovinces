@@ -213,6 +213,15 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets the selected army's troop target to [men] (null: it no longer
+  /// refills), if it is ours.
+  void setSelectedTroopTarget(int? men) {
+    final army = selectedArmy;
+    if (army == null || army.ownerId != playerId) return;
+    _state = setTroopTarget(_state, playerId, army.id, men);
+    notifyListeners();
+  }
+
   /// Halts the selected army where it is, if it is ours.
   void stopSelected() {
     final army = selectedArmy;

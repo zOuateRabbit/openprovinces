@@ -1,6 +1,7 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'armies.dart';
 import 'battle.dart';
 import 'buildings.dart';
 import 'capture.dart';
@@ -63,6 +64,8 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
         break; // the cities after this one were never reached
       }
       next = captureIfFree(next, m.army, provinceId);
+      // Passing through one of its owner's cities: it refills there.
+      next = refillArmy(next, m.army.id, provinceId);
     }
   }
 
@@ -79,11 +82,13 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   final midnight = nextMidnight(before.gameTime);
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 
-  // 5. Constructions due are finished. Every owned province recruits, and
+  // 5. Constructions due are finished. Every owned province recruits (and
+  //    the armies standing in their owner's cities refill from it), and
   //    produces for its owner's stock; then the armies eat from it, and
   //    free cities start their next queued building if it can be paid.
   next = finishConstructions(next);
-  next = produce(recruit(next, map, elapsed), map, elapsed);
+  next = refillArmies(recruit(next, map, elapsed));
+  next = produce(next, map, elapsed);
   return startQueued(feedArmies(next, elapsed));
 }
 
