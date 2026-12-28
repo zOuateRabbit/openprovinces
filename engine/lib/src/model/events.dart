@@ -1,4 +1,4 @@
-import 'match_state.dart' show Building;
+import 'match_state.dart' show Battle, Building;
 
 /// Something that happened in a match, for the events list: what, where,
 /// who, and when (story time). The engine adds them as they happen; they
@@ -7,7 +7,7 @@ import 'match_state.dart' show Building;
 /// `sealed`: these are all the kinds there are, so a `switch` over a
 /// GameEvent must handle every one of them (the analyzer checks).
 sealed class GameEvent {
-  const GameEvent(this.time, this.provinceId, {this.roadId});
+  const GameEvent(this.time, this.provinceId, {this.roadId, this.battleNumber});
 
   final DateTime time;
 
@@ -16,6 +16,10 @@ sealed class GameEvent {
 
   /// The road it happened on (near [provinceId]), or null: in the city.
   final String? roadId;
+
+  /// The battle it happened in (its [Battle.number]), or null: not in one.
+  /// Clicking it opens that battle's report.
+  final int? battleNumber;
 }
 
 /// Enemies met in a city, or on a road, and started fighting.
@@ -25,6 +29,7 @@ class BattleStarted extends GameEvent {
     super.provinceId,
     List<String> playerIds, {
     super.roadId,
+    super.battleNumber,
   }) : playerIds = List.unmodifiable(playerIds);
 
   /// The sides, the city's owner first if it fights.
@@ -39,6 +44,7 @@ class BattleDay extends GameEvent {
     this.day,
     Map<String, int> losses, {
     super.roadId,
+    super.battleNumber,
   }) : losses = Map.unmodifiable(losses);
 
   /// 1 for the battle's first (possibly short) day, then 2, 3...
@@ -54,6 +60,7 @@ class BattleEnded extends GameEvent {
     this.winnerId,
     Map<String, int> losses, {
     super.roadId,
+    super.battleNumber,
   }) : losses = Map.unmodifiable(losses);
 
   /// The side left standing, or null if nobody is.
@@ -122,6 +129,7 @@ class ArmyBroke extends GameEvent {
     this.armyName,
     this.retreatToId, {
     super.roadId,
+    super.battleNumber,
   });
 
   final String ownerId;
@@ -136,8 +144,9 @@ class ArmySurrendered extends GameEvent {
     super.provinceId,
     this.ownerId,
     this.armyName,
-    this.men,
-  );
+    this.men, {
+    super.battleNumber,
+  });
 
   final String ownerId;
   final String armyName;
@@ -152,6 +161,7 @@ class ArmyDestroyed extends GameEvent {
     this.ownerId,
     this.armyName, {
     super.roadId,
+    super.battleNumber,
   });
 
   final String ownerId;

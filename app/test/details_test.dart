@@ -44,6 +44,10 @@ void main() {
     expect(formatMen(10000), '10k');
     expect(formatMen(11500), '11.5k');
     expect(formatMen(120000), '120k');
+    expect(formatMenExact(850), '850');
+    expect(formatMenExact(9612), '9,612');
+    expect(formatMenExact(10000), '10,000');
+    expect(formatMenExact(1234567), '1,234,567');
   });
 
   test('formatDuration: days and hours', () {

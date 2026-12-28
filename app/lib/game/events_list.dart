@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart' show buildingNames, formatMen;
 import '../map/player_colors.dart';
+import 'battle_report.dart';
 import 'game_controller.dart';
 
 /// The kinds of events, for the filter chips.
@@ -106,7 +107,14 @@ class EventsList extends StatelessWidget {
             ),
             title: Text(eventText(game.state, game.map, e)),
             subtitle: Text(formatShortTime(e.time)),
-            onTap: () => game.selectProvince(game.map.province(e.provinceId)),
+            // A battle's event opens its report; others select the city.
+            trailing: e.battleNumber == null
+                ? null
+                : const Icon(Icons.bar_chart, size: 18),
+            onTap: () => switch (e.battleNumber) {
+              final number? => showBattleReport(context, game, number),
+              null => game.selectProvince(game.map.province(e.provinceId)),
+            },
           ),
       ],
     );

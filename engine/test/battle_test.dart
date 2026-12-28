@@ -353,4 +353,72 @@ void main() {
       expect(army(state, 'army-1').morale, 100);
     });
   });
+
+  group('battle records', () {
+    /// Westmark's army against a 3,000-man Eastholm army in Midvale.
+    GameState fight() {
+      var state = placed(game(), 'army-1', 'C');
+      return withArmy(state, 'army-9', 'p2', 3000, 'C');
+    }
+
+    test('each battle gets a number, its events carry it', () {
+      final state = advance(fight(), map, Duration.zero);
+      final battle = state.battles.single;
+      expect(battle.number, 1);
+      expect(state.nextBattleNumber, 2);
+      expect(state.events.whereType<BattleStarted>().single.battleNumber, 1);
+    });
+
+    test('a row each hour: men, morale and losses per side', () {
+      var state = advance(fight(), map, Duration.zero);
+      state = advance(state, map, const Duration(hours: 3));
+      final rows = state.battles.single.hours;
+      expect(rows, hasLength(4)); // at 0h, 1h, 2h and 3h
+      expect(
+        rows.first.sides.map((s) => s.playerId),
+        unorderedEquals(['p1', 'p2']),
+      );
+      final p2 = [
+        for (final r in rows) r.sides.firstWhere((s) => s.playerId == 'p2'),
+      ];
+      expect(p2.first.men, 3000);
+      expect(p2.first.lost, 0);
+      expect(p2.last.men, lessThan(3000));
+      expect(p2.last.lost, 3000 - p2.last.men);
+    });
+
+    test('an ended battle is kept, with a last row; the report finds it', () {
+      var state = advance(fight(), map, Duration.zero);
+      state = advance(state, map, const Duration(days: 5));
+      expect(state.battles, isEmpty);
+      final finished = state.finishedBattles.single;
+      expect(finished.winnerId, 'p1');
+      final last = finished.battle.hours.last;
+      expect(last.time, finished.endedAt);
+      expect(last.sides.firstWhere((s) => s.playerId == 'p2').men, 0);
+      final report = battleReport(state, 1)!;
+      expect(report.endedAt, finished.endedAt);
+      expect(report.rows, same(finished.battle.hours));
+      expect(state.events.whereType<BattleEnded>().single.battleNumber, 1);
+    });
+
+    test('a running battle: the report adds a row for now', () {
+      var state = advance(fight(), map, Duration.zero);
+      state = advance(state, map, const Duration(minutes: 90));
+      final report = battleReport(state, 1)!;
+      expect(report.endedAt, isNull);
+      expect(report.rows.last.time, state.gameTime);
+      expect(report.rows, hasLength(3)); // 0h, 1h, and now (1h30)
+      expect(battleReport(state, 99), isNull);
+    });
+
+    test('two battles in one city get different numbers', () {
+      var state = advance(fight(), map, Duration.zero);
+      state = advance(state, map, const Duration(days: 5)); // the first ends
+      state = withArmy(state, 'army-10', 'p2', 2000, 'C');
+      state = advance(state, map, Duration.zero);
+      expect(state.battles.single.number, 2);
+      expect(state.finishedBattles.single.battle.number, 1);
+    });
+  });
 }

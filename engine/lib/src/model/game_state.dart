@@ -14,6 +14,10 @@ class GameState {
   final List<Army> armies;
   final List<Battle> battles;
   final int nextArmyNumber; // the next army gets id "army-<n>": never reused
+  final int nextBattleNumber; // the next battle's number: never reused
+
+  /// The battles that are over, oldest first, for their reports.
+  final List<FinishedBattle> finishedBattles;
 
   /// Each player's national stock of every resource, by player id. A
   /// player or resource missing has 0.
@@ -34,6 +38,8 @@ class GameState {
     required List<Army> armies,
     required this.nextArmyNumber,
     List<Battle> battles = const [],
+    this.nextBattleNumber = 1,
+    List<FinishedBattle> finishedBattles = const [],
     List<GameEvent> events = const [],
     Map<String, Map<Resource, double>> stocks = const {},
   }) : stocks = Map.unmodifiable({
@@ -44,6 +50,7 @@ class GameState {
        provinces = Map.unmodifiable(provinces),
        armies = List.unmodifiable(armies),
        battles = List.unmodifiable(battles),
+       finishedBattles = List.unmodifiable(finishedBattles),
        events = List.unmodifiable(events);
 
   /// This state with [happened] added at the end of [events].
@@ -59,6 +66,8 @@ class GameState {
     List<Army>? armies,
     List<Battle>? battles,
     int? nextArmyNumber,
+    int? nextBattleNumber,
+    List<FinishedBattle>? finishedBattles,
     List<GameEvent>? events,
     Map<String, Map<Resource, double>>? stocks,
   }) => GameState(
@@ -71,6 +80,8 @@ class GameState {
     armies: armies ?? this.armies,
     battles: battles ?? this.battles,
     nextArmyNumber: nextArmyNumber ?? this.nextArmyNumber,
+    nextBattleNumber: nextBattleNumber ?? this.nextBattleNumber,
+    finishedBattles: finishedBattles ?? this.finishedBattles,
     events: events ?? this.events,
     stocks: stocks ?? this.stocks,
   );

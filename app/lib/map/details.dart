@@ -91,9 +91,9 @@ class DetailLines extends StatelessWidget {
         a.name,
         'Owner: ${_playerName(a.ownerId)}',
         for (final MapEntry(key: type, value: n) in a.units.entries)
-          '${formatMen(n)} $type',
+          '${formatMenExact(n)} $type', // exact: the army's own count
         if (a.targetMen case final target? when troopCount(a.units) < target)
-          'Refills to ${formatMen(target)}',
+          'Refills to ${formatMenExact(target)}',
         'Morale: ${a.morale.round()}',
         if (a.moving)
           'To ${destinationName(a, map)}${_stopsNote(a)}, '
@@ -234,4 +234,15 @@ String formatMen(int men) {
       ? thousands.toStringAsFixed(1)
       : thousands.toStringAsFixed(0);
   return '${text.endsWith('.0') ? text.substring(0, text.length - 2) : text}k';
+}
+
+/// Men, exact, with a comma every three digits: 850, 9,612, 10,000.
+String formatMenExact(int men) {
+  final digits = '$men';
+  final out = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
+  }
+  return out.toString();
 }

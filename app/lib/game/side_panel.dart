@@ -2,13 +2,15 @@ import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../map/details.dart';
+import 'battle_report.dart';
 import 'city_orders.dart';
 import 'events_list.dart';
 import 'game_controller.dart';
 
-/// At the right of the map, in three tabs: the selection in full with its
-/// orders, the player's armies, and the latest events. Selecting anything
-/// shows the first tab. Later: a bottom sheet on phones.
+/// At the right of the map, in tabs: the selection in full with its
+/// orders (while something is selected), the player's armies, and the
+/// latest events. Selecting anything shows the first tab. Later: a bottom
+/// sheet on phones.
 class SidePanel extends StatefulWidget {
   const SidePanel({super.key, required this.game});
 
@@ -225,6 +227,14 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
           Text('SELECTED', style: heading),
           const SizedBox(height: 8),
           DetailLines(map: game.map, state: game.state, item: item),
+          if (_battleOfSelection() case final battle?) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => showBattleReport(context, game, battle.number),
+              icon: const Icon(Icons.bar_chart),
+              label: const Text('Battle report'),
+            ),
+          ],
         ],
 
         // 2. Its orders.
@@ -319,6 +329,17 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
         ],
       ],
     );
+  }
+
+  /// The battle the selection is in: the selected battle, the selected
+  /// army's, or the one in the selected city. Null if none.
+  Battle? _battleOfSelection() {
+    final state = game.state;
+    final army = game.selectedArmy;
+    final province = game.selectedProvince;
+    return game.selectedBattle ??
+        (army == null ? null : battleOf(state, army)) ??
+        (province == null ? null : battleIn(state, province.id));
   }
 
   /// The second tab: our armies, by name; click one to select it.

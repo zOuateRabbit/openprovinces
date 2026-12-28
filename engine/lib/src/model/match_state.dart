@@ -328,12 +328,50 @@ class PlannedLoss {
       PlannedLoss(men: men, morale: morale, loss: loss, applied: applied);
 }
 
+/// One side of a battle at one moment, for its report: men fighting,
+/// morale (averaged over its troops by their size) and men lost since the
+/// battle began.
+class BattleSideAt {
+  final String playerId;
+  final int men;
+  final double morale;
+  final int lost;
+
+  const BattleSideAt({
+    required this.playerId,
+    required this.men,
+    required this.morale,
+    required this.lost,
+  });
+}
+
+/// A battle's row for one moment (each hour, and its end): every side that
+/// has fought in it, those with no troops left at 0 men.
+class BattleHour {
+  final DateTime time;
+  final List<BattleSideAt> sides;
+
+  BattleHour(this.time, List<BattleSideAt> sides)
+    : sides = List.unmodifiable(sides);
+}
+
+/// A battle that is over, kept for its report: the battle as it ended
+/// (with its rows), when, and the side left standing (null: none).
+class FinishedBattle {
+  final Battle battle;
+  final DateTime endedAt;
+  final String? winnerId;
+
+  const FinishedBattle(this.battle, this.endedAt, this.winnerId);
+}
+
 /// A battle, in a city or on a road. In a city everything standing there
 /// fights, the city's garrison for its owner. On a road the armies in
 /// [armyIds] fight, at [atKm] along the road, while they stand there.
 /// Losses are planned hour by hour and taken off gradually within the hour.
 class Battle {
   final String id; // a city battle: its province's id
+  final int number; // unique in the match, never reused: for its report
   final String provinceId; // the city; on a road, the nearer end's province
   final String? roadId; // null = in the city
   final double atKm; // on a road: where, in km from its provinceA end
@@ -349,6 +387,9 @@ class Battle {
   final Map<String, int> lossesTotal; // men lost since the start, per player
   final int day; // 1 on the battle's first (story) day, then 2, 3...
   final DateTime dayEndsAt; // the story midnight of the daily recap
+
+  /// Its rows, oldest first: one each hour, and one when it ends.
+  final List<BattleHour> hours;
 
   // Not `const`: the maps and lists are copied into unmodifiable ones.
   Battle({
@@ -366,7 +407,10 @@ class Battle {
     this.day = 1,
     Map<String, int> lossesToday = const {},
     Map<String, int> lossesTotal = const {},
+    this.number = 0,
+    List<BattleHour> hours = const [],
   }) : id = id ?? provinceId,
+       hours = List.unmodifiable(hours),
        armyIds = List.unmodifiable(armyIds),
        haltedIds = List.unmodifiable(haltedIds),
        plan = Map.unmodifiable(plan),
@@ -384,8 +428,11 @@ class Battle {
     int? day,
     Map<String, int>? lossesToday,
     Map<String, int>? lossesTotal,
+    List<BattleHour>? hours,
   }) => Battle(
     id: id,
+    number: number,
+    hours: hours ?? this.hours,
     provinceId: provinceId,
     roadId: roadId,
     atKm: atKm,

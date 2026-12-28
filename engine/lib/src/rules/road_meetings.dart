@@ -170,6 +170,7 @@ GameState _meet(GameState state, GameMap map, Army a, Army b, double inDays) {
   final atKm = (_kmFromA(sa, road) + _kmFromA(sb, road)) / 2;
   final battle = Battle(
     id: 'road:${a.id}:${b.id}',
+    number: state.nextBattleNumber,
     provinceId: atKm <= road.length / 2 ? road.provinceA : road.provinceB,
     roadId: road.id,
     atKm: atKm,
@@ -193,11 +194,15 @@ GameState _meet(GameState state, GameMap map, Army a, Army b, double inDays) {
                 : x,
         ],
         battles: [...state.battles, battle],
+        nextBattleNumber: state.nextBattleNumber + 1,
       )
       .withEvents([
-        BattleStarted(at, battle.provinceId, [
-          a.ownerId,
-          b.ownerId,
-        ], roadId: road.id),
+        BattleStarted(
+          at,
+          battle.provinceId,
+          [a.ownerId, b.ownerId],
+          roadId: road.id,
+          battleNumber: battle.number,
+        ),
       ]);
 }

@@ -529,6 +529,31 @@ side panel becomes a bottom sheet):
 - **Side panel**, in three tabs: **Selected** (the selection and its
   orders), **Armies (n)** and **Events**. Selecting anything, on the map
   or from a list, shows the first tab.
+- **Battle report** (built): a card over the whole map but for a margin
+  of dimmed map around it, for room; a click on that margin, or Esc,
+  closes it. At the top: the battle's title ("Battle of Midvale", "Battle
+  on the Midvale–Eastholm road"), Fighting or Over, when it began, how
+  long it lasted (or "so far"), who won. Then a **card per side** (a
+  stripe of its colour; its men now in large, at first and lost; its
+  morale as a bar; a cup for the winner) beside a chart of the **men
+  each side has over time** (on narrow windows, the cards above it),
+  drawn by our own painter. Hovering the chart shows the nearest row:
+  "+5h", each side's men and the men lost since the row before. A
+  running battle's report follows it live. It opens from any battle
+  event in the Events list (marked with a chart icon), and from a
+  **Battle report** button when the selection is in a battle (the
+  battle, an army in it, or its city).
+- **Exact troops**: an army's details give its exact men ("10,000
+  infantry", "Refills to 9,612"); lists, groups, charts and the battle
+  report round them ("10k").
+- **Battle records** (engine, built): each battle has a **number**, unique
+  in the match (the counter `nextBattleNumber`), carried by its events
+  (start, days, end, armies broken, surrendered or destroyed). It keeps a
+  **row** each time it plans an hour, and one when it ends: per side that
+  has fought in it, men, morale and men lost so far (a side with no troops
+  left at 0 men). An ended battle moves to `finishedBattles`, with when it
+  ended and the winner. `battleReport(state, number)` finds either; a
+  running one gets a row for now.
 - **Events filter**: a filter button at the top of the Events tab (a
   badge counts the filters on, and a line says what shows: "All events",
   "Buildings · Westmark") opens a menu of checkboxes: by kind (Battles,
@@ -753,7 +778,16 @@ Not decided: ideas to discuss before building them.
 - ~~**Troop target**~~: built, see §4 (Army ↔ garrison). Still open:
   allied cities (with alliances), and whether new men lower the army's
   morale or experience.
-- **Battle report**: a better view of a battle, on a **sheet over the
-  map**; a click beside it closes it. It shows each side's **losses per
-  hour**, maybe as a chart. Open: what else it shows (morale, the men
-  left, luck), and whether finished battles can be opened again.
+- ~~**Battle report**~~: built, see §8c. Still open: showing luck.
+- **Game history** (logs), in three parts, each for its own question:
+  1. ~~**Events, as the index**~~: built, battle events carry the
+     battle's number (§8c).
+  2. ~~**Battle records**~~: built (§8c).
+  3. **Daily snapshots**: at story midnight, per player: men in armies
+     and in garrisons, provinces, money and stock. A **History** sheet
+     shows them over time, players side by side.
+  Debug logs stay out of the game state (a log file). **Saving** the
+  game (the state as a file, e.g. JSON) is what makes the history last
+  after the app closes; where it is kept is a separate decision. Next:
+  snapshots and History, then saving. Open: whether old rows are thinned
+  out in long matches.

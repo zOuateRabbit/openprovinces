@@ -71,22 +71,37 @@ GameState startBattles(GameState state) {
       if (b.roadId == null) b.provinceId,
   };
   final now = state.gameTime;
-  final started = [
+  final places = [
     for (final provinceId in state.provinces.keys)
       if (!fighting.contains(provinceId) &&
           sidesIn(state, provinceId).length >= 2)
-        Battle(
-          provinceId: provinceId,
-          startedAt: now,
-          nextStepAt: now,
-          dayEndsAt: nextMidnight(now),
-        ),
+        provinceId,
   ];
-  if (started.isEmpty) return state;
-  return state.copyWith(battles: [...state.battles, ...started]).withEvents([
-    for (final b in started)
-      BattleStarted(now, b.provinceId, sidesIn(state, b.provinceId).toList()),
-  ]);
+  if (places.isEmpty) return state;
+  final started = [
+    for (final (i, provinceId) in places.indexed)
+      Battle(
+        provinceId: provinceId,
+        number: state.nextBattleNumber + i,
+        startedAt: now,
+        nextStepAt: now,
+        dayEndsAt: nextMidnight(now),
+      ),
+  ];
+  return state
+      .copyWith(
+        battles: [...state.battles, ...started],
+        nextBattleNumber: state.nextBattleNumber + started.length,
+      )
+      .withEvents([
+        for (final b in started)
+          BattleStarted(
+            now,
+            b.provinceId,
+            sidesIn(state, b.provinceId).toList(),
+            battleNumber: b.number,
+          ),
+      ]);
 }
 
 /// The story midnight after [time] (UTC).
@@ -139,6 +154,7 @@ GameState _endDay(GameState state, Battle battle) =>
         battle.day,
         battle.lossesToday,
         roadId: battle.roadId,
+        battleNumber: battle.number,
       ),
     ]);
 
@@ -211,9 +227,69 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
       plan: plan,
       stepStartedAt: t,
       nextStepAt: t.add(battleStep),
+      hours: _withRow(battle.hours, _rowAt(state, battle, t)),
     ),
   );
 }
+
+/// [battle]'s row at story time [t]: each side that has fought in it (one
+/// with no troops left at 0 men), with its men, morale and losses so far.
+BattleHour _rowAt(GameState state, Battle battle, DateTime t) {
+  final now = {for (final s in battleSides(state, battle)) s.playerId: s};
+  final players = {
+    for (final row in battle.hours)
+      for (final s in row.sides) s.playerId,
+    ...now.keys,
+    ...battle.lossesTotal.keys,
+  };
+  return BattleHour(t, [
+    for (final p in players)
+      BattleSideAt(
+        playerId: p,
+        men: now[p]?.men ?? 0,
+        morale: now[p]?.morale ?? 0,
+        lost: battle.lossesTotal[p] ?? 0,
+      ),
+  ]);
+}
+
+/// What a battle's report shows: the battle numbered [number], running
+/// or finished; when it ended and who won (null for a running one); and
+/// its rows, a running one's ending with a row for now. Null if there is
+/// no such battle.
+({Battle battle, DateTime? endedAt, String? winnerId, List<BattleHour> rows})?
+battleReport(GameState state, int number) {
+  for (final b in state.battles) {
+    if (b.number != number) continue;
+    final now = _rowAt(state, b, state.gameTime);
+    return (
+      battle: b,
+      endedAt: null,
+      winnerId: null,
+      rows: _withRow(b.hours, now),
+    );
+  }
+  for (final f in state.finishedBattles) {
+    if (f.battle.number != number) continue;
+    return (
+      battle: f.battle,
+      endedAt: f.endedAt,
+      winnerId: f.winnerId,
+      rows: f.battle.hours,
+    );
+  }
+  return null;
+}
+
+/// [hours] with [row] added; a row for the same moment (a plan made again
+/// at once, the troops having changed) is replaced.
+List<BattleHour> _withRow(List<BattleHour> hours, BattleHour row) => [
+  if (hours.isNotEmpty && hours.last.time == row.time)
+    ...hours.take(hours.length - 1)
+  else
+    ...hours,
+  row,
+];
 
 /// [state] with [battle]'s planned losses taken off up to story time [t].
 /// Each troop has then lost round(planned × the share of the hour gone by):
@@ -269,7 +345,14 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
     final left = troopCount(army.units) - men;
     if (left == 0) {
       events.add(
-        ArmyDestroyed(t, id, army.ownerId, army.name, roadId: battle.roadId),
+        ArmyDestroyed(
+          t,
+          id,
+          army.ownerId,
+          army.name,
+          roadId: battle.roadId,
+          battleNumber: battle.number,
+        ),
       );
     }
     next = next.copyWith(
@@ -344,7 +427,16 @@ GameState _afterLosses(
     final men = troopCount(a.units);
     if (retreating == null) {
       surrendered[a.ownerId] = (surrendered[a.ownerId] ?? 0) + men;
-      events.add(ArmySurrendered(t, id, a.ownerId, a.name, men));
+      events.add(
+        ArmySurrendered(
+          t,
+          id,
+          a.ownerId,
+          a.name,
+          men,
+          battleNumber: fought.number,
+        ),
+      );
     } else {
       events.add(
         ArmyBroke(
@@ -354,6 +446,7 @@ GameState _afterLosses(
           a.name,
           destinationOf(retreating, map),
           roadId: fought.roadId,
+          battleNumber: fought.number,
         ),
       );
     }
@@ -373,15 +466,21 @@ GameState _afterLosses(
   final troops = _troopsIn(next, battle);
   final sides = {for (final troop in troops) troop.ownerId};
   if (sides.length < 2) {
+    final winner = sides.singleOrNull;
     next = next.withEvents([
       BattleEnded(
         t,
         id,
-        sides.singleOrNull,
+        winner,
         battle.lossesTotal,
         roadId: battle.roadId,
+        battleNumber: battle.number,
       ),
     ]);
+    // Kept for its report, with a last row: how it ended.
+    final ended = battle.copyWith(
+      hours: _withRow(battle.hours, _rowAt(next, battle, t)),
+    );
     next = battle.roadId == null
         ? _endBattle(next, map, id, t)
         : _endRoadBattle(next, battle);
@@ -389,6 +488,10 @@ GameState _afterLosses(
       battles: [
         for (final b in next.battles)
           if (b.id != battleId) b,
+      ],
+      finishedBattles: [
+        ...next.finishedBattles,
+        FinishedBattle(ended, t, winner),
       ],
     );
   }
