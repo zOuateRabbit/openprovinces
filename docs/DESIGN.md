@@ -346,7 +346,33 @@ economy (see Open questions).
   counters), the details "4 guns", the hover
   card "1st Army: 10k, 4 guns", the battle lines "Westmark: 10k + 4
   guns". (The battle report's cards and chart stay in men.)
-- Step 3: **fire at range** (§12).
+- Step 3: **fire at range**, in three pieces: 3a the rules (built), 3b
+  the map (a range disc and fire arcs), 3c the numbers (damage on the map,
+  "Under fire" in the details, a bombardment report).
+  - An army's guns fire at **enemies within range**: other players'
+    armies, and the garrisons of other players' and neutral cities.
+    Distance in a straight line; the range is **30 km** *(placeholder)*.
+  - The damage **falls evenly with distance**: full at 0 km, half at 15,
+    none at 30. Full damage: a gun kills its worth (100 men) per story
+    day, 4 times a battle's pace; × the army's morale / 100 × luck
+    *(placeholders)*. So 5 guns 20 km away kill some 170 men a day. Planned hour by hour like a battle (a
+    **barrage**: the hour's men worked out when it begins, taken off
+    gradually), so the same men fall whatever the frame sizes.
+  - It fires only **standing**: not while marching, nor in a battle
+    (there its guns fight with its men). It fires at the **nearest**
+    target its mode allows (ties: the larger); it keeps that target for
+    the hour, unless the target is gone, out of range or no longer
+    allowed.
+  - **Fire modes**, per army: **Fire at will** (any enemy within range),
+    **Return fire** (the default: only at armies whose guns fire at it),
+    **Hold fire** (never). Set in the army's panel (3b); no key for now.
+  - A target loses men, its guns in step with them, and (an army) morale
+    as in a battle; an army shelled to its last man is destroyed.
+    Shelling never takes a city: that needs an army in it.
+  - Open: whether city guns fire at range, defence bonuses against range
+    fire (forts, terrain), whether shelling can break an army, terrain
+    changing the range, the bots' fire modes.
+
 ## 6. Capture, morale and rebellion
 
 - An army entering a province takes it if it is **undefended**: no enemy
@@ -851,9 +877,10 @@ Not decided: ideas to discuss before building them.
   closing in also puts the artillery at risk from the enemy, so players
   must find the right distance. The range can grow with **technology** and
   depend on **terrain** (e.g. longer from hills, shorter in forests).
-  Open: the damage-by-distance curve, and how artillery is protected.
-  In progress, in three steps: 1. factories make guns and 2. guns in
-  armies and battles (both built, see §5b Guns); 3. firing at range.
+  Open: how artillery is protected. In progress, in three steps: 1.
+  factories make guns and 2. guns in armies and battles (both built);
+  3. firing at range, its rules built (see §5b Guns; the damage falls
+  in a straight line with distance).
 - **Population**: each city has a population, split between **workers**
   (who produce resources) and **soldiers** (recruits for the army).
   Players choose the split: more workers mean a richer economy, more

@@ -13,6 +13,9 @@ class GameState {
   final Map<String, ProvinceState> provinces; // by province id
   final List<Army> armies;
   final List<Battle> battles;
+
+  /// The armies' guns firing at range, one per army firing.
+  final List<Barrage> barrages;
   final int nextArmyNumber; // the next army gets id "army-<n>": never reused
   final int nextBattleNumber; // the next battle's number: never reused
 
@@ -42,6 +45,7 @@ class GameState {
     required List<Army> armies,
     required this.nextArmyNumber,
     List<Battle> battles = const [],
+    List<Barrage> barrages = const [],
     this.nextBattleNumber = 1,
     List<FinishedBattle> finishedBattles = const [],
     List<GameEvent> events = const [],
@@ -55,6 +59,7 @@ class GameState {
        provinces = Map.unmodifiable(provinces),
        armies = List.unmodifiable(armies),
        battles = List.unmodifiable(battles),
+       barrages = List.unmodifiable(barrages),
        finishedBattles = List.unmodifiable(finishedBattles),
        events = List.unmodifiable(events),
        history = List.unmodifiable(history);
@@ -71,6 +76,7 @@ class GameState {
     Map<String, ProvinceState>? provinces,
     List<Army>? armies,
     List<Battle>? battles,
+    List<Barrage>? barrages,
     int? nextArmyNumber,
     int? nextBattleNumber,
     List<FinishedBattle>? finishedBattles,
@@ -86,6 +92,7 @@ class GameState {
     provinces: provinces ?? this.provinces,
     armies: armies ?? this.armies,
     battles: battles ?? this.battles,
+    barrages: barrages ?? this.barrages,
     nextArmyNumber: nextArmyNumber ?? this.nextArmyNumber,
     nextBattleNumber: nextBattleNumber ?? this.nextBattleNumber,
     finishedBattles: finishedBattles ?? this.finishedBattles,

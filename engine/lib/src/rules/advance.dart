@@ -11,6 +11,7 @@ import 'guns.dart';
 import 'history.dart';
 import 'morale.dart';
 import 'movement.dart';
+import 'range_fire.dart';
 import 'recruitment.dart';
 import 'road_meetings.dart';
 import 'upkeep.dart';
@@ -76,6 +77,10 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    battle fights the hourly steps that are due (a new one: its first
   //    at once).
   next = fightBattles(startBattles(next), map);
+
+  // 3b. Armies with guns, standing (not marching nor fighting), fire at the
+  //     nearest enemy within range their fire mode allows (range_fire.dart).
+  next = fireGuns(next, map);
 
   // 4. Every owned province's morale drifts toward its target, armies
   //    resting in their owner's cities regain morale, and armies on a

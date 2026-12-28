@@ -255,6 +255,19 @@ class Waypoint {
       provinceId != null ? 'Waypoint($provinceId)' : 'Waypoint($roadId@$km)';
 }
 
+/// When an army's guns fire at enemies within range (see range_fire.dart).
+/// They never fire while the army marches or fights a battle.
+enum FireMode {
+  /// At any enemy within range.
+  atWill,
+
+  /// Only at enemies whose guns fire at this army.
+  returnFire,
+
+  /// Never.
+  hold,
+}
+
 /// An army: troops standing in a city, or on a road.
 class Army {
   final String id;
@@ -291,6 +304,9 @@ class Army {
   /// The fraction of a gun it has lost in battles, not yet a whole gun.
   final double gunWear;
 
+  /// When its guns fire at enemies within range (see range_fire.dart).
+  final FireMode fireMode;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -310,6 +326,7 @@ class Army {
     this.forcedMarch = false,
     this.guns = 0,
     this.gunWear = 0,
+    this.fireMode = FireMode.returnFire,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -330,6 +347,7 @@ class Army {
     bool? forcedMarch,
     int? guns,
     double? gunWear,
+    FireMode? fireMode,
   }) => Army(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -347,6 +365,7 @@ class Army {
     forcedMarch: forcedMarch ?? this.forcedMarch,
     guns: guns ?? this.guns,
     gunWear: gunWear ?? this.gunWear,
+    fireMode: fireMode ?? this.fireMode,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -368,6 +387,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    fireMode: fireMode,
   );
 
   /// This army with a troop target of [men] (null: it doesn't refill).
@@ -388,6 +408,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    fireMode: fireMode,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
@@ -406,6 +427,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    fireMode: fireMode,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -426,6 +448,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    fireMode: fireMode,
   );
 }
 
@@ -446,6 +469,68 @@ class PlannedLoss {
 
   PlannedLoss withApplied(int applied) =>
       PlannedLoss(men: men, morale: morale, loss: loss, applied: applied);
+}
+
+/// An army's guns firing at one target within range (see range_fire.dart):
+/// an enemy army, or an enemy city's garrison. Planned hour by hour like a
+/// battle: the men the target loses over the hour are worked out when it
+/// begins, then taken off gradually.
+class Barrage {
+  final String armyId; // the army firing
+  final String ownerId; // its owner
+
+  /// The army fired at; null: the garrison of [provinceId]'s city.
+  final String? targetArmyId;
+
+  /// The garrison's city (for an army target: where it was when this hour
+  /// was planned).
+  final String provinceId;
+  final String targetOwnerId; // the target's side (neutral for a garrison)
+
+  final DateTime startedAt; // when it began firing at this target
+  final DateTime stepStartedAt; // when the current hour began
+  final double km; // the distance when the hour was planned
+  final int loss; // men the target loses over the hour
+  final int applied; // of those, lost so far
+  final int lost; // men the target lost since [startedAt]
+
+  const Barrage({
+    required this.armyId,
+    required this.ownerId,
+    required this.targetArmyId,
+    required this.provinceId,
+    required this.targetOwnerId,
+    required this.startedAt,
+    required this.stepStartedAt,
+    required this.km,
+    required this.loss,
+    this.applied = 0,
+    this.lost = 0,
+  });
+
+  /// When the current hour ends.
+  DateTime get stepEndsAt => stepStartedAt.add(const Duration(hours: 1));
+
+  /// Whether this fires at the same target as [other].
+  bool sameTarget(Barrage other) =>
+      targetArmyId == other.targetArmyId &&
+      (targetArmyId != null || provinceId == other.provinceId);
+
+  /// This barrage with [applied] of the hour's loss taken off so far, and
+  /// [lost] men lost in all (fewer than planned if the target ran out).
+  Barrage withLosses({required int applied, required int lost}) => Barrage(
+    armyId: armyId,
+    ownerId: ownerId,
+    targetArmyId: targetArmyId,
+    provinceId: provinceId,
+    targetOwnerId: targetOwnerId,
+    startedAt: startedAt,
+    stepStartedAt: stepStartedAt,
+    km: km,
+    loss: loss,
+    applied: applied,
+    lost: lost,
+  );
 }
 
 /// One side of a battle at one moment, for its report: men fighting,

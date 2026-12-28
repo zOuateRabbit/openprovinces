@@ -27,6 +27,7 @@ export 'src/rules/new_game.dart';
 export 'src/rules/orders.dart';
 export 'src/rules/pathfinding.dart';
 export 'src/rules/position.dart';
+export 'src/rules/range_fire.dart';
 export 'src/rules/recruitment.dart';
 export 'src/rules/road_meetings.dart';
 export 'src/rules/upkeep.dart';
