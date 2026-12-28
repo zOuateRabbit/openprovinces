@@ -171,4 +171,62 @@ void main() {
     expect(game.selectedArmy, isNull);
     expect(game.state.armies[0].moving, isFalse); // no march ordered
   });
+
+  group('filter', () {
+    final battle = BattleStarted(noon, 'C', ['p1', 'p2']);
+    final built = BuildingFinished(noon, 'E', 'p2', Building.farm);
+    final taken = ProvinceCaptured(noon, 'C', 'p1', null);
+
+    test('kinds: battles, cities, buildings, armies', () {
+      expect(kindOf(battle), EventKind.battles);
+      expect(kindOf(taken), EventKind.cities);
+      expect(kindOf(built), EventKind.buildings);
+      expect(kindOf(ArmyDestroyed(noon, 'C', 'p2', 'x')), EventKind.armies);
+    });
+
+    test('empty lets all through; kinds and players both must match', () {
+      expect(passes(noEventFilter, built), isTrue);
+      const onlyBuildings = (kinds: {EventKind.buildings}, players: <String>{});
+      expect(passes(onlyBuildings, built), isTrue);
+      expect(passes(onlyBuildings, battle), isFalse);
+      const eastholm = (kinds: <EventKind>{}, players: {'p2'});
+      expect(passes(eastholm, battle), isTrue); // they fought in it
+      expect(passes(eastholm, taken), isFalse); // Westmark took a free city
+      const eastBuilt = (kinds: {EventKind.buildings}, players: {'p1'});
+      expect(passes(eastBuilt, built), isFalse); // Eastholm's building
+    });
+
+    testWidgets('a chip filters the list', (tester) async {
+      final game = GameController(
+        map: map,
+        playerId: 'p1',
+        state: newState(events: [battle, built, taken]),
+        vsync: const TestVSync(),
+        paused: true,
+      );
+      addTearDown(game.dispose);
+      var filter = noEventFilter;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: StatefulBuilder(
+              builder: (context, setState) => EventsList(
+                game: game,
+                filter: filter,
+                onFilter: (f) => setState(() => filter = f),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(ListTile), findsNWidgets(3));
+      await tester.tap(find.widgetWithText(FilterChip, 'Buildings'));
+      await tester.pump();
+      expect(find.byType(ListTile), findsOneWidget);
+      expect(find.text('Eastholm built a farm in Eastholm'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilterChip, 'Westmark'));
+      await tester.pump();
+      expect(find.text('Nothing with these filters.'), findsOneWidget);
+    });
+  });
 }

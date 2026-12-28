@@ -503,6 +503,11 @@ side panel becomes a bottom sheet):
 - **Side panel**, in three tabs: **Selected** (the selection and its
   orders), **Armies (n)** and **Events**. Selecting anything, on the map
   or from a list, shows the first tab.
+- **Events filter**: chips at the top of the Events tab, by kind (Battles,
+  Cities, Buildings, Armies) and by player (one chip each, in their
+  colour); several can be on, none in a row means all of it. Only the list:
+  toasts are not filtered. An army's end names only its owner, so it shows
+  under that player only. Not kept between runs.
 - **Event toasts**: the player's news (battles, captures, rebellions,
   buildings, armies broken; not battle days) as small cards at the top of
   the map, 5 s each, 3 at most; a click selects the city.

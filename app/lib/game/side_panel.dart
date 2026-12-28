@@ -38,6 +38,10 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
 
   bool get _showsSelected => _tabs.length == 3;
 
+  /// The Events tab's filter: kept here, so it stays while other tabs are
+  /// shown (a tab's widgets go when it is left).
+  EventFilter _eventFilter = noEventFilter;
+
   /// Whether anything is selected.
   bool _hasSelection() => _selectionKey().isNotEmpty;
 
@@ -155,7 +159,13 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
                       ),
                     ),
                   _page(_armies(theme, ourArmies)),
-                  _page(EventsList(game: game)),
+                  _page(
+                    EventsList(
+                      game: game,
+                      filter: _eventFilter,
+                      onFilter: (f) => setState(() => _eventFilter = f),
+                    ),
+                  ),
                 ],
               ),
             ),

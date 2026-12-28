@@ -5,25 +5,95 @@ import '../map/details.dart' show buildingNames, formatMen;
 import '../map/player_colors.dart';
 import 'game_controller.dart';
 
+/// The kinds of events, for the filter chips.
+enum EventKind { battles, cities, buildings, armies }
+
+/// The chips' labels.
+const eventKindNames = {
+  EventKind.battles: 'Battles',
+  EventKind.cities: 'Cities',
+  EventKind.buildings: 'Buildings',
+  EventKind.armies: 'Armies',
+};
+
+/// [e]'s kind: battles (start, days, end), cities (captures, rebellions),
+/// buildings, or armies (broke, surrendered, destroyed).
+EventKind kindOf(GameEvent e) => switch (e) {
+  BattleStarted() || BattleDay() || BattleEnded() => EventKind.battles,
+  ProvinceCaptured() || ProvinceRebelled() => EventKind.cities,
+  BuildingFinished() => EventKind.buildings,
+  ArmyBroke() || ArmySurrendered() || ArmyDestroyed() => EventKind.armies,
+};
+
+/// The players [e] is about: who fought, took, lost, built... (An army's
+/// end names only its owner.)
+Set<String> playersIn(GameEvent e) => switch (e) {
+  BattleStarted(:final playerIds) => {...playerIds},
+  BattleDay(:final losses) => {...losses.keys},
+  BattleEnded(:final winnerId, :final losses) => {?winnerId, ...losses.keys},
+  ProvinceCaptured(:final ownerId, :final previousOwnerId) => {
+    ownerId,
+    ?previousOwnerId,
+  },
+  ProvinceRebelled(:final fromOwnerId, :final toOwnerId) => {
+    fromOwnerId,
+    ?toOwnerId,
+  },
+  BuildingFinished(:final ownerId) => {ownerId},
+  ArmyBroke(:final ownerId) ||
+  ArmySurrendered(:final ownerId) ||
+  ArmyDestroyed(:final ownerId) => {ownerId},
+};
+
+/// Which events the list shows: those of [kinds] and about [players];
+/// an empty set lets everything through.
+typedef EventFilter = ({Set<EventKind> kinds, Set<String> players});
+
+const noEventFilter = (kinds: <EventKind>{}, players: <String>{});
+
+/// Whether [filter] lets [e] through.
+bool passes(EventFilter filter, GameEvent e) =>
+    (filter.kinds.isEmpty || filter.kinds.contains(kindOf(e))) &&
+    (filter.players.isEmpty || playersIn(e).any(filter.players.contains));
+
 /// The match's latest events, newest first: when, a dot in the colour of
-/// who did it, and what. Clicking one selects its city.
+/// who did it, and what. Clicking one selects its city. Chips at the top
+/// filter them by kind and by player.
 class EventsList extends StatelessWidget {
-  const EventsList({super.key, required this.game});
+  const EventsList({
+    super.key,
+    required this.game,
+    this.filter = noEventFilter,
+    this.onFilter,
+  });
 
   final GameController game;
 
-  /// How many of the latest events are shown.
+  /// What is shown; [onFilter] (if given) gets the new filter when a chip
+  /// is clicked: no chips without it.
+  final EventFilter filter;
+  final void Function(EventFilter filter)? onFilter;
+
+  /// How many of the latest events (that pass the filter) are shown.
   static const shown = 30;
 
   @override
   Widget build(BuildContext context) {
     final hint = Theme.of(context).textTheme.bodySmall;
     final events = game.state.events;
-    final latest = events.reversed.take(shown).toList();
-    if (latest.isEmpty) return Text('Nothing yet.', style: hint);
+    final latest = events.reversed
+        .where((e) => passes(filter, e))
+        .take(shown)
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (onFilter case final set?) _chips(set),
+        if (latest.isEmpty)
+          Text(
+            events.isEmpty ? 'Nothing yet.' : 'Nothing with these filters.',
+            style: hint,
+          ),
         for (final e in latest)
           ListTile(
             dense: true,
@@ -39,6 +109,45 @@ class EventsList extends StatelessWidget {
             onTap: () => game.selectProvince(game.map.province(e.provinceId)),
           ),
       ],
+    );
+  }
+
+  /// The filter chips: one per kind, then one per player in their colour.
+  /// Several can be on; none on in a row means all of that row.
+  Widget _chips(void Function(EventFilter) set) {
+    Set<T> flip<T>(Set<T> s, T x) =>
+        s.contains(x) ? ({...s}..remove(x)) : {...s, x};
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final k in EventKind.values)
+            FilterChip(
+              label: Text(eventKindNames[k]!),
+              visualDensity: VisualDensity.compact,
+              selected: filter.kinds.contains(k),
+              onSelected: (_) =>
+                  set((kinds: flip(filter.kinds, k), players: filter.players)),
+            ),
+          for (final p in game.state.players)
+            FilterChip(
+              avatar: Icon(
+                Icons.circle,
+                size: 10,
+                color: colorOf(game.state, p.id),
+              ),
+              label: Text(p.name),
+              visualDensity: VisualDensity.compact,
+              selected: filter.players.contains(p.id),
+              onSelected: (_) => set((
+                kinds: filter.kinds,
+                players: flip(filter.players, p.id),
+              )),
+            ),
+        ],
+      ),
     );
   }
 }
