@@ -4,6 +4,7 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'armies.dart';
 import 'battle.dart';
+import 'guns.dart';
 import 'luck.dart';
 import 'movement.dart';
 
@@ -200,6 +201,7 @@ ProvinceState _rebelled(ProvinceState province) => province.takenBy(
   ownerId: province.previousOwnerId,
   previousOwnerId: province.ownerId,
   morale: rebelledMorale,
+  guns: capturedGuns(province),
 );
 
 /// [province] with its morale moved by at most [step] toward [target].

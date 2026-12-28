@@ -1,6 +1,8 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../map/details.dart' show formatDuration;
+
 /// Where a building of a city stands, for its icon's colour.
 enum BuildingStatus {
   /// Built and working: green.
@@ -49,6 +51,7 @@ const buildingIcons = {
   Building.fortress: Icons.castle,
   Building.farm: Icons.agriculture,
   Building.market: Icons.storefront,
+  Building.factory: Icons.factory,
 };
 
 /// What each building improves, and its level 1 factor (a farm: ×1.5
@@ -60,9 +63,12 @@ const buildingEffects = {
   Building.market: ('money', marketFactor),
 };
 
-/// What [building] gives at [level]: "+75 % food"; null for one with no
-/// bonus (the recruitment office).
+/// What [building] gives at [level]: "+75 % food", or for a factory "a gun
+/// every 8h"; null for one with no bonus (the recruitment office).
 String? effectAt(Building building, int level) {
+  if (building == Building.factory) {
+    return 'a gun every ${formatDuration(gunTime * (1 / factorySpeed(level)))}';
+  }
   final (what, factor) = buildingEffects[building] ?? (null, 1.0);
   if (what == null) return null;
   final working = ProvinceState(levels: {building: level});

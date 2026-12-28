@@ -49,7 +49,8 @@ class DetailLines extends StatelessWidget {
 
   /// "Buildings: Recruitment office, Farm 2, Fortress 1 (damaged)" or
   /// "Buildings: none", then "Building: Farm 3, ready in 1d 4h" if it is
-  /// building one.
+  /// building one, then "Guns: 4" and "Making: 2 guns, ready in 1d 0h" if
+  /// it has or makes any.
   List<String> _buildingLines(MapProvince p) {
     final province = state.provinces[p.id]!;
     final names = [
@@ -65,6 +66,10 @@ class DetailLines extends StatelessWidget {
         '${c.repair ? 'Repairing' : 'Building'}: '
             '${buildingWithLevel(buildingNames[c.building]!, c.building, c.level)}, '
             'ready in ${formatDuration(c.readyAt.difference(state.gameTime))}',
+      if (province.guns > 0) 'Guns: ${province.guns}',
+      if (province.gunBatch case final b?)
+        'Making: ${b.guns} gun${b.guns == 1 ? '' : 's'}, '
+            'ready in ${formatDuration(b.readyAt.difference(state.gameTime))}',
     ];
   }
 
@@ -222,7 +227,6 @@ int groupMen(List<Army> armies) =>
 String formatDuration(Duration d) =>
     d.inDays > 0 ? '${d.inDays}d ${d.inHours % 24}h' : '${d.inHours}h';
 
-/// Men, short: 850, 9.6k, 10k, 11.5k, 120k.
 /// Each building's name, e.g. "Recruitment office".
 const buildingNames = {
   Building.recruitmentOffice: 'Recruitment office',
@@ -230,8 +234,10 @@ const buildingNames = {
   Building.fortress: 'Fortress',
   Building.farm: 'Farm',
   Building.market: 'Market',
+  Building.factory: 'Factory',
 };
 
+/// Men, short: 850, 9.6k, 10k, 11.5k, 120k.
 String formatMen(int men) {
   if (men < 1000) return '$men';
   final thousands = men / 1000;

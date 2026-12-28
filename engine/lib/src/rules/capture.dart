@@ -2,6 +2,7 @@ import '../model/events.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
+import 'guns.dart';
 
 /// Morale of a province just taken. (placeholder)
 const capturedMorale = 20.0;
@@ -32,6 +33,7 @@ GameState captureIfFree(
             ownerId: army.ownerId,
             previousOwnerId: province.ownerId, // null if it was neutral
             morale: capturedMorale,
+            guns: capturedGuns(province),
           ),
         },
       )

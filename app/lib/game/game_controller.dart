@@ -197,6 +197,25 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Orders [guns] guns in the selected city's factory: started and paid
+  /// now if it can be, else queued (see orderGuns). Nothing happens if they
+  /// can't be ordered (see gunProblem).
+  void orderGunsInSelected(int guns) {
+    final province = selectedProvince;
+    if (province == null) return;
+    if (gunProblem(_state, playerId, province.id, guns) != null) return;
+    _state = orderGuns(_state, playerId, province.id, guns);
+    notifyListeners();
+  }
+
+  /// Takes the [index]th order out of the selected city's gun queue.
+  void cancelGunsInSelected(int index) {
+    final province = selectedProvince;
+    if (province == null) return;
+    _state = cancelGuns(_state, playerId, province.id, index);
+    notifyListeners();
+  }
+
   /// Pays for the selected city's construction to go faster (see
   /// orderRush). Nothing happens if it can't (see rushProblem).
   void rushSelected(Rush rush) {

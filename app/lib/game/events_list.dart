@@ -18,11 +18,12 @@ const eventKindNames = {
 };
 
 /// [e]'s kind: battles (start, days, end), cities (captures, rebellions),
-/// buildings, or armies (broke, surrendered, destroyed, exhausted).
+/// buildings (and guns made), or armies (broke, surrendered, destroyed,
+/// exhausted).
 EventKind kindOf(GameEvent e) => switch (e) {
   BattleStarted() || BattleDay() || BattleEnded() => EventKind.battles,
   ProvinceCaptured() || ProvinceRebelled() => EventKind.cities,
-  BuildingFinished() => EventKind.buildings,
+  BuildingFinished() || GunsMade() => EventKind.buildings,
   ArmyBroke() ||
   ArmySurrendered() ||
   ArmyDestroyed() ||
@@ -43,7 +44,7 @@ Set<String> playersIn(GameEvent e) => switch (e) {
     fromOwnerId,
     ?toOwnerId,
   },
-  BuildingFinished(:final ownerId) => {ownerId},
+  BuildingFinished(:final ownerId) || GunsMade(:final ownerId) => {ownerId},
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) ||
@@ -210,7 +211,7 @@ String? actorOf(GameEvent e) => switch (e) {
   BattleEnded(:final winnerId) => winnerId,
   ProvinceCaptured(:final ownerId) => ownerId,
   ProvinceRebelled(:final toOwnerId) => toOwnerId,
-  BuildingFinished(:final ownerId) => ownerId,
+  BuildingFinished(:final ownerId) || GunsMade(:final ownerId) => ownerId,
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) ||
@@ -273,6 +274,8 @@ String eventText(GameState state, GameMap map, GameEvent e) {
           : '${player(ownerId)} ${repaired ? 'repaired the' : 'built'} '
                 '${repaired || building == Building.barracks ? '' : 'a '}'
                 '${buildingNames[building]!.toLowerCase()} in $at',
+    GunsMade(:final ownerId, :final guns) =>
+      '${player(ownerId)} made $guns gun${guns == 1 ? '' : 's'} in $at',
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
       "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',

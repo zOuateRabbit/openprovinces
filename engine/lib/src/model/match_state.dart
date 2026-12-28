@@ -19,7 +19,7 @@ class Player {
 }
 
 /// What a city can build, paid from the national stock.
-enum Building { recruitmentOffice, barracks, fortress, farm, market }
+enum Building { recruitmentOffice, barracks, fortress, farm, market, factory }
 
 /// A building being built, or repaired, in a city.
 class Construction {
@@ -36,6 +36,15 @@ class Construction {
     this.repair = false,
     this.level = 1,
   });
+}
+
+/// A batch of guns being made in a city's factory.
+class GunBatch {
+  final int guns;
+  final DateTime startedAt; // story time it started (and was paid)
+  final DateTime readyAt; // story time it is done
+
+  const GunBatch(this.guns, this.startedAt, this.readyAt);
 }
 
 /// What changes about a province during a match.
@@ -72,6 +81,18 @@ class ProvinceState {
   /// Whether its owner paused its recruitment (at its recruitment office).
   final bool recruitmentPaused;
 
+  /// The guns its factory made, kept in the city: they don't fight yet
+  /// (artillery step 2: they join armies).
+  final int guns;
+
+  /// The batch of guns its factory is making now, or null.
+  final GunBatch? gunBatch;
+
+  /// The gun orders waiting after [gunBatch], in guns per batch, in order:
+  /// each starts, and is paid, when the one before is done and the stock
+  /// can pay it.
+  final List<int> gunQueue;
+
   /// Whether it belongs to the player who owned it when the match began:
   /// a home province, not a conquest.
   bool get isHome => ownerId != null && ownerId == homeOwnerId;
@@ -95,14 +116,19 @@ class ProvinceState {
     this.construction,
     List<Building> queue = const [],
     this.recruitmentPaused = false,
+    this.guns = 0,
+    this.gunBatch,
+    List<int> gunQueue = const [],
   }) : queue = List.unmodifiable(queue),
+       gunQueue = List.unmodifiable(gunQueue),
        garrison = Map.unmodifiable(garrison),
        levels = Map.unmodifiable({for (final b in buildings) b: 1, ...levels}),
        damaged = Set.unmodifiable(damaged);
 
   /// A copy of this province state with the given fields changed. (Owner
   /// changes build a new ProvinceState: copyWith can't set them to null;
-  /// [withConstruction] sets or clears the construction. [buildings] sets
+  /// [withConstruction] sets or clears the construction, [withGunBatch]
+  /// the batch of guns. [buildings] sets
   /// them all at level 1.)
   ProvinceState copyWith({
     double? morale,
@@ -113,6 +139,8 @@ class ProvinceState {
     Set<Building>? damaged,
     List<Building>? queue,
     bool? recruitmentPaused,
+    int? guns,
+    List<int>? gunQueue,
   }) => ProvinceState(
     ownerId: ownerId,
     previousOwnerId: previousOwnerId,
@@ -127,6 +155,9 @@ class ProvinceState {
     construction: construction,
     queue: queue ?? this.queue,
     recruitmentPaused: recruitmentPaused ?? this.recruitmentPaused,
+    guns: guns ?? this.guns,
+    gunBatch: gunBatch,
+    gunQueue: gunQueue ?? this.gunQueue,
   );
 
   /// A copy with [construction] as what the city builds (null: nothing).
@@ -142,16 +173,39 @@ class ProvinceState {
     construction: construction,
     queue: queue,
     recruitmentPaused: recruitmentPaused,
+    guns: guns,
+    gunBatch: gunBatch,
+    gunQueue: gunQueue,
+  );
+
+  /// A copy with [batch] as the guns its factory makes (null: none).
+  ProvinceState withGunBatch(GunBatch? batch) => ProvinceState(
+    ownerId: ownerId,
+    previousOwnerId: previousOwnerId,
+    homeOwnerId: homeOwnerId,
+    morale: morale,
+    recruitment: recruitment,
+    garrison: garrison,
+    levels: levels,
+    damaged: damaged,
+    construction: construction,
+    queue: queue,
+    recruitmentPaused: recruitmentPaused,
+    guns: guns,
+    gunBatch: batch,
+    gunQueue: gunQueue,
   );
 
   /// The city as a new owner gets it: every building damaged (all its
-  /// levels), the
-  /// construction in progress and the queue lost, recruitment not paused, no garrison
-  /// or recruits; the rest is set by the caller.
+  /// levels), the construction in progress and the queue lost, recruitment
+  /// not paused, no garrison or recruits, its gun batch and orders lost,
+  /// [guns] of its guns kept (see capturedGunShare); the rest is set by
+  /// the caller.
   ProvinceState takenBy({
     required String? ownerId,
     required String? previousOwnerId,
     required double morale,
+    int guns = 0,
   }) => ProvinceState(
     ownerId: ownerId,
     previousOwnerId: previousOwnerId,
@@ -159,6 +213,7 @@ class ProvinceState {
     morale: morale,
     levels: levels,
     damaged: buildings,
+    guns: guns,
   );
 }
 

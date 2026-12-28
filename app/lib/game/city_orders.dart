@@ -10,7 +10,8 @@ import 'game_controller.dart';
 /// The orders for one of the player's cities, in the side panel: the
 /// recruitment switch (with an office); a row of its five buildings as
 /// coloured icons (hover: the name; click: its details and orders below;
-/// double-click: build it, or queue it); and the construction queue.
+/// double-click: build it, or queue it); the construction queue; and with
+/// a factory (or guns), the guns: in the city, being made, and ordered.
 class CityOrders extends StatefulWidget {
   const CityOrders({super.key, required this.game, required this.provinceId});
 
@@ -34,6 +35,10 @@ class _CityOrdersState extends State<CityOrders> {
   /// after is a double-click.
   Building? _lastTapped;
   final _sinceTap = Stopwatch();
+
+  /// How many guns the next order asks for.
+  int _gunCount = 1;
+  static const _maxGunOrder = 20;
 
   /// A click on [b]'s icon: picks it, at once. A double-click also orders
   /// it (build, repair, or queue it if the city is busy), when it can be
@@ -74,8 +79,9 @@ class _CityOrdersState extends State<CityOrders> {
         const SizedBox(height: 8),
         Text('BUILDINGS', style: theme.textTheme.labelSmall),
         const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // Spread across; on a narrow panel, on two lines.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
           children: [
             for (final b in Building.values)
               BuildingIcon(
@@ -97,6 +103,116 @@ class _CityOrdersState extends State<CityOrders> {
           _details(theme, picked),
         if (province.construction != null || province.queue.isNotEmpty)
           _queue(theme, province),
+        if (province.works(Building.factory) ||
+            province.guns > 0 ||
+            province.gunBatch != null ||
+            province.gunQueue.isNotEmpty)
+          _guns(theme, province),
+      ],
+    );
+  }
+
+  /// The guns: how many the city has, the batch being made (with its
+  /// progress), the orders waiting (each with a ✕), and with a working
+  /// factory a picker to order more.
+  Widget _guns(ThemeData theme, ProvinceState province) {
+    final state = game.state;
+    final hint = theme.textTheme.bodySmall;
+    final batch = province.gunBatch;
+    final factory = province.works(Building.factory);
+    final busy = batch != null || province.gunQueue.isNotEmpty;
+    final cost = gunsCost(_gunCount);
+    final costText = [
+      for (final MapEntry(key: r, value: amount) in cost.entries)
+        '${formatMen(amount.round())} ${r.name}',
+      formatDuration(gunsTime(state, provinceId, _gunCount)),
+    ].join(' · ');
+    String plural(int n) => '$n gun${n == 1 ? '' : 's'}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        Text('GUNS', style: theme.textTheme.labelSmall),
+        Text('In the city: ${province.guns}'),
+        Text('They will join armies later (artillery, step 2).', style: hint),
+        if (batch != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Making ${plural(batch.guns)} · '
+            '${(gunProgress(state, provinceId)! * 100).floor()} %, '
+            '${formatDuration(batch.readyAt.difference(state.gameTime))} left',
+          ),
+          const SizedBox(height: 4),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: gunProgress(state, provinceId)!),
+            duration: GameController.slowRefresh,
+            builder: (context, v, _) => LinearProgressIndicator(
+              value: v,
+              minHeight: 6,
+              color: statusColors[BuildingStatus.building],
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ],
+        if (batch == null && province.gunQueue.isNotEmpty)
+          Text(
+            factory
+                ? 'Waiting for money to start '
+                      '${plural(province.gunQueue.first)}.'
+                : 'Waiting for a working factory.',
+            style: hint,
+          ),
+        for (final (i, n) in province.gunQueue.indexed)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.factory, size: 18),
+            title: Text('${i + 1}. ${plural(n)}'),
+            trailing: IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Cancel',
+              onPressed: () => game.cancelGunsInSelected(i),
+            ),
+          ),
+        if (factory) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.remove),
+                tooltip: 'Fewer guns',
+                onPressed: _gunCount > 1
+                    ? () => setState(() => _gunCount--)
+                    : null,
+              ),
+              Text('$_gunCount'),
+              IconButton(
+                icon: const Icon(Icons.add),
+                tooltip: 'More guns',
+                onPressed: _gunCount < _maxGunOrder
+                    ? () => setState(() => _gunCount++)
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonal(
+                  onPressed: () => game.orderGunsInSelected(_gunCount),
+                  child: Text(
+                    busy
+                        ? 'Queue ${plural(_gunCount)}'
+                        : 'Make ${plural(_gunCount)}',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(costText),
+          if (!canPay(state, game.playerId, cost))
+            Text(
+              'Not enough in stock now: it will wait in the queue.',
+              style: hint,
+            ),
+        ],
       ],
     );
   }

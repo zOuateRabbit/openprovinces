@@ -18,7 +18,8 @@ bool toastWorthy(GameEvent e, String playerId) => switch (e) {
     ownerId == playerId || previousOwnerId == playerId,
   ProvinceRebelled(:final fromOwnerId, :final toOwnerId) =>
     fromOwnerId == playerId || toOwnerId == playerId,
-  BuildingFinished(:final ownerId) => ownerId == playerId,
+  BuildingFinished(:final ownerId) ||
+  GunsMade(:final ownerId) => ownerId == playerId,
   // An army's end: ours, or one that fought us (two players for now).
   ArmyBroke() || ArmySurrendered() || ArmyDestroyed() => true,
   // A forced march ending: only our own armies'.

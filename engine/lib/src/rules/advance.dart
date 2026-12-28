@@ -7,6 +7,7 @@ import 'buildings.dart';
 import 'capture.dart';
 import 'economy.dart';
 import 'forced_march.dart';
+import 'guns.dart';
 import 'history.dart';
 import 'morale.dart';
 import 'movement.dart';
@@ -90,11 +91,12 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   final midnight = nextMidnight(before.gameTime);
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 
-  // 5. Constructions due are finished. Every owned province recruits (and
+  // 5. Constructions and batches of guns due are finished (the next gun
+  //    orders start). Every owned province recruits (and
   //    the armies standing in their owner's cities refill from it), and
   //    produces for its owner's stock; then the armies eat from it, and
   //    free cities start their next queued building if it can be paid.
-  next = finishConstructions(next);
+  next = finishGuns(finishConstructions(next));
   next = refillArmies(recruit(next, map, elapsed));
   next = produce(next, map, elapsed);
   next = startQueued(feedArmies(next, elapsed));

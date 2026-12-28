@@ -267,7 +267,9 @@ economy (see Open questions).
     (×1.25 → ×1.5). Bots count it too.
   - **Farm** (10k / 5k, 1 day): +50 % food from that province.
   - **Market** (5k / 10k, 1 day): +50 % money from that province.
-- When a city is **captured** (or rebels), its buildings are **damaged**,
+  - **Factory** (20k / 20k, 2 days): makes **guns** (see Guns below);
+    level 1 makes a gun every 12 h, level 2 ×1.5 as fast (every 8 h),
+    level 3 ×1.75.- When a city is **captured** (or rebels), its buildings are **damaged**,
   every level: they give nothing until the new owner **pays a repair**
   (half the cost and half the time of all its levels together, in the
   city's one construction slot; it brings all its levels back). A
@@ -300,9 +302,32 @@ economy (see Open questions).
 - Bots build too (see §9, Bots), only what starts at once: they queue
   nothing. Their capital's fortress goes up the levels; other buildings
   stay at level 1 for now.
-- *Later*: **ports** (with sea movement) and **industry** (to build
-  cannons, tanks and other unit types).
+- *Later*: **ports** (with sea movement), and factories making other
+  unit types (tanks...).
 
+### Guns (artillery, step 1 of 3)
+
+- In a city with a working **factory**, its owner orders **guns in
+  batches**: pick how many (1 to 20), paid at the start from the stock,
+  2k money + 3k materials a gun *(placeholders)*, done after 12 h a gun
+  at a level 1 factory. Batches have their **own queue** per city (they
+  don't compete with buildings): the next starts, and is paid, when the
+  one before is done and the stock can pay it; a waiting order can be
+  cancelled (nothing was paid).
+- Finished guns are **kept in the city** (`ProvinceState.guns`), apart
+  from the garrison: they don't fight yet. Event: "Westmark made 4 guns
+  in Northwood" (a toast for its owner).
+- When a city changes hands (**captured**, or **rebels**), its new owner
+  takes **50 %** *(placeholder, to tune)* of its guns, rounded down; the
+  rest are lost, and so are its batch and gun orders. The factory is
+  damaged like any building.
+- The city panel's **GUNS** part: the guns in the city, the batch being
+  made (progress bar), the queue, and a − n + picker with "Make 2 guns"
+  (or "Queue 2 guns" while busy) and its cost. The details read "Guns: 4"
+  and "Making: 2 guns, ready in 1d 0h". Bots don't build factories yet.
+- Step 2: guns **join armies** (raise, reinforce), march at the speed of
+  the slowest unit, and add strength in battles (a gun ≈ 100 men
+  *(placeholder)*). Step 3: **fire at range** (§12).
 ## 6. Capture, morale and rebellion
 
 - An army entering a province takes it if it is **undefended**: no enemy
@@ -793,6 +818,8 @@ Not decided: ideas to discuss before building them.
   must find the right distance. The range can grow with **technology** and
   depend on **terrain** (e.g. longer from hills, shorter in forests).
   Open: the damage-by-distance curve, and how artillery is protected.
+  In progress, in three steps: 1. factories make guns (built, see §5b
+  Guns); 2. guns in armies and battles; 3. firing at range.
 - **Population**: each city has a population, split between **workers**
   (who produce resources) and **soldiers** (recruits for the army).
   Players choose the split: more workers mean a richer economy, more

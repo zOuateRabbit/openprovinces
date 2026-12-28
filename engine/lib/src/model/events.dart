@@ -184,3 +184,11 @@ class ArmyExhausted extends GameEvent {
   final String ownerId;
   final String armyName;
 }
+
+/// A city's factory finished a batch of guns.
+class GunsMade extends GameEvent {
+  const GunsMade(super.time, super.provinceId, this.ownerId, this.guns);
+
+  final String ownerId;
+  final int guns;
+}

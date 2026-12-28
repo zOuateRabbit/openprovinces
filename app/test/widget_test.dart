@@ -142,6 +142,7 @@ void main() {
     await tester.tap(office);
     await tester.pump();
     expect(find.text('Recruitment office: not built'), findsOneWidget);
+    await tester.ensureVisible(find.text('Build'));
     await tester.tap(find.text('Build'));
     await tester.pump();
 
@@ -157,6 +158,7 @@ void main() {
     await tester.ensureVisible(farm);
     await tester.tap(farm);
     await tester.pump();
+    await tester.ensureVisible(find.text('Queue: build'));
     await tester.tap(find.text('Queue: build'));
     await tester.pump();
     expect(game.state.provinces['B']!.queue, [Building.farm]);
