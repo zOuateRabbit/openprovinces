@@ -262,4 +262,85 @@ void main() {
     expect(find.textContaining('Eastholm: '), findsOneWidget);
     expect(find.textContaining(', morale '), findsNWidgets(2));
   });
+
+  group('range fire', () {
+    /// Westmark's 1st Army (5 guns, morale 100) shelling [target] from
+    /// 6 km: Eastholm's 1st Army, or Midvale's garrison (null); 380 men
+    /// killed so far.
+    GameState shelling(String? target) {
+      final state = newGame(
+        map: map,
+        players: const [
+          Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+          Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+        ],
+        start: DateTime.utc(1914, 6, 1),
+        cityGarrison: 1000,
+        startingGuns: 5,
+      );
+      return state.copyWith(
+        barrages: [
+          Barrage(
+            armyId: state.armies[0].id,
+            ownerId: 'p1',
+            targetArmyId: target,
+            provinceId: target == null ? 'C' : 'E',
+            targetOwnerId: target == null ? '' : 'p2',
+            startedAt: state.gameTime,
+            stepStartedAt: state.gameTime,
+            km: 6,
+            loss: 10,
+            lost: 380,
+          ),
+        ],
+      );
+    }
+
+    Future<void> show(WidgetTester tester, GameState state, Object item) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: Material(
+              child: DetailLines(map: map, state: state, item: item),
+            ),
+          ),
+        );
+
+    testWidgets('the firing army: what it fires at', (tester) async {
+      final state = shelling(null);
+      await show(tester, state, state.armies[0]);
+      expect(
+        find.text('Firing at: Midvale, 6.0 km, 380 killed (~250/day)'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a shelled army: who fires at it', (tester) async {
+      var state = shelling(null);
+      state = shelling(state.armies[1].id);
+      await show(tester, state, state.armies[1]);
+      expect(
+        find.text(
+          "Under fire: Westmark's ${state.armies[0].name}, 6.0 km, "
+          '−380 so far (~250/day)',
+        ),
+        findsOneWidget,
+      );
+      await show(tester, state, state.armies[0]);
+      expect(
+        find.text(
+          "Firing at: Eastholm's ${state.armies[1].name}, 6.0 km, "
+          '380 killed (~250/day)',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a shelled city: who fires at its garrison', (tester) async {
+      final state = shelling(null);
+      await show(tester, state, map.province('C'));
+      expect(find.textContaining("Under fire: Westmark's "), findsOneWidget);
+      await show(tester, state, map.province('E'));
+      expect(find.textContaining('Under fire'), findsNothing);
+    });
+  });
 }

@@ -85,6 +85,48 @@ class DetailLines extends StatelessWidget {
     ];
   }
 
+  /// What a barrage fires at, for people: "Eastholm's 1st Army", or the
+  /// garrison's city, "Midvale".
+  String _targetName(Barrage b) {
+    final armyId = b.targetArmyId;
+    if (armyId == null) return map.province(b.provinceId).name;
+    final army = state.armies.where((a) => a.id == armyId).firstOrNull;
+    return army == null
+        ? 'an army'
+        : "${_playerName(army.ownerId)}'s ${army.name}";
+  }
+
+  /// " (~250/day)": the men [b] kills a day at its distance, from its
+  /// army's guns and morale now; "" if that army is gone.
+  String _rate(Barrage b) {
+    final army = state.armies.where((a) => a.id == b.armyId).firstOrNull;
+    if (army == null) return '';
+    final perDay = rangeDamageAt(army.guns, army.morale, b.km).round();
+    return ' (~${formatMen(perDay)}/day)';
+  }
+
+  /// "Firing at: Midvale, 6.0 km, 380 killed (~250/day)", if [a]'s guns
+  /// are firing.
+  List<String> _firingLines(Army a) => [
+    if (barrageOf(state, a.id) case final b?)
+      'Firing at: ${_targetName(b)}, ${b.km.toStringAsFixed(1)} km, '
+          '${formatMen(b.lost)} killed${_rate(b)}',
+  ];
+
+  /// "Under fire: Westmark's 1st Army, 6.0 km, −380 so far (~250/day)",
+  /// one line per barrage in [barrages].
+  List<String> _underFireLines(Iterable<Barrage> barrages) => [
+    for (final b in barrages)
+      'Under fire: ${_firerName(b)}, ${b.km.toStringAsFixed(1)} km, '
+          '−${formatMen(b.lost)} so far${_rate(b)}',
+  ];
+
+  /// Who fires [b]: "Westmark's 1st Army".
+  String _firerName(Barrage b) {
+    final name = state.armies.where((a) => a.id == b.armyId).firstOrNull?.name;
+    return "${_playerName(b.ownerId)}'s ${name ?? 'army'}";
+  }
+
   /// Story time when [a] reaches its last stop: now + plannedDaysToArrive.
   DateTime _arrival(Army a) => state.gameTime.add(
     Duration(
@@ -114,6 +156,8 @@ class DetailLines extends StatelessWidget {
         else
           armyStatus(state, map, a),
         if (!a.moving) ..._battleLines(battleOf(state, a)),
+        ..._firingLines(a),
+        ..._underFireLines(barragesAt(state, a.id)),
       ],
       // A road battle, from its swords.
       Battle b => [
@@ -140,6 +184,12 @@ class DetailLines extends StatelessWidget {
             '${state.provinces[p.id]!.recruitmentPaused ? ', paused' : ''}',
         ..._buildingLines(p),
         ..._battleLines(battleIn(state, p.id)),
+        // Its garrison shelled.
+        ..._underFireLines(
+          state.barrages.where(
+            (b) => b.targetArmyId == null && b.provinceId == p.id,
+          ),
+        ),
       ],
       Road r => [
         '${map.province(r.provinceA).name} – ${map.province(r.provinceB).name}',

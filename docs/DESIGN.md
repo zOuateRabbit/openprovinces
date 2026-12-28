@@ -408,6 +408,12 @@ economy (see Open questions).
     game runs. Our boxes not on the default mode carry a mark on their
     top right corner: a **red crosshair** (at will) or a **grey sign**
     (hold fire); not shown on other players' boxes.
+  - **In the details** (3c; hover card and side panel): a firing army
+    says "Firing at: Midvale, 6.0 km, 380 killed (~250/day)"; a shelled
+    army or city one line per army firing at it, "Under fire: Westmark's
+    1st Army, 6.0 km, −380 so far (~250/day)". The rate is from the
+    firer's guns and morale now; the count is since it began firing at
+    that target.
   - A target loses men, its guns in step with them, and (an army) morale
     as in a battle; an army shelled to its last man is destroyed.
     Shelling never takes a city: that needs an army in it.
