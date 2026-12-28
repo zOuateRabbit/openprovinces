@@ -85,7 +85,7 @@ class _MapScreenState extends State<MapScreen>
 
   /// The game's keys, wherever the keyboard focus is: Space pauses or
   /// plays, 1 to 4 pick a speed, S stops the selected army, M chooses
-  /// where it goes (Move to), Escape ends that (or Add stop), else clears
+  /// where it goes (Move to), F forces its march (or not), Escape ends that (or Add stop), else clears
   /// the selection, P hides or shows the panel, H opens the History.
   /// (Home, for the camera, is in MapView.)
   bool _onKey(KeyEvent e) {
@@ -106,6 +106,8 @@ class _MapScreenState extends State<MapScreen>
       game.stopSelected();
     } else if (key == LogicalKeyboardKey.keyM) {
       game.toggleChoosingMove();
+    } else if (key == LogicalKeyboardKey.keyF) {
+      game.toggleForcedMarch();
     } else if (key == LogicalKeyboardKey.escape) {
       game.escape();
     } else if (key == LogicalKeyboardKey.keyP) {

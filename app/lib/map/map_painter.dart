@@ -260,6 +260,19 @@ class MapPainter extends CustomPainter {
         border: selected ? _selectionColor : Colors.white,
         borderWidth: (selected ? 3 : 1.5) * s,
       );
+      // A forced march: a runner on an orange disc, on the box's left edge.
+      if (label.armies.any((a) => a.forcedMarch)) {
+        final c = label.box.centerLeft;
+        _drawIcon(canvas, forcedMarchIcon, c, s);
+        canvas.drawCircle(
+          c,
+          _iconBox * s / 2,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1 * s,
+        );
+      }
     }
 
     // 5. On top of everything: the dragged armies' note, by the pointer.
@@ -521,6 +534,13 @@ class MapPainter extends CustomPainter {
 /// One small icon by a city: what it shows, on which colour, and for the
 /// building being built its progress (0 to 1; null: none).
 typedef CityIcon = ({IconData icon, Color color, double? progress});
+
+/// The mark on the box of an army on a forced march.
+final CityIcon forcedMarchIcon = (
+  icon: Icons.directions_run,
+  color: Colors.orange.shade800,
+  progress: null,
+);
 
 /// The icons drawn by [provinceId]'s city, left to right: its buildings
 /// (green working, grey damaged, orange with a ring while being built or

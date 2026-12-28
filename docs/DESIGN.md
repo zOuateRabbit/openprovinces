@@ -419,6 +419,19 @@ display next):
   Road battle events carry their road and say "near Midvale".
 - An army **rests**: standing in one of its owner's cities, not fighting,
   it regains 10 morale a day *(placeholder)*, up to 100.
+- A **forced march** (built): an army marches **×1.5** *(placeholder)*
+  faster (travel times, the route preview and road meetings all use that
+  speed), and loses **15 morale per day of marching** *(placeholder)*;
+  standing still costs nothing. It ends by itself at the **end of the
+  route** (its last stop; not while a battle holds it up), on **Stop**,
+  or when the army is **exhausted**: at morale **30** *(placeholder)* it
+  marches on at a normal pace, with an event (a toast for its owner).
+  Forcing alone never breaks an army, and one at 30 or below is too
+  tired to start. It may be set before a route is given: it then lasts
+  until the end of the next one. Ordered with the panel's **Forced march
+  (F)** button (for a group: all its armies); the army's details read
+  "Morale: 85, forced march", and its box on the map carries an orange
+  **runner** mark. Bots don't use it yet.
 
 **Later**:
 
@@ -581,7 +594,7 @@ side panel becomes a bottom sheet):
   screen (from the whole map, zooming in ×3). The **mouse wheel** zooms
   around the pointer in short glides (0.15 s), quick turns adding up.
 - **Keys**: Space pause/play, 1–4 speed, S stop the selected army, M
-  Move to, Esc end Move to or Add stop (else clear the selection), Home
+  Move to, F forced march (§7), Esc end Move to or Add stop (else clear the selection), Home
   whole map, P hide/show the panel, H the History (§12).
 - **Hiding the panel**: a button at the top right of the map (or P)
   slides the side panel shut, giving the map the whole width; it keeps
@@ -774,10 +787,7 @@ Not decided: ideas to discuss before building them.
   into soldiers cost **money** (training, equipment). Open: how this fits
   with the recruitment office and base recruitment (§5), and whether
   population grows.
-- **Forced marches**: an army can march faster than normal, at the cost
-  of **morale** (tired, exhausted troops). Useful to reach a city before
-  the enemy, risky if a battle follows. Open: how much faster, the morale
-  cost per day, and whether it can break an army.
+- ~~**Forced marches**~~: built, see §7. Still open: bots using it.
 - ~~**Faster construction**~~: built, see §5b (Speed up / Finish now).
 - **More constructions**: more buildings per city, or more levels of one
   (a second farm, a third...), each **dearer** and with **decreasing

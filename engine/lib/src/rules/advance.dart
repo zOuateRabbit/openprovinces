@@ -6,6 +6,7 @@ import 'battle.dart';
 import 'buildings.dart';
 import 'capture.dart';
 import 'economy.dart';
+import 'forced_march.dart';
 import 'history.dart';
 import 'morale.dart';
 import 'movement.dart';
@@ -75,11 +76,17 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    at once).
   next = fightBattles(startBattles(next), map);
 
-  // 4. Every owned province's morale drifts toward its target, and armies
-  //    resting in their owner's cities regain morale. If the slice crossed
+  // 4. Every owned province's morale drifts toward its target, armies
+  //    resting in their owner's cities regain morale, and armies on a
+  //    forced march lose some. If the slice crossed
   //    story midnight (at most one: slices are short), low-morale provinces
   //    may rebel.
   next = restArmies(driftMorale(next, map, elapsed), elapsed);
+  // Armies on a forced march tire, and stop forcing at their route's end.
+  next = tireForcedMarches(next, elapsed, {
+    for (final a in before.armies)
+      if (a.moving) a.id,
+  });
   final midnight = nextMidnight(before.gameTime);
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 

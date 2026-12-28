@@ -218,7 +218,7 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
               style: hint,
             ),
             const SizedBox(height: 8),
-            _moveOrders(marching: group.any((a) => a.moving), stop: false),
+            _moveOrders(group, stop: false),
           ],
         ] else if (item == null)
           Text(
@@ -277,7 +277,7 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
               style: hint,
             ),
           const SizedBox(height: 8),
-          _moveOrders(marching: army.moving, stop: true),
+          _moveOrders([army], stop: true),
         ],
         if (ourArmy) ...[
           const SizedBox(height: 16),
@@ -312,44 +312,69 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
     );
   }
 
-  /// The movement orders of our selected army or group: Move to (on while
-  /// choosing where it goes), and while [marching], Stop (if [stop]: a
-  /// single army) and Add stop.
-  Widget _moveOrders({required bool marching, required bool stop}) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      game.choosingMove
-          ? FilledButton.tonalIcon(
-              onPressed: game.toggleChoosingMove,
-              icon: const Icon(Icons.close),
-              label: const Text('Cancel move'),
-            )
-          : FilledButton.icon(
-              onPressed: game.toggleChoosingMove,
-              icon: const Icon(Icons.near_me),
-              label: const Text('Move to (M)'),
-            ),
-      if (marching && stop)
-        OutlinedButton.icon(
-          onPressed: game.stopSelected,
-          icon: const Icon(Icons.stop),
-          label: const Text('Stop (S)'),
-        ),
-      if (marching)
-        game.addingStop
+  /// The movement orders of our selected army or group ([armies]): Move to
+  /// (on while choosing where it goes), Forced march (on while it is), and
+  /// while marching, Stop (if [stop]: a single army) and Add stop.
+  Widget _moveOrders(List<Army> armies, {required bool stop}) {
+    final marching = armies.any((a) => a.moving);
+    final forced = game.selectedForced;
+    // Too tired to start one: every army at the floor or below.
+    final tired = armies.every((a) => a.morale <= forcedMarchMinMorale);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        game.choosingMove
             ? FilledButton.tonalIcon(
-                onPressed: game.toggleAddingStop,
-                icon: const Icon(Icons.check),
-                label: const Text('Done adding stops'),
+                onPressed: game.toggleChoosingMove,
+                icon: const Icon(Icons.close),
+                label: const Text('Cancel move'),
               )
-            : OutlinedButton.icon(
-                onPressed: game.toggleAddingStop,
-                icon: const Icon(Icons.add_location_alt_outlined),
-                label: const Text('Add stop'),
+            : FilledButton.icon(
+                onPressed: game.toggleChoosingMove,
+                icon: const Icon(Icons.near_me),
+                label: const Text('Move to (M)'),
               ),
-    ],
-  );
+        if (marching && stop)
+          OutlinedButton.icon(
+            onPressed: game.stopSelected,
+            icon: const Icon(Icons.stop),
+            label: const Text('Stop (S)'),
+          ),
+        if (marching)
+          game.addingStop
+              ? FilledButton.tonalIcon(
+                  onPressed: game.toggleAddingStop,
+                  icon: const Icon(Icons.check),
+                  label: const Text('Done adding stops'),
+                )
+              : OutlinedButton.icon(
+                  onPressed: game.toggleAddingStop,
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: const Text('Add stop'),
+                ),
+        Tooltip(
+          message: tired && !forced
+              ? 'Too tired: morale must be above '
+                    '${forcedMarchMinMorale.round()}'
+              : '×$forcedMarchSpeed speed, '
+                    '−${forcedMarchMoralePerDay.round()} morale a day of '
+                    'marching, until the end of the route',
+          child: forced
+              ? FilledButton.tonalIcon(
+                  onPressed: game.toggleForcedMarch,
+                  icon: const Icon(Icons.directions_run),
+                  label: const Text('Forced march: on (F)'),
+                )
+              : OutlinedButton.icon(
+                  onPressed: tired ? null : game.toggleForcedMarch,
+                  icon: const Icon(Icons.directions_run),
+                  label: const Text('Forced march (F)'),
+                ),
+        ),
+      ],
+    );
+  }
 
   /// The battle the selection is in: the selected battle, the selected
   /// army's, or the one in the selected city. Null if none.

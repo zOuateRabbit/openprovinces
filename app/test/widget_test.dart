@@ -491,6 +491,29 @@ void main() {
     expect(find.byTooltip('More'), findsNothing);
   });
 
+  testWidgets('forced march: the button and F turn it on and off', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    final army = game.state.armies.firstWhere((a) => a.ownerId == 'p1');
+    game.clickOn(army: army);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.ensureVisible(find.text('Forced march (F)'));
+    await tester.tap(find.text('Forced march (F)'));
+    await tester.pump();
+    expect(game.selectedArmy!.forcedMarch, isTrue);
+    expect(find.text('Forced march: on (F)'), findsOneWidget);
+    expect(find.textContaining('forced march'), findsOneWidget); // details
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pump();
+    expect(game.selectedArmy!.forcedMarch, isFalse);
+    expect(find.text('Forced march (F)'), findsOneWidget);
+  });
+
   testWidgets('starts paused; keys: Space plays, 2 sets 10×, Escape clears', (
     tester,
   ) async {

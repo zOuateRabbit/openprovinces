@@ -9,7 +9,11 @@ import 'pathfinding.dart';
 /// (placeholder; later read from the era file)
 const unitSpeedsKmPerDay = {'infantry': 25.0};
 
-/// An army marches at the speed of its slowest unit type.
+/// How much faster an army on a forced march goes. (placeholder)
+const forcedMarchSpeed = 1.5;
+
+/// An army marches at the speed of its slowest unit type, times
+/// [forcedMarchSpeed] on a forced march.
 double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
   var slowest = double.infinity;
   army.units.forEach((type, count) {
@@ -18,7 +22,7 @@ double armySpeed(Army army, [Map<String, double> speeds = unitSpeedsKmPerDay]) {
     if (speed == null) throw ArgumentError('Unknown unit type: $type');
     slowest = math.min(slowest, speed);
   });
-  return slowest;
+  return army.forcedMarch ? slowest * forcedMarchSpeed : slowest;
 }
 
 /// The province [army] is heading for: the far end of its last road. For an

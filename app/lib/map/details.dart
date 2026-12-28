@@ -94,7 +94,9 @@ class DetailLines extends StatelessWidget {
           '${formatMenExact(n)} $type', // exact: the army's own count
         if (a.targetMen case final target? when troopCount(a.units) < target)
           'Refills to ${formatMenExact(target)}',
-        'Morale: ${a.morale.round()}',
+        a.forcedMarch
+            ? 'Morale: ${a.morale.round()}, forced march'
+            : 'Morale: ${a.morale.round()}',
         if (a.moving)
           'To ${destinationName(a, map)}${_stopsNote(a)}, '
               'arrives ${formatStoryTime(_arrival(a))}'

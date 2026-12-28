@@ -167,3 +167,18 @@ class ArmyDestroyed extends GameEvent {
   final String ownerId;
   final String armyName;
 }
+
+/// A forced march wore an army out: its morale fell to the floor, and it
+/// marches on at a normal pace.
+class ArmyExhausted extends GameEvent {
+  const ArmyExhausted(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.armyName, {
+    super.roadId,
+  });
+
+  final String ownerId;
+  final String armyName;
+}

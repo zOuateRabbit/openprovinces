@@ -192,6 +192,10 @@ class Army {
   /// passes through one of their cities; null = it doesn't refill.
   final int? targetMen;
 
+  /// Marching faster than normal, at a cost in morale (see forced_march.dart).
+  /// It ends at the route's end, on Stop, or when the army is exhausted.
+  final bool forcedMarch;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -208,6 +212,7 @@ class Army {
     this.stopKm,
     List<Waypoint> waypoints = const [],
     this.targetMen,
+    this.forcedMarch = false,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -225,6 +230,7 @@ class Army {
     List<String>? path,
     bool? moving,
     List<Waypoint>? waypoints,
+    bool? forcedMarch,
   }) => Army(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -239,6 +245,7 @@ class Army {
     stopKm: stopKm,
     waypoints: waypoints ?? this.waypoints,
     targetMen: targetMen,
+    forcedMarch: forcedMarch ?? this.forcedMarch,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -257,6 +264,7 @@ class Army {
     stopKm: km,
     waypoints: waypoints,
     targetMen: targetMen,
+    forcedMarch: forcedMarch,
   );
 
   /// This army with a troop target of [men] (null: it doesn't refill).
@@ -274,6 +282,7 @@ class Army {
     stopKm: stopKm,
     waypoints: waypoints,
     targetMen: men,
+    forcedMarch: forcedMarch,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
@@ -289,6 +298,7 @@ class Army {
     stopKm: stopKm,
     waypoints: waypoints,
     targetMen: targetMen,
+    forcedMarch: forcedMarch,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -306,6 +316,7 @@ class Army {
     stopKm: stopKm,
     waypoints: waypoints,
     targetMen: targetMen,
+    forcedMarch: forcedMarch,
   );
 }
 

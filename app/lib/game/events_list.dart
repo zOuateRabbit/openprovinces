@@ -18,12 +18,15 @@ const eventKindNames = {
 };
 
 /// [e]'s kind: battles (start, days, end), cities (captures, rebellions),
-/// buildings, or armies (broke, surrendered, destroyed).
+/// buildings, or armies (broke, surrendered, destroyed, exhausted).
 EventKind kindOf(GameEvent e) => switch (e) {
   BattleStarted() || BattleDay() || BattleEnded() => EventKind.battles,
   ProvinceCaptured() || ProvinceRebelled() => EventKind.cities,
   BuildingFinished() => EventKind.buildings,
-  ArmyBroke() || ArmySurrendered() || ArmyDestroyed() => EventKind.armies,
+  ArmyBroke() ||
+  ArmySurrendered() ||
+  ArmyDestroyed() ||
+  ArmyExhausted() => EventKind.armies,
 };
 
 /// The players [e] is about: who fought, took, lost, built... (An army's
@@ -43,7 +46,8 @@ Set<String> playersIn(GameEvent e) => switch (e) {
   BuildingFinished(:final ownerId) => {ownerId},
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
-  ArmyDestroyed(:final ownerId) => {ownerId},
+  ArmyDestroyed(:final ownerId) ||
+  ArmyExhausted(:final ownerId) => {ownerId},
 };
 
 /// Which events the list shows: those of [kinds] and about [players];
@@ -209,7 +213,8 @@ String? actorOf(GameEvent e) => switch (e) {
   BuildingFinished(:final ownerId) => ownerId,
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
-  ArmyDestroyed(:final ownerId) => ownerId,
+  ArmyDestroyed(:final ownerId) ||
+  ArmyExhausted(:final ownerId) => ownerId,
 };
 
 /// One line saying what happened, e.g. "Westmark took Southfen from
@@ -266,6 +271,9 @@ String eventText(GameState state, GameMap map, GameEvent e) {
           '(${formatMen(men)} men)',
     ArmyDestroyed(:final ownerId, :final armyName) =>
       "${player(ownerId)}'s $armyName was destroyed $where",
+    ArmyExhausted(:final ownerId, :final armyName) =>
+      "${player(ownerId)}'s $armyName is exhausted $where: "
+          'back to a normal march',
   };
 }
 

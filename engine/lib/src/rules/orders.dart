@@ -171,14 +171,20 @@ Army _pullOut(GameState state, Army army, Army routed) =>
     ? routed.copyWith(morale: max(0.0, routed.morale - pullOutMorale))
     : routed;
 
-/// [state] with army [armyId] halted where it is on its road.
+/// [state] with army [armyId] halted where it is on its road (its forced
+/// march, if any, ends too).
 GameState orderStop(GameState state, String playerId, String armyId) {
   final army = _ownArmy(state, playerId, armyId);
   if (!army.moving) return state;
   return _replace(
     state,
     army
-        .copyWith(moving: false, path: const [], waypoints: const [])
+        .copyWith(
+          moving: false,
+          path: const [],
+          waypoints: const [],
+          forcedMarch: false,
+        )
         .withStop(null),
   );
 }

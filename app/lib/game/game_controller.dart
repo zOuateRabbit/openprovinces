@@ -232,6 +232,32 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Our selected armies: the selected army, or the selected group.
+  List<Army> get _ourSelectedArmies => [
+    for (final a in [?selectedArmy, ...selectedGroup])
+      if (a.ownerId == playerId) a,
+  ];
+
+  /// Whether the selected army, or every army of the selected group, is on
+  /// a forced march.
+  bool get selectedForced {
+    final armies = _ourSelectedArmies;
+    return armies.isNotEmpty && armies.every((a) => a.forcedMarch);
+  }
+
+  /// Puts the selected army (or group) on a forced march, or back to a
+  /// normal one if it already is (key F). Armies too tired to start one
+  /// stay as they are.
+  void toggleForcedMarch() {
+    final armies = _ourSelectedArmies;
+    if (armies.isEmpty) return;
+    final on = !selectedForced;
+    for (final a in armies) {
+      _state = setForcedMarch(_state, playerId, a.id, on);
+    }
+    notifyListeners();
+  }
+
   /// Whether one of our armies, or a group of ours, is selected.
   bool get _oursSelected =>
       selectedArmy?.ownerId == playerId ||

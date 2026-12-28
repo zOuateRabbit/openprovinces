@@ -21,6 +21,8 @@ bool toastWorthy(GameEvent e, String playerId) => switch (e) {
   BuildingFinished(:final ownerId) => ownerId == playerId,
   // An army's end: ours, or one that fought us (two players for now).
   ArmyBroke() || ArmySurrendered() || ArmyDestroyed() => true,
+  // A forced march ending: only our own armies'.
+  ArmyExhausted(:final ownerId) => ownerId == playerId,
 };
 
 /// The player's new events, as small cards at the top of the map: each
