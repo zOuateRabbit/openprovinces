@@ -731,7 +731,20 @@ Not decided: ideas to discuss before building them.
   the enemy, risky if a battle follows. Open: how much faster, the morale
   cost per day, and whether it can break an army.
 - ~~**Faster construction**~~: built, see §5b (Speed up / Finish now).
-
-Also add, more constructions, but more expensive with decreasing yields like farms etc
-- **Attrition**: armies lose **morale** and possibly **troops** when marching through hostile or difficult terrain, or when supply lines are stretched. Open: the rate of attrition, the effect of terrain and weather, and how supply is managed.
-Also, each army should have a target number of troops, when at a city it will resupply from men there
+- **More constructions**: more buildings per city, or more levels of one
+  (a second farm, a third...), each **dearer** and with **decreasing
+  yields**: the second farm adds less than the first. Open: which
+  buildings, the price curve, and the yield curve.
+- **Attrition**: armies lose **morale**, and possibly **troops**, when
+  marching through hostile or difficult terrain, or when supply lines are
+  stretched. Open: the rate of attrition, the effect of terrain and
+  weather, and how supply is managed.
+- **Troop target**: each army has a target number of men. When it stands
+  in one of its owner's cities, it refills from that city's garrison up
+  to the target. Open: how fast it refills, whether it also works in
+  allied cities, and whether new men lower the army's morale or
+  experience.
+- **Battle report**: a better view of a battle, on a **sheet over the
+  map**; a click beside it closes it. It shows each side's **losses per
+  hour**, maybe as a chart. Open: what else it shows (morale, the men
+  left, luck), and whether finished battles can be opened again.
