@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:openprovinces/game/building_status.dart';
 import 'package:openprovinces/map/map_painter.dart';
 
 void main() {
@@ -24,21 +25,35 @@ void main() {
     );
   });
 
-  test('a capital shows its recruitment office', () {
+  test('a capital shows its working office, green', () {
     final icons = cityIcons(state, 'A', playerId: 'p1');
     expect([for (final i in icons) i.icon], [Icons.badge]);
-    expect(icons.single.damaged, isFalse);
+    expect(icons.single.color, statusColors[BuildingStatus.built]);
+    expect(icons.single.progress, isNull);
   });
 
-  test('a construction shows a hammer after the buildings', () {
+  test('the building being built: orange, with its progress', () {
     final next = orderBuild(state, 'p1', 'A', Building.farm);
+    final farm = cityIcons(next, 'A', playerId: 'p1').last;
+    expect(farm.icon, Icons.agriculture);
+    expect(farm.color, statusColors[BuildingStatus.building]);
+    expect(farm.progress, 0);
+  });
+
+  test('queued or missing buildings are not on the map', () {
+    final both = orderBuild(
+      orderBuild(state, 'p1', 'A', Building.farm),
+      'p1',
+      'A',
+      Building.market,
+    );
     expect(
-      [for (final i in cityIcons(next, 'A', playerId: 'p1')) i.icon],
-      [Icons.badge, Icons.construction],
+      [for (final i in cityIcons(both, 'A')) i.icon],
+      [Icons.badge, Icons.agriculture],
     );
   });
 
-  test('a captured city shows a damaged office', () {
+  test('a captured city shows a damaged office, grey', () {
     final taken = state.copyWith(
       provinces: {
         ...state.provinces,
@@ -51,6 +66,6 @@ void main() {
     );
     final office = cityIcons(taken, 'A').first;
     expect(office.icon, Icons.badge);
-    expect(office.damaged, isTrue);
+    expect(office.color, statusColors[BuildingStatus.damaged]);
   });
 }

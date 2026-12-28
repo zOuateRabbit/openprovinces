@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:engine/engine.dart'
-    show Building, Point, Resource, buildProblem;
+    show Building, Point, Resource;
 import 'package:material_ui/material_ui.dart'
     show
         Brightness,
@@ -68,9 +68,14 @@ void main() {
     );
     expect(find.text('Stop (S)'), findsNothing);
 
-    // 2. Eastholm: it marches, and Stop appears.
+    // 2. Eastholm: it marches, and is deselected; selected again, Stop
+    //    appears.
     final eastholm = game.map.province('E').city;
     await tester.tapAt(topLeft + layout.toScreen(eastholm));
+    await tester.pump();
+    expect(game.state.armies[0].moving, isTrue);
+    expect(find.text('Owner: Westmark'), findsNothing); // deselected
+    game.clickOn(army: game.state.armies[0]);
     await tester.pump();
     expect(find.text('Stop (S)'), findsOneWidget);
 
@@ -91,10 +96,13 @@ void main() {
     await tester.pump();
     final money = game.state.stockOf('p1', Resource.money);
 
-    final row = find.widgetWithText(ListTile, 'Recruitment office');
-    final build = find.descendant(of: row, matching: find.text('Build'));
-    await tester.ensureVisible(build);
-    await tester.tap(build);
+    // Its icon (hover: its name), then Build.
+    final office = find.byTooltip('Recruitment office');
+    await tester.ensureVisible(office);
+    await tester.tap(office);
+    await tester.pump();
+    expect(find.text('Recruitment office: not built'), findsOneWidget);
+    await tester.tap(find.text('Build'));
     await tester.pump();
 
     expect(game.state.stockOf('p1', Resource.money), money - 5000);
@@ -102,11 +110,18 @@ void main() {
       find.text('Building: Recruitment office, ready in 1d 0h'),
       findsOneWidget,
     );
-    // Busy now: the other buttons are disabled.
-    expect(
-      buildProblem(game.state, 'p1', 'B', Building.farm),
-      'Already building',
-    );
+    expect(find.text('0 %, 1d 0h left'), findsOneWidget); // its progress
+
+    // Busy now: a farm is queued, not paid yet.
+    final farm = find.byTooltip('Farm');
+    await tester.ensureVisible(farm);
+    await tester.tap(farm);
+    await tester.pump();
+    await tester.tap(find.text('Queue: build'));
+    await tester.pump();
+    expect(game.state.provinces['B']!.queue, [Building.farm]);
+    expect(game.state.stockOf('p1', Resource.money), money - 5000);
+    expect(find.text('1. Farm'), findsOneWidget); // in the queue list
   });
 
   group('dragging an army', () {
@@ -144,7 +159,7 @@ void main() {
       expect(army.moving, isTrue);
       expect(army.path, ['r7']);
       expect(army.stopKm, closeTo(25, 1));
-      expect(game.selectedArmy?.id, 'army-1'); // selected by the drop
+      expect(game.selectedArmy, isNull); // the order done: deselected
     });
 
     testWidgets('a group box dropped on a city: they all march', (
@@ -172,7 +187,7 @@ void main() {
       await tester.pump();
 
       expect(game.state.armies.where((a) => a.moving), hasLength(2));
-      expect(game.selectedGroup, hasLength(2));
+      expect(game.selectedGroup, isEmpty); // the order done: deselected
     });
 
     testWidgets('dropped on nothing: no order', (tester) async {

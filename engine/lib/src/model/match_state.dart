@@ -48,6 +48,10 @@ class ProvinceState {
   /// What the city is building now, or null: one thing at a time.
   final Construction? construction;
 
+  /// What waits to be built after [construction], in order: each starts,
+  /// and is paid, when the one before is done and the stock can pay it.
+  final List<Building> queue;
+
   /// Whether its owner paused its recruitment (at its recruitment office).
   final bool recruitmentPaused;
 
@@ -70,8 +74,10 @@ class ProvinceState {
     Set<Building> buildings = const {},
     Set<Building> damaged = const {},
     this.construction,
+    List<Building> queue = const [],
     this.recruitmentPaused = false,
-  }) : garrison = Map.unmodifiable(garrison),
+  }) : queue = List.unmodifiable(queue),
+       garrison = Map.unmodifiable(garrison),
        buildings = Set.unmodifiable(buildings),
        damaged = Set.unmodifiable(damaged);
 
@@ -84,6 +90,7 @@ class ProvinceState {
     Map<String, int>? garrison,
     Set<Building>? buildings,
     Set<Building>? damaged,
+    List<Building>? queue,
     bool? recruitmentPaused,
   }) => ProvinceState(
     ownerId: ownerId,
@@ -95,6 +102,7 @@ class ProvinceState {
     buildings: buildings ?? this.buildings,
     damaged: damaged ?? this.damaged,
     construction: construction,
+    queue: queue ?? this.queue,
     recruitmentPaused: recruitmentPaused ?? this.recruitmentPaused,
   );
 
@@ -109,11 +117,12 @@ class ProvinceState {
     buildings: buildings,
     damaged: damaged,
     construction: construction,
+    queue: queue,
     recruitmentPaused: recruitmentPaused,
   );
 
   /// The city as a new owner gets it: every building damaged, the
-  /// construction in progress lost, recruitment not paused, no garrison
+  /// construction in progress and the queue lost, recruitment not paused, no garrison
   /// or recruits; the rest is set by the caller.
   ProvinceState takenBy({
     required String? ownerId,

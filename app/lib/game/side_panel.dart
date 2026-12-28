@@ -200,7 +200,11 @@ class _SidePanelState extends State<SidePanel>
         ],
         if (province != null && _isOurs(province.id)) ...[
           const SizedBox(height: 16),
-          CityOrders(game: game, provinceId: province.id),
+          CityOrders(
+            key: ValueKey('orders-${province.id}'), // a new city: anew
+            game: game,
+            provinceId: province.id,
+          ),
         ],
         if (ourArmy) ...[
           const SizedBox(height: 16),

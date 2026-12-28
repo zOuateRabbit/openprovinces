@@ -234,7 +234,13 @@ GameState _build(GameState state, GameMap map, String playerId) {
   ];
   var next = state;
   for (final (id, building) in wishes) {
-    if (buildProblem(next, playerId, id, building) == null) {
+    // Only what starts at once: a free city, and the stock pays it now
+    // (bots queue nothing).
+    final city = next.provinces[id]!;
+    if (city.construction == null &&
+        city.queue.isEmpty &&
+        canPay(next, playerId, costOf(next, id, building)) &&
+        buildProblem(next, playerId, id, building) == null) {
       next = orderBuild(next, playerId, id, building);
     }
   }

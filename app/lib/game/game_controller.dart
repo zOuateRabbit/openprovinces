@@ -174,13 +174,32 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Builds (or repairs) [building] in the selected city, paid now.
-  /// Nothing happens if it can't be (see buildProblem).
+  /// Orders [building] (or its repair) in the selected city: started and
+  /// paid now if it can be, else queued (see orderBuild). Nothing happens
+  /// if it can't be ordered (see buildProblem).
   void buildInSelected(Building building) {
     final province = selectedProvince;
     if (province == null) return;
     if (buildProblem(_state, playerId, province.id, building) != null) return;
     _state = orderBuild(_state, playerId, province.id, building);
+    notifyListeners();
+  }
+
+  /// Takes the [index]th building out of the selected city's queue.
+  void cancelQueuedInSelected(int index) {
+    final province = selectedProvince;
+    if (province == null) return;
+    _state = cancelQueued(_state, playerId, province.id, index);
+    notifyListeners();
+  }
+
+  /// Pays for the selected city's construction to go faster (see
+  /// orderRush). Nothing happens if it can't (see rushProblem).
+  void rushSelected(Rush rush) {
+    final province = selectedProvince;
+    if (province == null) return;
+    if (rushProblem(_state, playerId, province.id, rush) != null) return;
+    _state = orderRush(_state, playerId, province.id, rush);
     notifyListeners();
   }
 
@@ -205,12 +224,13 @@ class GameController extends ChangeNotifier {
   void clickOn({Army? army, MapProvince? province, Road? road, double? km}) {
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
     // A city or a road spot while one of our groups is selected: they all
-    // march there, and stay selected.
+    // march there, and the order done, nothing stays selected.
     final group = selectedGroup;
     if (army == null && group.isNotEmpty && group.first.ownerId == playerId) {
       final next = _ordered(group, province: province, road: road, km: km);
       if (next != null) {
         _state = next;
+        _selectedGroupIds = const [];
         notifyListeners();
         return;
       }
@@ -222,12 +242,14 @@ class GameController extends ChangeNotifier {
       _selectedProvinceId = null;
       _selectedBattleId = null;
     } else if (province != null && mine != null) {
-      // A city while one of our armies is selected: march there at once.
-      // The army stays selected, so it can be redirected.
+      // A city while one of our armies is selected: march there at once,
+      // and the order done, it is deselected (click it to redirect it).
       _state = orderMove(_state, map, playerId, mine.id, province.id);
+      _selectedArmyId = null;
     } else if (road != null && km != null && mine != null) {
-      // A spot on a road: march there and stop, still selected.
+      // A spot on a road: march there and stop; deselected too.
       _state = orderMoveTo(_state, map, playerId, mine.id, road.id, km);
+      _selectedArmyId = null;
     } else if (province != null) {
       _selectedArmyId = null;
       _selectedProvinceId = province.id;
@@ -259,8 +281,8 @@ class GameController extends ChangeNotifier {
   }
 
   /// Dragged [armies] (one, or a group box's) dropped on [province], or on
-  /// [road] at [km]: each sent there by its own fastest route, and selected.
-  /// Nothing happens if that gives no order.
+  /// [road] at [km]: each sent there by its own fastest route; the order
+  /// done, nothing stays selected. Nothing happens if that gives no order.
   void dropArmies(
     List<Army> armies, {
     MapProvince? province,
@@ -270,9 +292,8 @@ class GameController extends ChangeNotifier {
     final next = _ordered(armies, province: province, road: road, km: km);
     if (next == null) return;
     _state = next;
-    final single = armies.length == 1;
-    _selectedArmyId = single ? armies.single.id : null;
-    _selectedGroupIds = single ? const [] : [for (final a in armies) a.id];
+    _selectedArmyId = null;
+    _selectedGroupIds = const [];
     _selectedProvinceId = null;
     _selectedBattleId = null;
     notifyListeners();

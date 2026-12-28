@@ -47,26 +47,103 @@ void main() {
       expect(c.repair, isFalse);
     });
 
-    test('why not: not yours, busy, built, too poor', () {
+    test('why not: not yours, built, ordered already', () {
       final state = orderBuild(game(), 'p1', 'B', Building.fortress);
       expect(
         buildProblem(state, 'p1', 'E', Building.farm),
         'Not your province',
       );
-      expect(buildProblem(state, 'p1', 'B', Building.farm), 'Already building');
       expect(
         buildProblem(state, 'p1', 'A', Building.recruitmentOffice),
         'Already built',
       );
-      // 8.8k materials left, a market needs 10k.
       expect(
-        buildProblem(state, 'p1', 'A', Building.market),
-        'Not enough materials',
+        buildProblem(state, 'p1', 'B', Building.fortress),
+        'Already ordered',
       );
       expect(
-        () => orderBuild(state, 'p1', 'A', Building.market),
+        () => orderBuild(state, 'p1', 'B', Building.fortress),
         throwsStateError,
       );
+      // Busy, or too poor, is no reason: it is queued.
+      expect(buildProblem(state, 'p1', 'B', Building.farm), isNull);
+    });
+  });
+
+  group('queue', () {
+    test('a busy city queues the order, unpaid until it starts', () {
+      final first = orderBuild(game(), 'p1', 'B', Building.fortress);
+      final money = first.stockOf('p1', Resource.money);
+      final both = orderBuild(first, 'p1', 'B', Building.farm);
+      expect(both.provinces['B']!.queue, [Building.farm]);
+      expect(both.stockOf('p1', Resource.money), money); // not paid yet
+      expect(buildProblem(both, 'p1', 'B', Building.farm), 'Already ordered');
+    });
+
+    test('the next one starts, and is paid, when the first is done', () {
+      final both = orderBuild(
+        orderBuild(game(), 'p1', 'B', Building.fortress),
+        'p1',
+        'B',
+        Building.farm,
+      );
+      final done = advance(both, map, const Duration(days: 2));
+      final b = done.provinces['B']!;
+      expect(b.works(Building.fortress), isTrue);
+      expect(b.construction?.building, Building.farm);
+      expect(b.queue, isEmpty);
+    });
+
+    test('too poor: it waits for money, then starts', () {
+      final poor = game().copyWith(
+        stocks: {
+          ...game().stocks,
+          'p1': {
+            Resource.money: 0,
+            Resource.food: 50000,
+            Resource.materials: 0,
+          },
+        },
+      );
+      final waiting = orderBuild(poor, 'p1', 'B', Building.recruitmentOffice);
+      expect(waiting.provinces['B']!.construction, isNull);
+      expect(waitsForMoney(waiting, 'B'), isTrue);
+      // 5k money and 5k materials: about half a day of Westmark's output.
+      final later = advance(waiting, map, const Duration(days: 1));
+      expect(
+        later.provinces['B']!.construction?.building,
+        Building.recruitmentOffice,
+      );
+      expect(waitsForMoney(later, 'B'), isFalse);
+    });
+
+    test('cancel: out of the queue, nothing paid back', () {
+      final both = orderBuild(
+        orderBuild(game(), 'p1', 'B', Building.fortress),
+        'p1',
+        'B',
+        Building.farm,
+      );
+      final money = both.stockOf('p1', Resource.money);
+      final cancelled = cancelQueued(both, 'p1', 'B', 0);
+      expect(cancelled.provinces['B']!.queue, isEmpty);
+      expect(cancelled.stockOf('p1', Resource.money), money);
+    });
+
+    test('a capture loses the queue', () {
+      final both = orderBuild(
+        orderBuild(game(), 'p1', 'B', Building.fortress),
+        'p1',
+        'B',
+        Building.farm,
+      );
+      final taken = both.provinces['B']!.takenBy(
+        ownerId: 'p2',
+        previousOwnerId: 'p1',
+        morale: 40,
+      );
+      expect(taken.queue, isEmpty);
+      expect(taken.construction, isNull);
     });
   });
 
@@ -144,6 +221,66 @@ void main() {
       // Westmark: 10k garrison + 10k army, × 1.5.
       final state = fortified(game(), 'A');
       expect(defenceOf(state, map, 'A', 'p2'), closeTo(30000, 1e-6));
+    });
+  });
+
+  group('rush', () {
+    /// B building a fortress (2 days, 5k money), a day in: half done.
+    GameState halfway() => advance(
+      orderBuild(game(), 'p1', 'B', Building.fortress),
+      map,
+      const Duration(days: 1),
+    );
+
+    test('progress: 0 at the order, 0.5 halfway, null when idle', () {
+      final ordered = orderBuild(game(), 'p1', 'B', Building.fortress);
+      expect(constructionProgress(ordered, 'B'), 0);
+      expect(constructionProgress(halfway(), 'B'), closeTo(0.5, 1e-9));
+      expect(constructionProgress(game(), 'B'), isNull);
+    });
+
+    test('the price: 2 × money × the share of time cut', () {
+      final state = halfway();
+      // 2 × 5k × 0.5 left = 5k to finish; half of that to speed up.
+      expect(rushCost(state, 'B', Rush.finish), closeTo(5000, 1e-6));
+      expect(rushCost(state, 'B', Rush.speedUp), closeTo(2500, 1e-6));
+    });
+
+    test('speed up: pays, and halves the time left', () {
+      final state = halfway();
+      final money = state.stockOf('p1', Resource.money);
+      final next = orderRush(state, 'p1', 'B', Rush.speedUp);
+      expect(next.stockOf('p1', Resource.money), closeTo(money - 2500, 1e-6));
+      expect(
+        next.provinces['B']!.construction!.readyAt,
+        state.gameTime.add(const Duration(hours: 12)),
+      );
+      expect(constructionProgress(next, 'B'), closeTo(0.75, 1e-9));
+    });
+
+    test('finish now: built at once, with its event', () {
+      final state = halfway();
+      final next = orderRush(state, 'p1', 'B', Rush.finish);
+      final b = next.provinces['B']!;
+      expect(b.construction, isNull);
+      expect(b.works(Building.fortress), isTrue);
+      final e = next.events.last as BuildingFinished;
+      expect(e.building, Building.fortress);
+      expect(e.time, state.gameTime);
+    });
+
+    test('why not: not yours, not building, too poor', () {
+      final state = halfway();
+      expect(rushProblem(state, 'p2', 'B', Rush.finish), 'Not your province');
+      expect(rushProblem(state, 'p1', 'A', Rush.finish), 'Not building');
+      final poor = state.copyWith(
+        stocks: {
+          ...state.stocks,
+          'p1': {...state.stocks['p1']!, Resource.money: 100},
+        },
+      );
+      expect(rushProblem(poor, 'p1', 'B', Rush.finish), 'Not enough money');
+      expect(() => orderRush(poor, 'p1', 'B', Rush.finish), throwsStateError);
     });
   });
 }

@@ -121,7 +121,9 @@ be balanced by playtesting.
   clicking a city or a road spot while it is selected, sends every army in
   it there, each by its own fastest route (each army leaving a battle pays
   the pull-out cost). The note shows the slowest army's time ("3 armies ·
-  To Eastholm · 2d 4h"); the group stays selected.
+  To Eastholm · 2d 4h").
+- **After an order** (a click or a drop), nothing stays selected: click
+  the army again to redirect or stop it.
 - **Multi-province orders**: when the player picks a far destination, the
   engine computes the **fastest path** on the graph (travel time = road
   length / quality, Dijkstra's algorithm) and stores the **roads** still to
@@ -200,10 +202,20 @@ economy (see Open questions).
 
 ### Buildings
 
-- Paid from the national stock (money and materials) when ordered, built
-  in a city that belongs to the player. **One level** each for now.
+- Paid from the national stock (money and materials) when its
+  construction **starts**, built in a city that belongs to the player.
+  **One level** each for now.
 - **Building takes story time**, and a city builds **one thing at a time**;
-  the panel shows the countdown.
+  the panel shows the countdown and a progress bar.
+- **Queue**: ordering while the city is busy (or the stock is short) puts
+  the order in the city's queue, any length; the next starts, and is
+  paid, when the one before is done and the stock can pay it ("waiting
+  for money" until then). A waiting order can be cancelled (nothing was
+  paid). A capture loses the queue.
+- **Faster construction**: "Speed up" halves the time left, "Finish now"
+  ends it at once (with its event). Price, in money only: 2 × the
+  building's money cost × the share of its whole time cut *(placeholder)*;
+  so Speed up costs half of Finish now at that moment. Bots don't use it.
 - The first buildings (cost in money / materials, time) *(placeholders)*:
   - **Recruitment office** (5k / 5k, 1 day): a city **recruits only with
     one**, and its owner can **pause** its recruitment there (recruits eat
@@ -216,7 +228,7 @@ economy (see Open questions).
 - When a city is **captured** (or rebels), its buildings are **damaged**:
   they give nothing until the new owner **pays a repair** (half the cost,
   half the time, in the city's one construction slot). A construction in
-  progress is lost, with what was paid.
+  progress is lost, with what was paid, and the queue too.
 - Event when one is done: "Westmark built a fortress in Northwood",
   "Westmark repaired the barracks in Northwood".
 - Built so far (engine): the rules (`rules/buildings.dart`: `orderBuild`,
@@ -224,12 +236,19 @@ economy (see Open questions).
   every building's effect, and `setRecruitmentPaused`. A captured city
   doesn't recruit until its office is repaired.
 - **City panel** (one of your cities selected): a Recruitment switch (with
-  an office), and a BUILD list of every building not working, each with
-  its cost and time ("5k money · 20k materials · 2d") and a Build (or
-  Repair) button, disabled with the reason as tooltip. The details show
-  "Buildings: Recruitment office, Fortress (damaged)" and "Building: Farm,
-  ready in 1d 4h".
-- Bots build too (see §9, Bots).
+  an office), then the five buildings as round icons: **green** built,
+  **orange** being built (a ring shows its progress) or queued (outlined),
+  **grey** damaged, **red** not built. Hover: its name; click: its
+  details below: cost and time with Build / Repair (or "Queue: build"
+  when busy; disabled with the reason as tooltip), or the progress bar
+  with Speed up / Finish now, or Cancel for a queued one. Then the QUEUE.
+  The details show "Buildings: Recruitment office, Fortress (damaged)" and
+  "Building: Farm, ready in 1d 4h".
+- **Map**: by each city, its built (green), damaged (grey) and building
+  (orange, with a progress ring) icons; queued and missing ones only in
+  the panel.
+- Bots build too (see §9, Bots), only what starts at once: they queue
+  nothing.
 - *Later*: **ports** (with sea movement) and **industry** (to build
   cannons, tanks and other unit types), levels.
 
@@ -478,9 +497,9 @@ side panel becomes a bottom sheet):
   for what is already selected). A hovered army's **route** is drawn like
   the selected one's, but lighter. **Click** it: it becomes the selection.
   (Phones: no hover, a tap selects.)
-- **City icons**, in a row left of the circle: its buildings (greyed with
-  a red border when damaged), an amber hammer while building, and an
-  orange warning on our cities that may rebel.
+- **City icons**, in a row left of the circle: its buildings (see §5b,
+  Buildings: green, grey, orange with a progress ring), and an orange
+  warning on our cities that may rebel.
 - **Side panel**, in three tabs: **Selected** (the selection and its
   orders), **Armies (n)** and **Events**. Selecting anything, on the map
   or from a list, shows the first tab.
@@ -504,8 +523,8 @@ side panel becomes a bottom sheet):
 Orders:
 
 - **Move**: select an army, tap a destination: it leaves **at once**, no
-  confirmation, along the shortest path. Selecting a moving army and tapping
-  elsewhere reroutes it from where it is.
+  confirmation, along the shortest path, and is deselected. Selecting a
+  moving army again and tapping elsewhere reroutes it from where it is.
 - **Stop**: halts a moving army where it is on the road.
 - **Split**: choose how many troops, then a destination.
 

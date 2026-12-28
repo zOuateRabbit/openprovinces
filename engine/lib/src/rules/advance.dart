@@ -80,10 +80,11 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 
   // 5. Constructions due are finished. Every owned province recruits, and
-  //    produces for its owner's stock; then the armies eat from it.
+  //    produces for its owner's stock; then the armies eat from it, and
+  //    free cities start their next queued building if it can be paid.
   next = finishConstructions(next);
   next = produce(recruit(next, map, elapsed), map, elapsed);
-  return feedArmies(next, elapsed);
+  return startQueued(feedArmies(next, elapsed));
 }
 
 /// [state] with [before] (the army as it was before marching) stopped in

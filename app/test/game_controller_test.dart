@@ -84,7 +84,7 @@ void main() {
   });
 
   group('clickOn', () {
-    testWidgets('own army, then a city: it marches there, still selected', (
+    testWidgets('own army, then a city: it marches there, deselected', (
       tester,
     ) async {
       final game = await newController(tester);
@@ -92,8 +92,11 @@ void main() {
       expect(game.selectedArmy?.id, 'army-1');
 
       game.clickOn(province: map.province('E'));
-      expect(game.selectedArmy?.roadId, 'r2');
-      expect(game.selectedArmy?.moving, isTrue);
+      final army = game.state.armies[0];
+      expect(army.roadId, 'r2');
+      expect(army.moving, isTrue);
+      expect(game.selectedArmy, isNull);
+      expect(game.selectedProvince, isNull); // not the city either
     });
 
     testWidgets('own army, then a road spot: it marches there to stop', (
@@ -102,7 +105,8 @@ void main() {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]); // Westmark's army
       game.clickOn(road: map.road('r7'), km: 10);
-      final army = game.selectedArmy!; // still selected
+      expect(game.selectedArmy, isNull); // deselected
+      final army = game.state.armies[0];
       expect(army.moving, isTrue);
       expect(army.path, ['r7']);
       expect(army.stopKm, 10);
@@ -173,7 +177,7 @@ void main() {
       expect(game.selectedGroup, isEmpty);
     });
 
-    testWidgets('our group, then a city: they all march, still selected', (
+    testWidgets('our group, then a city: they all march, deselected', (
       tester,
     ) async {
       final game = await twoInWestmark(tester);
@@ -181,8 +185,8 @@ void main() {
         game.state.armies.where((a) => a.ownerId == 'p1').toList(),
       );
       game.clickOn(province: map.province('C'));
-      expect(game.selectedGroup, hasLength(2));
-      for (final a in game.selectedGroup) {
+      expect(game.selectedGroup, isEmpty);
+      for (final a in game.state.armies.where((a) => a.ownerId == 'p1')) {
         expect(a.roadId, 'r2');
         expect(a.moving, isTrue);
       }
@@ -196,7 +200,13 @@ void main() {
         game.state.armies.where((a) => a.ownerId == 'p1').toList(),
       );
       game.clickOn(road: map.road('r7'), km: 10);
-      expect([for (final a in game.selectedGroup) a.stopKm], [10, 10]);
+      expect(
+        [
+          for (final a in game.state.armies)
+            if (a.ownerId == 'p1') a.stopKm,
+        ],
+        [10, 10],
+      );
     });
   });
 
@@ -229,14 +239,14 @@ void main() {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]);
       game.clickOnBattle(roadBattle());
-      final army = game.selectedArmy!;
+      final army = game.state.armies[0];
       expect(army.path, ['r7']);
       expect(army.stopKm, 25);
     });
   });
 
   group('dropArmies', () {
-    testWidgets('a group dropped: each sent there, the group selected', (
+    testWidgets('a group dropped: each sent there, nothing selected', (
       tester,
     ) async {
       final game = await newController(tester);
@@ -244,7 +254,8 @@ void main() {
       game.raiseArmyFromSelected(4000); // army-3, with army-1 in Westmark
       final ours = game.state.armies.where((a) => a.ownerId == 'p1').toList();
       game.dropArmies(ours, province: map.province('C'));
-      expect([for (final a in game.selectedGroup) a.id], ['army-1', 'army-3']);
+      expect(game.selectedGroup, isEmpty);
+      expect(game.selectedArmy, isNull);
       expect(game.state.armies.where((a) => a.moving), hasLength(2));
     });
 
@@ -316,6 +327,7 @@ void main() {
       game.clickOn(province: map.province('E'));
       await frames(tester, 5, const Duration(milliseconds: 100));
 
+      game.clickOn(army: game.state.armies[0]); // deselected by the order
       game.stopSelected();
       expect(game.selectedArmy?.moving, isFalse);
       expect(game.selectedArmy?.roadId, 'r2'); // stopped on the road

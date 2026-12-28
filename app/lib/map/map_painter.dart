@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:engine/engine.dart';
 import 'package:flutter/foundation.dart' show setEquals; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
+import '../game/building_status.dart';
 import 'army_labels.dart';
 import 'details.dart' show formatMen;
 import 'map_layout.dart';
@@ -178,7 +181,7 @@ class MapPainter extends CustomPainter {
           Offset(right - _iconBox * s / 2, center.dy + 0.6 * radius),
           s,
         );
-        right -= (_iconBox + 1) * s;
+        right -= (_iconBox + 3) * s; // room for a progress ring
       }
     }
 
@@ -303,20 +306,23 @@ class MapPainter extends CustomPainter {
   /// A city icon's box, in pixels at zoom 1.
   static const _iconBox = 11.0;
 
-  /// [icon] on a small white rounded square centred on [c].
+  /// [icon]: a white glyph on a disc of its colour centred on [c]; while
+  /// being built, a ring around it fills with its progress.
   void _drawIcon(Canvas canvas, CityIcon icon, Offset c, double s) {
-    final box = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: c, width: _iconBox * s, height: _iconBox * s),
-      Radius.circular(2 * s),
-    );
-    canvas.drawRRect(box, Paint()..color = _paper);
-    if (icon.damaged) {
-      canvas.drawRRect(
-        box,
-        Paint()
-          ..color = Colors.red.shade700
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1 * s,
+    final r = _iconBox * s / 2;
+    canvas.drawCircle(c, r, Paint()..color = icon.color);
+    if (icon.progress case final done?) {
+      final ring = Rect.fromCircle(center: c, radius: r + 1.5 * s);
+      final stroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 * s;
+      canvas.drawArc(ring, 0, 2 * math.pi, false, stroke..color = _paper);
+      canvas.drawArc(
+        ring,
+        -math.pi / 2, // from the top, clockwise
+        2 * math.pi * done,
+        false,
+        stroke..color = icon.color,
       );
     }
     final glyph = TextPainter(
@@ -325,8 +331,8 @@ class MapPainter extends CustomPainter {
         style: TextStyle(
           fontFamily: icon.icon.fontFamily,
           package: icon.icon.fontPackage,
-          fontSize: (_iconBox - 2) * s,
-          color: icon.color ?? _ink,
+          fontSize: (_iconBox - 3) * s,
+          color: Colors.white,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -465,24 +471,14 @@ class MapPainter extends CustomPainter {
       oldDelegate.dark != dark;
 }
 
-/// One small icon by a city: what it shows, in which colour (null: the
-/// map's ink, black or white with the theme), and whether
-/// it is a damaged building.
-typedef CityIcon = ({IconData icon, Color? color, bool damaged});
-
-/// The icon for each building.
-const buildingIcons = {
-  Building.recruitmentOffice: Icons.badge,
-  Building.barracks: Icons.cabin,
-  Building.fortress: Icons.castle,
-  Building.farm: Icons.agriculture,
-  Building.market: Icons.storefront,
-};
+/// One small icon by a city: what it shows, on which colour, and for the
+/// building being built its progress (0 to 1; null: none).
+typedef CityIcon = ({IconData icon, Color color, double? progress});
 
 /// The icons drawn by [provinceId]'s city, left to right: its buildings
-/// (grey and marked when damaged), an amber hammer while something is
-/// built or repaired, and an orange warning if it may rebel against
-/// [playerId].
+/// (green working, grey damaged, orange with a ring while being built or
+/// repaired; queued or missing ones are left to the panel), and an orange
+/// warning if it may rebel against [playerId].
 List<CityIcon> cityIcons(
   GameState state,
   String provinceId, {
@@ -491,18 +487,21 @@ List<CityIcon> cityIcons(
   final p = state.provinces[provinceId]!;
   return [
     for (final b in Building.values)
-      if (p.buildings.contains(b))
+      if (buildingStatus(state, provinceId, b) case final status
+          when status == BuildingStatus.built ||
+              status == BuildingStatus.damaged ||
+              status == BuildingStatus.building)
         (
           icon: buildingIcons[b]!,
-          color: p.damaged.contains(b) ? Colors.grey : null, // null: ink
-          damaged: p.damaged.contains(b),
+          color: statusColors[status]!,
+          progress: status == BuildingStatus.building
+              ? constructionProgress(state, provinceId)
+              : null,
         ),
-    if (p.construction != null)
-      (icon: Icons.construction, color: Colors.amber.shade800, damaged: false),
     if (playerId != null &&
         p.ownerId == playerId &&
         rebelChance(state, provinceId) > 0)
-      (icon: Icons.warning, color: Colors.deepOrange, damaged: false),
+      (icon: Icons.warning, color: Colors.deepOrange, progress: null),
   ];
 }
 
