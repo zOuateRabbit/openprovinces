@@ -515,9 +515,14 @@ side panel becomes a bottom sheet):
   clear the selection, Home whole map, P hide/show the panel.
 - **Hiding the panel**: a button at the top right of the map (or P)
   slides the side panel shut, giving the map the whole width; it keeps
-  its tab and sliders for when it comes back. Not kept between runs.
+  its tab and sliders for when it comes back. Kept between runs.
+- **Start**: the game opens **paused**; Space (or the button) plays.
+- The **Selected** tab shows only while something is selected; with
+  nothing selected the panel has just Armies and Events.
+- Army boxes keep **wholly on screen**: a spot cut by the map's edge is
+  not free.
 - **Theme**: an olive seed colour; light, dark or as the system, with the
-  AppBar button, kept between runs (shared_preferences).
+  AppBar button, kept between runs (shared_preferences, settings.dart).
 - **Refresh**: the map moves every frame; the panel, stocks and clock
   refresh once a real second (at once on actions), the stocks counting
   smoothly between.
@@ -704,3 +709,5 @@ Not decided: ideas to discuss before building them.
   the enemy, risky if a battle follows. Open: how much faster, the morale
   cost per day, and whether it can break an army.
 - ~~**Faster construction**~~: built, see §5b (Speed up / Finish now).
+
+Also add, more constructions, but more expensive with decreasing yields like farms etc

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
-import 'package:openprovinces/main.dart';
+import 'package:openprovinces/settings.dart';
 
 void main() {
   test('a saved theme mode is read back by its name', () {

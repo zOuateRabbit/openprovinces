@@ -182,4 +182,14 @@ void main() {
       );
     },
   );
+
+  test('a box near the edge of the view stays wholly on it', () {
+    // Panned so Westmark's city is 6 px from the top of the view: a box
+    // above it would be cut.
+    final base = MapLayout(map, size).toScreen(map.province('A').city);
+    final layout = MapLayout(map, size, pan: Offset(0, 6 - base.dy));
+    final labels = placeLabels(layout, withArmies([army('a', 'p1', 'A')]));
+    expect(layout.shows(labels.single.box), isTrue);
+    expect(labels.single.box.top, greaterThanOrEqualTo(0));
+  });
 }

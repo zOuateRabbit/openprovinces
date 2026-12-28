@@ -148,7 +148,8 @@ List<ArmyLabel> placeLabels(
     });
 
   // 3. Each box takes its last slot if still free, else the first free
-  //    one; if none is free, its last slot (or the first) anyway.
+  //    one; if none is free, its last slot (or the first) anyway. Free:
+  //    covering nothing, and wholly on screen (not cut by the map's edge).
   final taken = obstacles(layout, state);
   final slots = <String, int>{};
   final labels = <ArmyLabel>[];
@@ -162,7 +163,7 @@ List<ArmyLabel> placeLabels(
 
     final previous = memory?._slots[g.key];
     final slot = [?previous, for (var k = 0; k < _slotCount; k++) k].firstWhere(
-      (k) => !taken.any((o) => o.hits(boxIn(k))),
+      (k) => layout.shows(boxIn(k)) && !taken.any((o) => o.hits(boxIn(k))),
       orElse: () => previous ?? 0,
     );
     final box = boxIn(slot);

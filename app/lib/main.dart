@@ -1,32 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'map/map_screen.dart';
+import 'settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized(); // plugins need it before runApp
-  // The theme chosen last time, saved again at each change.
-  final settings = SharedPreferencesAsync();
-  themeMode.value = themeModeNamed(await settings.getString(_themeKey));
-  themeMode.addListener(
-    () => settings.setString(_themeKey, themeMode.value.name),
-  );
+  await loadSettings(); // theme and panel as last time
   runApp(const OpenProvincesApp());
 }
-
-/// Light, dark, or as the system is: chosen with the AppBar's button, and
-/// kept between runs (see main).
-final themeMode = ValueNotifier(ThemeMode.system);
-
-/// Where the theme choice is saved.
-const _themeKey = 'themeMode';
-
-/// The theme mode saved as [name] ("light", "dark", "system"); as the
-/// system if none or unknown.
-ThemeMode themeModeNamed(String? name) => ThemeMode.values.firstWhere(
-  (m) => m.name == name,
-  orElse: () => ThemeMode.system,
-);
 
 /// The colour the app's colours are made from: a muted olive, like an old
 /// staff map.
@@ -52,11 +33,3 @@ class OpenProvincesApp extends StatelessWidget {
     ),
   );
 }
-
-/// The next theme mode for the AppBar's button: system, light, dark, and
-/// round again.
-ThemeMode nextThemeMode(ThemeMode m) => switch (m) {
-  ThemeMode.system => ThemeMode.light,
-  ThemeMode.light => ThemeMode.dark,
-  ThemeMode.dark => ThemeMode.system,
-};

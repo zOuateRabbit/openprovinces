@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openprovinces/main.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:openprovinces/game/side_panel.dart';
+import 'package:openprovinces/settings.dart' show panelOpen, themeMode;
 import 'package:openprovinces/map/army_labels.dart';
 import 'package:openprovinces/map/hover_card.dart';
 import 'package:openprovinces/map/map_layout.dart';
@@ -45,7 +46,7 @@ void main() {
 
   testWidgets('select an army, send it, stop it', (tester) async {
     await startApp(tester);
-    expect(find.textContaining('Click an army to give orders'), findsOneWidget);
+    expect(find.text('Selected'), findsNothing); // no tab: nothing selected
 
     // Where things are drawn, as the map computes it.
     final view = find.byType(MapView);
@@ -92,8 +93,7 @@ void main() {
   ) async {
     await startApp(tester);
     final game = tester.widget<MapView>(find.byType(MapView)).game;
-    game.togglePause(); // no story time passes during the test
-    game.clickOn(province: game.map.province('B'));
+    game.clickOn(province: game.map.province('B')); // paused: no time passes
     await tester.pump();
     final money = game.state.stockOf('p1', Resource.money);
 
@@ -306,6 +306,7 @@ void main() {
     game.clickOn(province: game.map.province('B'));
     game.buildInSelected(Building.recruitmentOffice); // ready in 1 day
     game.speed = 1000; // a story day in about 3.6 s
+    game.togglePause(); // play: it starts paused
     final toast = find.text('Westmark built a recruitment office in Northwood');
     for (var i = 0; i < 50 && toast.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -364,6 +365,7 @@ void main() {
     final screen = tester.getSize(find.byType(Scaffold)).width;
     expect(tester.getSize(find.byType(MapView)).width, lessThan(screen));
 
+    addTearDown(() => panelOpen.value = true); // a global
     await tester.tap(find.byTooltip('Hide the panel (P)'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300)); // the slide
@@ -376,14 +378,40 @@ void main() {
       tester.getSize(find.byType(MapView)).width,
       screen - SidePanel.width,
     );
+    expect(panelOpen.value, isTrue); // what is saved between runs
   });
 
-  testWidgets('keys: Space pauses, 2 sets 10×, Escape clears', (tester) async {
+  testWidgets('the Selected tab shows only while something is selected', (
+    tester,
+  ) async {
     await startApp(tester);
     final game = tester.widget<MapView>(find.byType(MapView)).game;
+    expect(find.text('Selected'), findsNothing);
+    expect(find.text('Armies (1)'), findsOneWidget);
+
+    game.clickOn(province: game.map.province('A'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Selected'), findsOneWidget);
+    expect(find.text('Westmark (capital)'), findsOneWidget); // opened
+
+    game.clickOn(); // nothing
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Selected'), findsNothing);
+    expect(find.text('YOUR ARMIES'), findsNothing); // still the panel's tabs
+    expect(find.text('1st Army'), findsOneWidget); // on the Armies tab
+  });
+
+  testWidgets('starts paused; keys: Space plays, 2 sets 10×, Escape clears', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    expect(game.paused, isTrue);
     game.clickOn(province: game.map.province('A'));
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    expect(game.paused, isTrue);
+    expect(game.paused, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     expect(game.speed, 10);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

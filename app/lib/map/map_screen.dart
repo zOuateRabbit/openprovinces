@@ -8,7 +8,7 @@ import '../game/event_toasts.dart';
 import '../game/game_controller.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
-import '../main.dart' show nextThemeMode, themeMode;
+import '../settings.dart' show nextThemeMode, panelOpen, themeMode;
 import 'map_loader.dart';
 import 'map_view.dart';
 
@@ -58,6 +58,7 @@ class _MapScreenState extends State<MapScreen>
       playerId: 'p1', // you play Westmark
       state: state,
       vsync: this,
+      paused: true, // the player looks first, then presses play (Space)
     );
   }
 
@@ -68,13 +69,11 @@ class _MapScreenState extends State<MapScreen>
     super.dispose();
   }
 
-  /// Whether the side panel shows; hidden, the map has the whole width.
-  bool _panelOpen = true;
-
   /// How long the panel takes to slide open or shut.
   static const panelSlide = Duration(milliseconds: 250);
 
-  void _togglePanel() => setState(() => _panelOpen = !_panelOpen);
+  /// Hides or shows the side panel (kept between runs: see settings).
+  void _togglePanel() => setState(() => panelOpen.value = !panelOpen.value);
 
   /// The game's keys, wherever the keyboard focus is: Space pauses or
   /// plays, 1 to 4 pick a speed, S stops the selected army, Escape clears
@@ -163,11 +162,11 @@ class _MapScreenState extends State<MapScreen>
                           right: 8,
                           child: IconButton.filledTonal(
                             icon: Icon(
-                              _panelOpen
+                              panelOpen.value
                                   ? Icons.chevron_right
                                   : Icons.chevron_left,
                             ),
-                            tooltip: _panelOpen
+                            tooltip: panelOpen.value
                                 ? 'Hide the panel (P)'
                                 : 'Show the panel (P)',
                             onPressed: _togglePanel,
@@ -182,7 +181,7 @@ class _MapScreenState extends State<MapScreen>
                   AnimatedContainer(
                     duration: panelSlide,
                     curve: Curves.easeInOut,
-                    width: _panelOpen ? SidePanel.width : 0,
+                    width: panelOpen.value ? SidePanel.width : 0,
                     child: ClipRect(
                       child: OverflowBox(
                         alignment: Alignment.centerLeft,

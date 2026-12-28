@@ -30,7 +30,7 @@ class MapLayout {
       (size.width - 2 * margin) / math.max(maxX - minX, 1),
       (size.height - 2 * margin) / math.max(maxY - minY, 1),
     );
-    return MapLayout._(map, minX, minY, scale, zoom, pan);
+    return MapLayout._(map, size, minX, minY, scale, zoom, pan);
   }
 
   /// The layout for the zoom and pan held in an InteractiveViewer's matrix.
@@ -46,6 +46,7 @@ class MapLayout {
 
   MapLayout._(
     this.map,
+    this.size,
     this._minX,
     this._minY,
     this.scale,
@@ -54,6 +55,15 @@ class MapLayout {
   );
 
   final GameMap map;
+
+  /// The widget the map is drawn on: what shows of it.
+  final Size size;
+
+  /// Whether [box] is wholly on the widget, not cut by its edges.
+  bool shows(Rect box) =>
+      (Offset.zero & size).contains(box.topLeft) &&
+      (Offset.zero & size).contains(box.bottomRight - const Offset(0.01, 0.01));
+
   final double _minX;
   final double _minY;
 

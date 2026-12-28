@@ -21,21 +21,37 @@ class SidePanel extends StatefulWidget {
   State<SidePanel> createState() => _SidePanelState();
 }
 
-class _SidePanelState extends State<SidePanel>
-    with SingleTickerProviderStateMixin {
+class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
   GameController get game => widget.game;
 
-  late final _tabs = TabController(length: 3, vsync: this);
+  /// The tabs: Selected, Armies, Events while something is selected; only
+  /// Armies and Events while nothing is. A new controller each time the
+  /// Selected tab comes or goes (its length is fixed).
+  late TabController _tabs = _newTabs(withSelected: _hasSelection());
+
+  TabController _newTabs({required bool withSelected, int index = 0}) =>
+      TabController(
+        length: withSelected ? 3 : 2,
+        initialIndex: index,
+        vsync: this,
+      );
+
+  bool get _showsSelected => _tabs.length == 3;
+
+  /// Whether anything is selected.
+  bool _hasSelection() => _selectionKey().isNotEmpty;
 
   /// The selection when the game last changed: a new one shows the first
   /// tab.
   late String _lastSelection; // set in initState: `late x = …` would wait
 
   /// What is selected, as one string: it changes when the selection does.
+  /// Empty when nothing is selected (`?` leaves the missing ids out: a
+  /// null would join as "null").
   String _selectionKey() => [
-    game.selectedArmy?.id,
-    game.selectedProvince?.id,
-    game.selectedBattle?.id,
+    ?game.selectedArmy?.id,
+    ?game.selectedProvince?.id,
+    ?game.selectedBattle?.id,
     for (final a in game.selectedGroup) a.id,
   ].join('|');
 
@@ -43,7 +59,22 @@ class _SidePanelState extends State<SidePanel>
     final key = _selectionKey();
     if (key == _lastSelection) return;
     _lastSelection = key;
-    if (key.replaceAll('|', '').isNotEmpty) _tabs.animateTo(0);
+    final has = _hasSelection();
+    if (has == _showsSelected) {
+      if (has) _tabs.animateTo(0); // a new selection: show it
+      return;
+    }
+    // The Selected tab comes (and opens) or goes (the same other tab
+    // stays open).
+    final old = _tabs;
+    setState(() {
+      _tabs = _newTabs(
+        withSelected: has,
+        index: has ? 0 : (old.index - 1).clamp(0, 1),
+      );
+    });
+    // Released after this frame: the tab bar still holds it until then.
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   @override
@@ -94,7 +125,7 @@ class _SidePanelState extends State<SidePanel>
             TabBar(
               controller: _tabs,
               tabs: [
-                const Tab(text: 'Selected'),
+                if (_showsSelected) const Tab(text: 'Selected'),
                 Tab(text: 'Armies (${ourArmies.length})'),
                 const Tab(text: 'Events'),
               ],
@@ -104,24 +135,25 @@ class _SidePanelState extends State<SidePanel>
                 controller: _tabs,
                 children: [
                   // A new selection fades in over the old one.
-                  _page(
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      // The old and new stacked at the top, not centred.
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.topLeft,
-                        children: [
-                          // The leaving one takes no clicks.
-                          for (final p in previous) IgnorePointer(child: p),
-                          ?current,
-                        ],
-                      ),
-                      child: KeyedSubtree(
-                        key: ValueKey(_selectionKey()),
-                        child: _selection(theme),
+                  if (_showsSelected)
+                    _page(
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        // The old and new stacked at the top, not centred.
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topLeft,
+                          children: [
+                            // The leaving one takes no clicks.
+                            for (final p in previous) IgnorePointer(child: p),
+                            ?current,
+                          ],
+                        ),
+                        child: KeyedSubtree(
+                          key: ValueKey(_selectionKey()),
+                          child: _selection(theme),
+                        ),
                       ),
                     ),
-                  ),
                   _page(_armies(theme, ourArmies)),
                   _page(EventsList(game: game)),
                 ],

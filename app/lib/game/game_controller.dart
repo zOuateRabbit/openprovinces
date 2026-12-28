@@ -14,6 +14,7 @@ class GameController extends ChangeNotifier {
     // `state:` (Dart drops the underscore for the parameter's name).
     required this._state,
     required TickerProvider vsync,
+    this._paused = false, // callers write `paused:`
   }) {
     _ticker = vsync.createTicker(_onTick)..start();
   }
@@ -329,7 +330,7 @@ class GameController extends ChangeNotifier {
     notifyListeners(); // the speed selector shows the new value
   }
 
-  bool _paused = false;
+  bool _paused;
   bool get paused => _paused;
   void togglePause() {
     _paused = !_paused;
