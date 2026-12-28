@@ -73,22 +73,32 @@ class _MapScreenState extends State<MapScreen>
       body: switch ((game, _error)) {
         (_, final Object e) => Center(child: Text('Error: $e')),
         (null, _) => const Center(child: CircularProgressIndicator()),
-        (final GameController g, _) => ListenableBuilder(
-          listenable: g, // rebuild the map and panel on every change
-          builder: (context, _) => Column(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(child: MapView(game: g)), // the map takes the rest
-                    SidePanel(game: g),
-                  ],
-                ),
+        (final GameController g, _) => Column(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  // The map takes the rest, and moves on every frame.
+                  Expanded(
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([g, g.frame]),
+                      builder: (context, _) => MapView(game: g),
+                    ),
+                  ),
+                  // The rest: at once on actions, else once a second.
+                  ListenableBuilder(
+                    listenable: g,
+                    builder: (context, _) => SidePanel(game: g),
+                  ),
+                ],
               ),
-              const Divider(height: 1),
-              ResourceBar(game: g), // the national stocks, under it all
-            ],
-          ),
+            ),
+            const Divider(height: 1),
+            ListenableBuilder(
+              listenable: g,
+              builder: (context, _) => ResourceBar(game: g), // the stocks
+            ),
+          ],
         ),
       },
     );

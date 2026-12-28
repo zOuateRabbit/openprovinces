@@ -56,6 +56,20 @@ void main() {
     expect(game.state.gameTime, start.add(const Duration(minutes: 24)));
   });
 
+  testWidgets('time notifies the map every frame, the rest once a second', (
+    tester,
+  ) async {
+    final game = await newController(tester);
+    var frameCount = 0, slowCount = 0;
+    game.frame.addListener(() => frameCount++);
+    game.addListener(() => slowCount++);
+    await frames(tester, 20, const Duration(milliseconds: 100)); // 2 s
+    expect(frameCount, 20);
+    expect(slowCount, 2);
+    game.togglePause(); // an action: at once
+    expect(slowCount, 3);
+  });
+
   testWidgets('paused, the clock does not move', (tester) async {
     final game = (await newController(tester))..togglePause();
     await frames(tester, 10, const Duration(milliseconds: 100));

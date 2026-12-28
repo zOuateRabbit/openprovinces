@@ -4,7 +4,8 @@ import 'package:flutter/scheduler.dart' show Ticker; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 /// Runs a local game: holds its state and advances it every frame by the
-/// real time elapsed × speed. Widgets listen to it and rebuild.
+/// real time elapsed × speed. Widgets listen to it and rebuild; the map
+/// also listens to [frame], to move on every frame.
 class GameController extends ChangeNotifier {
   GameController({
     required this.map,
@@ -303,8 +304,20 @@ class GameController extends ChangeNotifier {
   /// counts as this much, so the game never jumps ahead.
   static const maxFrame = Duration(milliseconds: 250);
 
+  /// Fires on every frame the game moves: for the map, which must move
+  /// smoothly. The controller itself (its listeners) fires at once on
+  /// every action, but for the passing of time only every [slowRefresh]:
+  /// enough for the panel, the stocks and the clock, and much lighter.
+  Listenable get frame => _frame;
+  final _frame = _Frame();
+
+  /// How often, in real time, the passing of time notifies the
+  /// controller's listeners.
+  static const slowRefresh = Duration(seconds: 1);
+
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero; // ticker time of the previous frame
+  Duration _lastSlow = Duration.zero; // ticker time of the last slow notify
 
   /// Called by Flutter once per frame (about 60 times a second).
   void _onTick(Duration now) {
@@ -317,12 +330,22 @@ class GameController extends ChangeNotifier {
     _state = advance(_state, map, real * (24 * _speed));
     // Every few story hours, the bots look at the game and give orders.
     if (botsDue(from, _state.gameTime)) _state = runBots(_state, map);
-    notifyListeners();
+    _frame.fire();
+    if (now - _lastSlow >= slowRefresh) {
+      _lastSlow = now;
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
     _ticker.dispose(); // stop being called every frame
+    _frame.dispose();
     super.dispose();
   }
+}
+
+/// A notifier the controller fires itself (notifyListeners is protected).
+class _Frame extends ChangeNotifier {
+  void fire() => notifyListeners();
 }
