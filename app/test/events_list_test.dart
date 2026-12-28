@@ -196,7 +196,7 @@ void main() {
       expect(passes(eastBuilt, built), isFalse); // Eastholm's building
     });
 
-    testWidgets('a chip filters the list', (tester) async {
+    testWidgets('the filter menu filters the list', (tester) async {
       final game = GameController(
         map: map,
         playerId: 'p1',
@@ -220,13 +220,25 @@ void main() {
         ),
       );
       expect(find.byType(ListTile), findsNWidgets(3));
-      await tester.tap(find.widgetWithText(FilterChip, 'Buildings'));
+      expect(find.text('All events'), findsOneWidget);
+      await tester.tap(find.byTooltip('Filter events')); // opens the menu
       await tester.pump();
+      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Buildings'));
+      await tester.pump(); // the menu acts after this frame...
+      await tester.pump(); // ...and the list redraws
       expect(find.byType(ListTile), findsOneWidget);
       expect(find.text('Eastholm built a farm in Eastholm'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilterChip, 'Westmark'));
+      // Still open: tick a player too.
+      await tester.tap(find.widgetWithText(CheckboxMenuButton, 'Westmark'));
+      await tester.pump();
       await tester.pump();
       expect(find.text('Nothing with these filters.'), findsOneWidget);
+      expect(find.text('Buildings · Westmark'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget); // the badge
+      await tester.tap(find.text('Clear filters'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(ListTile), findsNWidgets(3));
     });
   });
 }

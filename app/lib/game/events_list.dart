@@ -57,8 +57,8 @@ bool passes(EventFilter filter, GameEvent e) =>
     (filter.players.isEmpty || playersIn(e).any(filter.players.contains));
 
 /// The match's latest events, newest first: when, a dot in the colour of
-/// who did it, and what. Clicking one selects its city. Chips at the top
-/// filter them by kind and by player.
+/// who did it, and what. Clicking one selects its city. A filter button at
+/// the top filters them by kind and by player.
 class EventsList extends StatelessWidget {
   const EventsList({
     super.key,
@@ -69,8 +69,8 @@ class EventsList extends StatelessWidget {
 
   final GameController game;
 
-  /// What is shown; [onFilter] (if given) gets the new filter when a chip
-  /// is clicked: no chips without it.
+  /// What is shown; [onFilter] (if given) gets the new filter when one is
+  /// ticked: no filter button without it.
   final EventFilter filter;
   final void Function(EventFilter filter)? onFilter;
 
@@ -88,7 +88,7 @@ class EventsList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (onFilter case final set?) _chips(set),
+        if (onFilter case final set?) _filterBar(set),
         if (latest.isEmpty)
           Text(
             events.isEmpty ? 'Nothing yet.' : 'Nothing with these filters.',
@@ -112,42 +112,81 @@ class EventsList extends StatelessWidget {
     );
   }
 
-  /// The filter chips: one per kind, then one per player in their colour.
-  /// Several can be on; none on in a row means all of that row.
-  Widget _chips(void Function(EventFilter) set) {
+  /// The filter, in one row: what it shows ("All events", "Buildings ·
+  /// Westmark"), and a filter button (with a badge counting the filters
+  /// on) opening a menu of checkboxes: the kinds, then the players in
+  /// their colours, then Clear. The menu stays open while ticking. None
+  /// ticked in a group means all of it.
+  Widget _filterBar(void Function(EventFilter) set) {
     Set<T> flip<T>(Set<T> s, T x) =>
         s.contains(x) ? ({...s}..remove(x)) : {...s, x};
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: [
-          for (final k in EventKind.values)
-            FilterChip(
-              label: Text(eventKindNames[k]!),
-              visualDensity: VisualDensity.compact,
-              selected: filter.kinds.contains(k),
-              onSelected: (_) =>
-                  set((kinds: flip(filter.kinds, k), players: filter.players)),
-            ),
-          for (final p in game.state.players)
-            FilterChip(
-              avatar: Icon(
-                Icons.circle,
-                size: 10,
-                color: colorOf(game.state, p.id),
+    final on = filter.kinds.length + filter.players.length;
+    String player(String id) =>
+        game.state.players.firstWhere((p) => p.id == id).name;
+    final summary = on == 0
+        ? 'All events'
+        : [
+            for (final k in EventKind.values)
+              if (filter.kinds.contains(k)) eventKindNames[k]!,
+            for (final p in game.state.players)
+              if (filter.players.contains(p.id)) player(p.id),
+          ].join(' · ');
+    return Row(
+      children: [
+        Expanded(child: Text(summary, style: const TextStyle(fontSize: 12))),
+        MenuAnchor(
+          menuChildren: [
+            for (final k in EventKind.values)
+              CheckboxMenuButton(
+                value: filter.kinds.contains(k),
+                closeOnActivate: false, // tick several in a row
+                onChanged: (_) => set((
+                  kinds: flip(filter.kinds, k),
+                  players: filter.players,
+                )),
+                child: Text(eventKindNames[k]!),
               ),
-              label: Text(p.name),
-              visualDensity: VisualDensity.compact,
-              selected: filter.players.contains(p.id),
-              onSelected: (_) => set((
-                kinds: filter.kinds,
-                players: flip(filter.players, p.id),
-              )),
+            const Divider(height: 1),
+            for (final p in game.state.players)
+              CheckboxMenuButton(
+                value: filter.players.contains(p.id),
+                closeOnActivate: false,
+                onChanged: (_) => set((
+                  kinds: filter.kinds,
+                  players: flip(filter.players, p.id),
+                )),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 10,
+                      color: colorOf(game.state, p.id),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(p.name),
+                  ],
+                ),
+              ),
+            const Divider(height: 1),
+            MenuItemButton(
+              onPressed: on == 0 ? null : () => set(noEventFilter),
+              leadingIcon: const Icon(Icons.filter_alt_off),
+              child: const Text('Clear filters'),
             ),
-        ],
-      ),
+          ],
+          builder: (context, menu, _) => IconButton(
+            tooltip: 'Filter events',
+            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+            icon: Badge(
+              isLabelVisible: on > 0,
+              label: Text('$on'),
+              child: Icon(
+                on > 0 ? Icons.filter_alt : Icons.filter_alt_outlined,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
