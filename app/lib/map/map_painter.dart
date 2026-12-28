@@ -114,7 +114,9 @@ class MapPainter extends CustomPainter {
     final selected = state.armies
         .where((a) => a.id == selectedArmyId)
         .firstOrNull;
-    if (selected != null) {
+    // Not when a preview shows its new route instead.
+    final previewed = {for (final a in drag?.armies ?? const <Army>[]) a.id};
+    if (selected != null && !previewed.contains(selected.id)) {
       _drawRoute(
         canvas,
         selected,

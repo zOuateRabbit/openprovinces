@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart'
     show
         Brightness,
         Card,
+        CustomPaint,
         InteractiveViewer,
         ListTile,
         Matrix4,
@@ -20,6 +21,7 @@ import 'package:openprovinces/map/army_labels.dart';
 import 'package:openprovinces/map/details.dart' show formatMen;
 import 'package:openprovinces/map/hover_card.dart';
 import 'package:openprovinces/map/map_layout.dart';
+import 'package:openprovinces/map/map_painter.dart';
 import 'package:openprovinces/map/map_view.dart';
 
 void main() {
@@ -45,7 +47,7 @@ void main() {
     expect(find.text('Food 59.4k +9.8k/day'), findsOneWidget);
   });
 
-  testWidgets('select an army, send it, stop it', (tester) async {
+  testWidgets('select an army, Move to, send it, stop it', (tester) async {
     await startApp(tester);
     expect(find.text('Selected'), findsNothing); // no tab: nothing selected
 
@@ -67,22 +69,27 @@ void main() {
     expect(find.text('Owner: Westmark'), findsOneWidget); // the details
     expect(
       find.text(
-        'Click a city or a road to send it there, or drag it. '
+        'Move to (M), then click a city or a road; or drag it. '
         'Shift+click adds a stop.',
       ),
       findsOneWidget,
     );
     expect(find.text('Stop (S)'), findsNothing);
 
-    // 2. Eastholm: it marches, and is deselected; selected again, Stop
-    //    appears.
+    // 2. Move to: the banner says what to do; Eastholm: it marches, still
+    //    selected, and Stop appears.
+    await tester.tap(find.text('Move to (M)'));
+    await tester.pump();
+    expect(
+      find.text('Click where 1st Army should go · Esc to cancel'),
+      findsOneWidget,
+    );
     final eastholm = game.map.province('E').city;
     await tester.tapAt(topLeft + layout.toScreen(eastholm));
     await tester.pump();
     expect(game.state.armies[0].moving, isTrue);
-    expect(find.text('Owner: Westmark'), findsNothing); // deselected
-    game.clickOn(army: game.state.armies[0]);
-    await tester.pump();
+    expect(find.text('Owner: Westmark'), findsOneWidget); // still selected
+    expect(find.textContaining('Click where'), findsNothing); // mode over
     expect(find.text('Stop (S)'), findsOneWidget);
 
     // 3. Stop: it halts on the road.
@@ -90,6 +97,34 @@ void main() {
     await tester.pump();
     expect(find.text('Stop (S)'), findsNothing);
     expect(find.text('Stopped on the road'), findsOneWidget);
+  });
+
+  testWidgets('Move to: hovering a city previews the route there', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final view = find.byType(MapView);
+    final game = tester.widget<MapView>(view).game;
+    final layout = MapLayout(game.map, tester.getSize(view));
+    final topLeft = tester.getTopLeft(view);
+    MapPainter painter() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((c) => c.painter)
+        .whereType<MapPainter>()
+        .single;
+
+    game.clickOn(army: game.state.armies[0]);
+    game.toggleChoosingMove();
+    await tester.pump();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: topLeft + const Offset(5, 5));
+    await mouse.moveTo(topLeft + layout.toScreen(game.map.province('E').city));
+    await tester.pump();
+    final preview = painter().drag!;
+    expect(preview.armies.single.id, 'army-1');
+    expect(preview.note, startsWith('To Eastholm'));
+    expect(game.state.armies[0].moving, isFalse); // only a preview
   });
 
   testWidgets('build a recruitment office in Northwood from the panel', (
@@ -164,7 +199,7 @@ void main() {
       expect(army.moving, isTrue);
       expect(army.path, ['r7']);
       expect(army.stopKm, closeTo(25, 1));
-      expect(game.selectedArmy, isNull); // the order done: deselected
+      expect(game.selectedArmy?.id, 'army-1'); // selected: its route shows
     });
 
     testWidgets('a group box dropped on a city: they all march', (
@@ -192,7 +227,7 @@ void main() {
       await tester.pump();
 
       expect(game.state.armies.where((a) => a.moving), hasLength(2));
-      expect(game.selectedGroup, isEmpty); // the order done: deselected
+      expect(game.selectedGroup, hasLength(2)); // selected: routes show
     });
 
     testWidgets('dropped on nothing: no order', (tester) async {

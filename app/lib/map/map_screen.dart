@@ -76,7 +76,8 @@ class _MapScreenState extends State<MapScreen>
   void _togglePanel() => setState(() => panelOpen.value = !panelOpen.value);
 
   /// The game's keys, wherever the keyboard focus is: Space pauses or
-  /// plays, 1 to 4 pick a speed, S stops the selected army, Escape clears
+  /// plays, 1 to 4 pick a speed, S stops the selected army, M chooses
+  /// where it goes (Move to), Escape ends that (or Add stop), else clears
   /// the selection, P hides or shows the panel. (Home, for the camera, is
   /// in MapView.)
   bool _onKey(KeyEvent e) {
@@ -95,8 +96,10 @@ class _MapScreenState extends State<MapScreen>
       game.speed = GameController.speeds[i];
     } else if (key == LogicalKeyboardKey.keyS) {
       game.stopSelected();
+    } else if (key == LogicalKeyboardKey.keyM) {
+      game.toggleChoosingMove();
     } else if (key == LogicalKeyboardKey.escape) {
-      game.clickOn(); // a click on nothing: clears the selection
+      game.escape();
     } else if (key == LogicalKeyboardKey.keyP) {
       _togglePanel();
     } else {
@@ -156,6 +159,18 @@ class _MapScreenState extends State<MapScreen>
                           right: 56, // clear of the panel button
                           child: Center(child: EventToasts(game: g)),
                         ),
+                        // While choosing where an army goes: what to do.
+                        Positioned(
+                          bottom: 16,
+                          left: 56,
+                          right: 56,
+                          child: Center(
+                            child: ListenableBuilder(
+                              listenable: g,
+                              builder: (context, _) => _ChoosingBanner(game: g),
+                            ),
+                          ),
+                        ),
                         // Hides or shows the side panel (also the P key).
                         Positioned(
                           top: 8,
@@ -205,6 +220,50 @@ class _MapScreenState extends State<MapScreen>
           ],
         ),
       },
+    );
+  }
+}
+
+/// While choosing where the selected army (or group) goes, a note at the
+/// bottom of the map: "Click where 1st Army should go · Esc to cancel",
+/// or, adding stops, "Click cities or road spots to add stops · Esc when
+/// done". Nothing otherwise.
+class _ChoosingBanner extends StatelessWidget {
+  const _ChoosingBanner({required this.game});
+
+  final GameController game;
+
+  @override
+  Widget build(BuildContext context) {
+    final who =
+        game.selectedArmy?.name ?? '${game.selectedGroup.length} armies';
+    final text = game.choosingMove
+        ? 'Click where $who should go · Esc to cancel'
+        : game.addingStop
+        ? 'Click cities or road spots to add stops · Esc when done'
+        : null;
+    if (text == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.inverseSurface,
+      borderRadius: BorderRadius.circular(8),
+      elevation: 3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.ads_click, size: 18, color: scheme.onInverseSurface),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                text,
+                style: TextStyle(color: scheme.onInverseSurface),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

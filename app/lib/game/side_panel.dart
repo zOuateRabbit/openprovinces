@@ -213,10 +213,12 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
           if (group.first.ownerId == game.playerId) ...[
             const SizedBox(height: 8),
             Text(
-              'Click a city or a road to send them all there, '
-              'or drag their box.',
+              'Move to (M), then click a city or a road to send them all '
+              'there; or drag their box.',
               style: hint,
             ),
+            const SizedBox(height: 8),
+            _moveOrders(marching: group.any((a) => a.moving), stop: false),
           ],
         ] else if (item == null)
           Text(
@@ -263,7 +265,9 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
           Text(
             game.addingStop
                 ? 'Click cities or road spots to add stops, in order.'
-                : 'Click a city or a road to send it there, or drag it. '
+                : game.choosingMove
+                ? 'Click the city or the road spot it should go to.'
+                : 'Move to (M), then click a city or a road; or drag it. '
                       'Shift+click adds a stop.',
             style: hint,
           ),
@@ -272,31 +276,8 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
               'Leaving the battle costs ${pullOutMorale.round()} morale.',
               style: hint,
             ),
-          if (army.moving) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: game.stopSelected,
-                  icon: const Icon(Icons.stop),
-                  label: const Text('Stop (S)'),
-                ),
-                game.addingStop
-                    ? FilledButton.tonalIcon(
-                        onPressed: game.toggleAddingStop,
-                        icon: const Icon(Icons.check),
-                        label: const Text('Done adding stops'),
-                      )
-                    : OutlinedButton.icon(
-                        onPressed: game.toggleAddingStop,
-                        icon: const Icon(Icons.add_location_alt_outlined),
-                        label: const Text('Add stop'),
-                      ),
-              ],
-            ),
-          ],
+          const SizedBox(height: 8),
+          _moveOrders(marching: army.moving, stop: true),
         ],
         if (ourArmy) ...[
           const SizedBox(height: 16),
@@ -330,6 +311,45 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
       ],
     );
   }
+
+  /// The movement orders of our selected army or group: Move to (on while
+  /// choosing where it goes), and while [marching], Stop (if [stop]: a
+  /// single army) and Add stop.
+  Widget _moveOrders({required bool marching, required bool stop}) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      game.choosingMove
+          ? FilledButton.tonalIcon(
+              onPressed: game.toggleChoosingMove,
+              icon: const Icon(Icons.close),
+              label: const Text('Cancel move'),
+            )
+          : FilledButton.icon(
+              onPressed: game.toggleChoosingMove,
+              icon: const Icon(Icons.near_me),
+              label: const Text('Move to (M)'),
+            ),
+      if (marching && stop)
+        OutlinedButton.icon(
+          onPressed: game.stopSelected,
+          icon: const Icon(Icons.stop),
+          label: const Text('Stop (S)'),
+        ),
+      if (marching)
+        game.addingStop
+            ? FilledButton.tonalIcon(
+                onPressed: game.toggleAddingStop,
+                icon: const Icon(Icons.check),
+                label: const Text('Done adding stops'),
+              )
+            : OutlinedButton.icon(
+                onPressed: game.toggleAddingStop,
+                icon: const Icon(Icons.add_location_alt_outlined),
+                label: const Text('Add stop'),
+              ),
+    ],
+  );
 
   /// The battle the selection is in: the selected battle, the selected
   /// army's, or the one in the selected city. Null if none.

@@ -89,9 +89,11 @@ class GameController extends ChangeNotifier {
   }
 
   /// Selects [province], never ordering a march there (unlike clickOn
-  /// with an army selected), and asks the map to look at it: for lists,
-  /// such as the events list.
+  /// while choosing where an army goes), and asks the map to look at it:
+  /// for lists, such as the events list.
   void selectProvince(MapProvince province) {
+    _choosingMove = false;
+    _addingStop = false;
     _selectedProvinceId = province.id;
     _selectedBattleId = null;
     _selectedArmyId = null;
@@ -113,17 +115,14 @@ class GameController extends ChangeNotifier {
   Point? get lookTarget => _look.target;
   final _look = _Look();
 
-  /// A click on a road battle's swords: with one of our armies or groups
-  /// selected, they march to the battle's spot (to join it); otherwise the
-  /// battle is selected, to see it.
+  /// A click on a road battle's swords: while choosing where our selected
+  /// army or group goes (Move to, Add stop, Shift), they march to the
+  /// battle's spot (to join it); otherwise the battle is selected, to see
+  /// it.
   void clickOnBattle(Battle battle, {bool addStop = false}) {
     final roadId = battle.roadId;
-    final army = selectedArmy;
-    final group = selectedGroup;
-    final ours =
-        (army != null && army.ownerId == playerId) ||
-        (group.isNotEmpty && group.first.ownerId == playerId);
-    if (ours && roadId != null) {
+    final choosing = addStop || addingStop || choosingMove;
+    if (_oursSelected && choosing && roadId != null) {
       return clickOn(road: map.road(roadId), km: battle.atKm, addStop: addStop);
     }
     _selectedBattleId = battle.id;
@@ -138,6 +137,7 @@ class GameController extends ChangeNotifier {
   void clickOnGroup(List<Army> armies) {
     if (armies.length == 1) return clickOn(army: armies.single);
     _addingStop = false;
+    _choosingMove = false;
     _selectedGroupIds = [for (final a in armies) a.id];
     _selectedArmyId = null;
     _selectedProvinceId = null;
@@ -151,6 +151,8 @@ class GameController extends ChangeNotifier {
     final province = selectedProvince;
     if (province == null) return;
     final newId = 'army-${_state.nextArmyNumber}'; // the id it will get
+    _choosingMove = false;
+    _addingStop = false;
     _state = raiseArmy(_state, playerId, province.id, men);
     _selectedArmyId = newId;
     _selectedProvinceId = null;
@@ -230,24 +232,50 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether one of our armies, or a group of ours, is selected.
+  bool get _oursSelected =>
+      selectedArmy?.ownerId == playerId ||
+      (selectedGroup.isNotEmpty && selectedGroup.first.ownerId == playerId);
+
   /// Whether a click on a city or a road spot adds a stop to the selected
-  /// army's (or group's) route, instead of sending it there: the "Add stop"
+  /// army's (or group's) route, instead of selecting it: the "Add stop"
   /// button's mode. It lasts while that army or group stays selected.
-  bool get addingStop =>
-      _addingStop &&
-      (selectedArmy?.ownerId == playerId ||
-          (selectedGroup.isNotEmpty &&
-              selectedGroup.first.ownerId == playerId));
+  bool get addingStop => _addingStop && _oursSelected;
   bool _addingStop = false;
   void toggleAddingStop() {
     _addingStop = !addingStop;
+    if (_addingStop) _choosingMove = false;
     notifyListeners();
   }
 
+  /// Whether the next click on a city or a road spot sends the selected
+  /// army (or group) there: the "Move to" button's mode (key M). It ends
+  /// with that order, which leaves the army selected, or with Esc.
+  bool get choosingMove => _choosingMove && _oursSelected;
+  bool _choosingMove = false;
+  void toggleChoosingMove() {
+    _choosingMove = !choosingMove;
+    if (_choosingMove) _addingStop = false;
+    notifyListeners();
+  }
+
+  /// Esc: ends the Move to or Add stop mode if one is on; otherwise
+  /// clears the selection.
+  void escape() {
+    if (choosingMove || addingStop) {
+      _choosingMove = false;
+      _addingStop = false;
+      return notifyListeners();
+    }
+    clickOn();
+  }
+
   /// A click on the map: on [army], on [province], on [road] at [km] from
-  /// its provinceA end, or on nothing. With [addStop] (Shift held), or in
-  /// the "Add stop" mode, a city or a road spot is added as a stop at the
-  /// end of the selected army's (or group's) route, which stays selected.
+  /// its provinceA end, or on nothing. It selects what it is on, except
+  /// while choosing where the selected army (or group) of ours goes: in
+  /// the Move to mode it is sent there; in the Add stop mode, or with
+  /// [addStop] (Shift held), that spot is added as a stop at the end of
+  /// its route. Either way it stays selected, so its new route shows.
   void clickOn({
     Army? army,
     MapProvince? province,
@@ -257,13 +285,14 @@ class GameController extends ChangeNotifier {
   }) {
     final adding = addStop || addingStop;
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
-    // A city or a road spot while one of our groups is selected: they all
-    // march there, and the order done, nothing stays selected (a stop
-    // added: the group stays selected, to add more).
-    final group = selectedGroup;
-    if (army == null && group.isNotEmpty && group.first.ownerId == playerId) {
+    final ours = mine != null
+        ? [mine]
+        : _oursSelected
+        ? selectedGroup
+        : const <Army>[];
+    if (army == null && ours.isNotEmpty && (adding || choosingMove)) {
       final next = _ordered(
-        group,
+        ours,
         province: province,
         road: road,
         km: km,
@@ -271,44 +300,18 @@ class GameController extends ChangeNotifier {
       );
       if (next != null) {
         _state = next;
-        if (!adding) _selectedGroupIds = const [];
+        _choosingMove = false; // done; an Add stop mode goes on
         notifyListeners();
         return;
       }
     }
-    _selectedGroupIds = const []; // any other click ends a group selection
-    if (army != null) {
-      // Any army: select it (an enemy's only to read its details).
-      _selectedArmyId = army.id;
-      _selectedProvinceId = null;
-      _selectedBattleId = null;
-      _addingStop = false;
-    } else if ((province != null || (road != null && km != null)) &&
-        mine != null &&
-        adding) {
-      // A stop added to its route: it stays selected, to add more.
-      final stop = province != null
-          ? Waypoint.city(province.id)
-          : Waypoint.onRoad(road!.id, km!);
-      _state = orderAddStop(_state, map, playerId, mine.id, stop);
-    } else if (province != null && mine != null) {
-      // A city while one of our armies is selected: march there at once,
-      // and the order done, it is deselected (click it to redirect it).
-      _state = orderMove(_state, map, playerId, mine.id, province.id);
-      _selectedArmyId = null;
-    } else if (road != null && km != null && mine != null) {
-      // A spot on a road: march there and stop; deselected too.
-      _state = orderMoveTo(_state, map, playerId, mine.id, road.id, km);
-      _selectedArmyId = null;
-    } else if (province != null) {
-      _selectedArmyId = null;
-      _selectedProvinceId = province.id;
-      _selectedBattleId = null;
-    } else {
-      _selectedArmyId = null;
-      _selectedProvinceId = null;
-      _selectedBattleId = null;
-    }
+    // Anything else selects what was clicked, which ends the modes.
+    _choosingMove = false;
+    _addingStop = false;
+    _selectedGroupIds = const [];
+    _selectedArmyId = army?.id; // any army (an enemy's only to read it)
+    _selectedProvinceId = army == null ? province?.id : null;
+    _selectedBattleId = null;
     notifyListeners();
   }
 
@@ -339,7 +342,8 @@ class GameController extends ChangeNotifier {
 
   /// Dragged [armies] (one, or a group box's) dropped on [province], or on
   /// [road] at [km]: each sent there by its own fastest route; the order
-  /// done, nothing stays selected. With [addStop] (Shift held), that spot
+  /// done, they are selected (the army, or the group), so their routes
+  /// show. With [addStop] (Shift held), that spot
   /// is added as a stop at the end of each one's route instead. Nothing
   /// happens if that gives no order.
   void dropArmies(
@@ -358,10 +362,13 @@ class GameController extends ChangeNotifier {
     );
     if (next == null) return;
     _state = next;
-    _selectedArmyId = null;
-    _selectedGroupIds = const [];
+    _selectedArmyId = armies.length == 1 ? armies.single.id : null;
+    _selectedGroupIds = armies.length == 1
+        ? const []
+        : [for (final a in armies) a.id];
     _selectedProvinceId = null;
     _selectedBattleId = null;
+    _choosingMove = false;
     notifyListeners();
   }
 

@@ -121,21 +121,29 @@ be balanced by playtesting.
   that road by whichever end is quicker (or straight along it if it is
   already on it), and stops there. An army halted on its way by a city
   battle keeps the rest of its route and its stop.
-- In the app: with an army selected, a click on a city or a road spot
-  orders it there (built); its route is drawn to the stop and the panel
-  says "To the Midvale–Eastholm road". **Drag and drop** (built): a drag
+- In the app: **Move to** (built): with one of our armies selected, the
+  **Move to (M)** button (or the M key) turns on choosing where it goes:
+  a crosshair cursor, and a banner at the bottom of the map ("Click
+  where 1st Army should go · Esc to cancel"). While it is on, the city or
+  road spot under the pointer **previews** the route the army would take
+  there, with a note ("To Eastholm · 2d 4h"), as a drag does (the same
+  in the Add stop mode). The next click on a city or a road spot sends
+  it there; Esc, or Cancel move, ends it. Without
+  it, a click on a city just selects the city: a stray click never sends
+  an army away. Its route is drawn to the stop and the panel says "To
+  the Midvale–Eastholm road". **Drag and drop** (built): a drag
   that starts on one of the player's armies
   (dot or label) drags it, showing its route and arrival time; it drops
   on a city, or snaps to the nearest road spot within a few pixels; a drop
   elsewhere cancels. A drag anywhere else pans the map.
-- **Groups** (built): dragging one of the player's group boxes, or
-  clicking a city or a road spot while it is selected, sends every army in
+- **Groups** (built): dragging one of the player's group boxes, or Move
+  to and a click on a city or a road spot while it is selected, sends every army in
   it there, each by its own fastest route (each army leaving a battle pays
   the pull-out cost). The note shows the slowest army's time ("3 armies ·
   To Eastholm · 2d 4h").
-- **After an order** (a click or a drop), nothing stays selected: click
-  the army again to redirect or stop it. Adding a stop (below) is the
-  exception: the army stays selected, to add more.
+- **After an order** (Move to, a drop, or a stop added), the army (or
+  the group) **stays selected**, so its new route shows; Move to ends
+  with the order (click it again to redirect), Add stop goes on.
 - **Multi-province orders**: when the player picks a far destination, the
   engine computes the **fastest path** on the graph (travel time = road
   length / quality, Dijkstra's algorithm) and stores the **roads** still to
@@ -569,8 +577,9 @@ side panel becomes a bottom sheet):
   out; clicking an army or event in a list glides there if it is off
   screen (from the whole map, zooming in ×3). The **mouse wheel** zooms
   around the pointer in short glides (0.15 s), quick turns adding up.
-- **Keys**: Space pause/play, 1–4 speed, S stop the selected army, Esc
-  clear the selection, Home whole map, P hide/show the panel.
+- **Keys**: Space pause/play, 1–4 speed, S stop the selected army, M
+  Move to, Esc end Move to or Add stop (else clear the selection), Home
+  whole map, P hide/show the panel.
 - **Hiding the panel**: a button at the top right of the map (or P)
   slides the side panel shut, giving the map the whole width; it keeps
   its tab and sliders for when it comes back. Kept between runs.

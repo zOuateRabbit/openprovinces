@@ -84,28 +84,56 @@ void main() {
   });
 
   group('clickOn', () {
-    testWidgets('own army, then a city: it marches there, deselected', (
+    testWidgets('own army, Move to, then a city: it marches, still selected', (
       tester,
     ) async {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]); // Westmark's army
       expect(game.selectedArmy?.id, 'army-1');
 
+      game.toggleChoosingMove();
+      expect(game.choosingMove, isTrue);
       game.clickOn(province: map.province('E'));
       final army = game.state.armies[0];
       expect(army.roadId, 'r2');
       expect(army.moving, isTrue);
-      expect(game.selectedArmy, isNull);
-      expect(game.selectedProvince, isNull); // not the city either
+      expect(game.selectedArmy?.id, 'army-1'); // its route shows
+      expect(game.selectedProvince, isNull); // not the city
+      expect(game.choosingMove, isFalse); // the mode ends with the order
     });
 
-    testWidgets('own army, then a road spot: it marches there to stop', (
+    testWidgets('own army, then a city without Move to: the city', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]);
+      game.clickOn(province: map.province('E'));
+      expect(game.state.armies[0].moving, isFalse); // no order
+      expect(game.selectedProvince?.id, 'E');
+      expect(game.selectedArmy, isNull);
+    });
+
+    testWidgets('Esc ends Move to first, then clears the selection', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]);
+      game.toggleChoosingMove();
+      game.escape();
+      expect(game.choosingMove, isFalse);
+      expect(game.selectedArmy?.id, 'army-1');
+      game.escape();
+      expect(game.selectedArmy, isNull);
+    });
+
+    testWidgets('own army, Move to, then a road spot: it marches to stop', (
       tester,
     ) async {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]); // Westmark's army
+      game.toggleChoosingMove();
       game.clickOn(road: map.road('r7'), km: 10);
-      expect(game.selectedArmy, isNull); // deselected
+      expect(game.selectedArmy?.id, 'army-1');
       final army = game.state.armies[0];
       expect(army.moving, isTrue);
       expect(army.path, ['r7']);
@@ -177,15 +205,16 @@ void main() {
       expect(game.selectedGroup, isEmpty);
     });
 
-    testWidgets('our group, then a city: they all march, deselected', (
+    testWidgets('our group, Move to, then a city: they all march', (
       tester,
     ) async {
       final game = await twoInWestmark(tester);
       game.clickOnGroup(
         game.state.armies.where((a) => a.ownerId == 'p1').toList(),
       );
+      game.toggleChoosingMove();
       game.clickOn(province: map.province('C'));
-      expect(game.selectedGroup, isEmpty);
+      expect(game.selectedGroup, hasLength(2)); // still selected
       for (final a in game.state.armies.where((a) => a.ownerId == 'p1')) {
         expect(a.roadId, 'r2');
         expect(a.moving, isTrue);
@@ -199,6 +228,7 @@ void main() {
       game.clickOnGroup(
         game.state.armies.where((a) => a.ownerId == 'p1').toList(),
       );
+      game.toggleChoosingMove();
       game.clickOn(road: map.road('r7'), km: 10);
       expect(
         [
@@ -233,11 +263,12 @@ void main() {
       expect(game.selectedBattle, isNull);
     });
 
-    testWidgets('our army selected: it marches to the battle spot', (
+    testWidgets('our army, Move to: it marches to the battle spot', (
       tester,
     ) async {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]);
+      game.toggleChoosingMove();
       game.clickOnBattle(roadBattle());
       final army = game.state.armies[0];
       expect(army.path, ['r7']);
@@ -246,7 +277,7 @@ void main() {
   });
 
   group('dropArmies', () {
-    testWidgets('a group dropped: each sent there, nothing selected', (
+    testWidgets('a group dropped: each sent there, the group selected', (
       tester,
     ) async {
       final game = await newController(tester);
@@ -254,7 +285,7 @@ void main() {
       game.raiseArmyFromSelected(4000); // army-3, with army-1 in Westmark
       final ours = game.state.armies.where((a) => a.ownerId == 'p1').toList();
       game.dropArmies(ours, province: map.province('C'));
-      expect(game.selectedGroup, isEmpty);
+      expect(game.selectedGroup, hasLength(2));
       expect(game.selectedArmy, isNull);
       expect(game.state.armies.where((a) => a.moving), hasLength(2));
     });
@@ -269,8 +300,7 @@ void main() {
   group('hover', () {
     testWidgets('an army stays hovered as it moves (by id)', (tester) async {
       final game = await newController(tester);
-      game.clickOn(army: game.state.armies[0]);
-      game.clickOn(province: map.province('E')); // it marches
+      game.dropArmies([game.state.armies[0]], province: map.province('E'));
       game.hover(game.state.armies[0]);
       await frames(tester, 3, const Duration(milliseconds: 100));
       final hovered = game.hovered as Army;
@@ -324,11 +354,11 @@ void main() {
     testWidgets('halts our own moving army', (tester) async {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]);
+      game.toggleChoosingMove();
       game.clickOn(province: map.province('E'));
       await frames(tester, 5, const Duration(milliseconds: 100));
 
-      game.clickOn(army: game.state.armies[0]); // deselected by the order
-      game.stopSelected();
+      game.stopSelected(); // still selected after the order
       expect(game.selectedArmy?.moving, isFalse);
       expect(game.selectedArmy?.roadId, 'r2'); // stopped on the road
     });
@@ -355,15 +385,16 @@ void main() {
     ) async {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]);
+      game.toggleChoosingMove();
       game.clickOn(province: map.province('B'));
-      game.clickOn(army: game.state.armies[0]);
       game.clickOn(province: map.province('E'), addStop: true);
       expect(game.state.armies[0].waypoints, [const Waypoint.city('E')]);
       expect(game.selectedArmy?.id, game.state.armies[0].id);
-      // A plain click: a new route, no stops, deselected.
+      // Move to again: a new route, no stops.
+      game.toggleChoosingMove();
       game.clickOn(province: map.province('C'));
       expect(game.state.armies[0].waypoints, isEmpty);
-      expect(game.selectedArmy, isNull);
+      expect(game.selectedArmy?.id, game.state.armies[0].id);
     });
 
     testWidgets('the Add stop mode lasts while the army stays selected', (
@@ -371,8 +402,8 @@ void main() {
     ) async {
       final game = await newController(tester);
       game.clickOn(army: game.state.armies[0]);
+      game.toggleChoosingMove();
       game.clickOn(province: map.province('B'));
-      game.clickOn(army: game.state.armies[0]);
       game.toggleAddingStop();
       expect(game.addingStop, isTrue);
       game.clickOn(province: map.province('C'));
