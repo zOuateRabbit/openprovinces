@@ -27,6 +27,10 @@ class GameState {
   /// battle by battle).
   final List<GameEvent> events;
 
+  /// Each player's snapshot at the match's start, then at each story
+  /// midnight, oldest first: for the History sheet.
+  final List<PlayerDay> history;
+
   // Not `const`: the collections are copied into unmodifiable ones.
   GameState({
     required this.mapId,
@@ -41,6 +45,7 @@ class GameState {
     this.nextBattleNumber = 1,
     List<FinishedBattle> finishedBattles = const [],
     List<GameEvent> events = const [],
+    List<PlayerDay> history = const [],
     Map<String, Map<Resource, double>> stocks = const {},
   }) : stocks = Map.unmodifiable({
          for (final MapEntry(:key, :value) in stocks.entries)
@@ -51,7 +56,8 @@ class GameState {
        armies = List.unmodifiable(armies),
        battles = List.unmodifiable(battles),
        finishedBattles = List.unmodifiable(finishedBattles),
-       events = List.unmodifiable(events);
+       events = List.unmodifiable(events),
+       history = List.unmodifiable(history);
 
   /// This state with [happened] added at the end of [events].
   GameState withEvents(List<GameEvent> happened) =>
@@ -69,6 +75,7 @@ class GameState {
     int? nextBattleNumber,
     List<FinishedBattle>? finishedBattles,
     List<GameEvent>? events,
+    List<PlayerDay>? history,
     Map<String, Map<Resource, double>>? stocks,
   }) => GameState(
     mapId: mapId,
@@ -83,6 +90,7 @@ class GameState {
     nextBattleNumber: nextBattleNumber ?? this.nextBattleNumber,
     finishedBattles: finishedBattles ?? this.finishedBattles,
     events: events ?? this.events,
+    history: history ?? this.history,
     stocks: stocks ?? this.stocks,
   );
 

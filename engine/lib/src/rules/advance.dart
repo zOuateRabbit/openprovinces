@@ -6,6 +6,7 @@ import 'battle.dart';
 import 'buildings.dart';
 import 'capture.dart';
 import 'economy.dart';
+import 'history.dart';
 import 'morale.dart';
 import 'movement.dart';
 import 'recruitment.dart';
@@ -89,7 +90,12 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   next = finishConstructions(next);
   next = refillArmies(recruit(next, map, elapsed));
   next = produce(next, map, elapsed);
-  return startQueued(feedArmies(next, elapsed));
+  next = startQueued(feedArmies(next, elapsed));
+
+  // 6. If the slice crossed story midnight: each player's snapshot, for
+  //    the History sheet.
+  if (!midnight.isAfter(next.gameTime)) next = takeSnapshot(next, midnight);
+  return next;
 }
 
 /// [state] with [before] (the army as it was before marching) stopped in

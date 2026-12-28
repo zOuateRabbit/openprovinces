@@ -448,3 +448,23 @@ class Battle {
     lossesTotal: lossesTotal ?? this.lossesTotal,
   );
 }
+
+/// One player's snapshot at one story moment (the match's start, then
+/// each story midnight), for the History sheet.
+class PlayerDay {
+  final DateTime time;
+  final String playerId;
+  final int armyMen; // in all its armies
+  final int garrisonMen; // in the garrisons of all its provinces
+  final int provinces; // owned
+  final Map<Resource, double> stock; // its national stock
+
+  PlayerDay({
+    required this.time,
+    required this.playerId,
+    required this.armyMen,
+    required this.garrisonMen,
+    required this.provinces,
+    required Map<Resource, double> stock,
+  }) : stock = Map.unmodifiable(stock);
+}

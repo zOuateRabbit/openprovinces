@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +5,7 @@ import '../map/details.dart' show formatDuration, formatMen, roadName;
 import '../map/player_colors.dart';
 import 'clock_bar.dart' show formatStoryTime;
 import 'game_controller.dart';
+import 'line_chart.dart';
 
 /// Opens battle [number]'s report over the map: a card on the dimmed map;
 /// a click beside it, or Esc, closes it.
@@ -273,7 +272,7 @@ class BattleReport extends StatelessWidget {
 /// colour, time across, men up. Hovering shows the nearest row: the time
 /// since the battle began, and each side's men and losses since the row
 /// before.
-class BattleChart extends StatefulWidget {
+class BattleChart extends StatelessWidget {
   const BattleChart({
     super.key,
     required this.rows,
@@ -286,206 +285,40 @@ class BattleChart extends StatefulWidget {
   final String Function(String playerId) nameOf;
 
   @override
-  State<BattleChart> createState() => _BattleChartState();
-}
-
-class _BattleChartState extends State<BattleChart> {
-  int? _hovered; // the row under the pointer
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final size = Size(box.maxWidth, box.maxHeight);
-        final chart = _ChartPainter(
-          rows: widget.rows,
-          colorOf: widget.colorOf,
-          hovered: _hovered,
-          ink: theme.colorScheme.onSurface,
-          labelStyle: theme.textTheme.bodySmall!,
-        );
-        final hovered = _hovered;
-        return MouseRegion(
-          onHover: (e) => setState(
-            () => _hovered = chart.nearestRow(size, e.localPosition.dx),
-          ),
-          onExit: (_) => setState(() => _hovered = null),
-          child: Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: chart)),
-              if (hovered != null)
-                Positioned(
-                  // Beside the hovered row, on the side with more room.
-                  left: chart.xOf(size, hovered) < size.width / 2
-                      ? chart.xOf(size, hovered) + 8
-                      : null,
-                  right: chart.xOf(size, hovered) >= size.width / 2
-                      ? size.width - chart.xOf(size, hovered) + 8
-                      : null,
-                  top: 0,
-                  child: _tip(theme, hovered),
-                ),
+    final players = [
+      ...{
+        for (final r in rows)
+          for (final s in r.sides) s.playerId,
+      },
+    ];
+    BattleSideAt? sideAt(int i, String p) =>
+        rows[i].sides.where((s) => s.playerId == p).firstOrNull;
+    final start = rows.first.time;
+    return LineChart(
+      times: [for (final r in rows) r.time],
+      series: [
+        for (final p in players)
+          (
+            name: nameOf(p),
+            color: colorOf(p),
+            values: [
+              for (var i = 0; i < rows.length; i++)
+                sideAt(i, p)?.men.toDouble(),
             ],
           ),
-        );
+      ],
+      valueLabel: (v) => formatMen(v.round()),
+      timeLabel: (t) => '+${formatDuration(t.difference(start))}',
+      // "Westmark: 8.2k (−312)": its men, and its losses since the row
+      // before.
+      tipLine: (s, i) {
+        final p = players[s];
+        final side = sideAt(i, p)!;
+        final lost = side.lost - (i > 0 ? sideAt(i - 1, p)?.lost ?? 0 : 0);
+        return '${nameOf(p)}: ${formatMen(side.men)}'
+            '${lost > 0 ? ' (−${formatMen(lost)})' : ''}';
       },
     );
   }
-
-  /// The hovered row: "+5h", then "Westmark: 8.2k (−312)" per side.
-  Widget _tip(ThemeData theme, int i) {
-    final rows = widget.rows;
-    final row = rows[i];
-    final before = i > 0 ? rows[i - 1] : null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '+${formatDuration(row.time.difference(rows.first.time))}',
-              style: theme.textTheme.labelMedium,
-            ),
-            for (final s in row.sides)
-              Text(
-                '${widget.nameOf(s.playerId)}: ${formatMen(s.men)}'
-                '${_lostSince(before, s)}',
-                style: TextStyle(color: widget.colorOf(s.playerId)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// " (−312)": the men [side] lost since [before]; "" if none.
-  String _lostSince(BattleHour? before, BattleSideAt side) {
-    final was = before?.sides
-        .where((s) => s.playerId == side.playerId)
-        .firstOrNull;
-    final lost = side.lost - (was?.lost ?? 0);
-    return lost > 0 ? ' (−${formatMen(lost)})' : '';
-  }
-}
-
-class _ChartPainter extends CustomPainter {
-  _ChartPainter({
-    required this.rows,
-    required this.colorOf,
-    required this.hovered,
-    required this.ink,
-    required this.labelStyle,
-  });
-
-  final List<BattleHour> rows;
-  final Color Function(String playerId) colorOf;
-  final int? hovered;
-  final Color ink;
-  final TextStyle labelStyle;
-
-  /// Room for the labels: men at the left, time at the bottom.
-  static const _left = 40.0;
-  static const _bottom = 20.0;
-
-  DateTime get _start => rows.first.time;
-
-  /// The time the chart spans, in microseconds: at least an hour.
-  int get _span => math.max(
-    rows.last.time.difference(_start).inMicroseconds,
-    const Duration(hours: 1).inMicroseconds,
-  );
-
-  int get _maxMen => math.max(
-    1,
-    rows.fold(0, (m, r) => r.sides.fold(m, (m, s) => math.max(m, s.men))),
-  );
-
-  double xOf(Size size, int i) =>
-      _left +
-      (size.width - _left) *
-          rows[i].time.difference(_start).inMicroseconds /
-          _span;
-
-  double _yOf(Size size, int men) =>
-      (size.height - _bottom) * (1 - men / _maxMen);
-
-  /// The row whose time is nearest [x].
-  int nearestRow(Size size, double x) {
-    var best = 0;
-    for (var i = 1; i < rows.length; i++) {
-      if ((xOf(size, i) - x).abs() < (xOf(size, best) - x).abs()) best = i;
-    }
-    return best;
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final axis = Paint()
-      ..color = ink.withValues(alpha: 0.3)
-      ..strokeWidth = 1;
-    final bottom = size.height - _bottom;
-    canvas.drawLine(Offset(_left, 0), Offset(_left, bottom), axis);
-    canvas.drawLine(Offset(_left, bottom), Offset(size.width, bottom), axis);
-
-    // Labels: the most men and 0 at the left, the start and end times.
-    _label(canvas, formatMen(_maxMen), const Offset(0, 0));
-    _label(canvas, '0', Offset(0, bottom - 14));
-    _label(canvas, '0h', Offset(_left, bottom + 4));
-    final end = '+${formatDuration(rows.last.time.difference(_start))}';
-    _label(canvas, end, Offset(size.width, bottom + 4), alignRight: true);
-
-    // A line per side.
-    final players = {
-      for (final r in rows)
-        for (final s in r.sides) s.playerId,
-    };
-    for (final p in players) {
-      final line = Path();
-      var started = false;
-      for (var i = 0; i < rows.length; i++) {
-        final side = rows[i].sides.where((s) => s.playerId == p).firstOrNull;
-        if (side == null) continue; // not in the battle yet
-        final point = Offset(xOf(size, i), _yOf(size, side.men));
-        started
-            ? line.lineTo(point.dx, point.dy)
-            : line.moveTo(point.dx, point.dy);
-        started = true;
-      }
-      canvas.drawPath(
-        line,
-        Paint()
-          ..color = colorOf(p)
-          ..strokeWidth = 2.5
-          ..strokeJoin = StrokeJoin.round
-          ..style = PaintingStyle.stroke,
-      );
-    }
-
-    // The hovered row: a thin line across.
-    final h = hovered;
-    if (h != null) {
-      final x = xOf(size, h);
-      canvas.drawLine(Offset(x, 0), Offset(x, bottom), axis);
-    }
-  }
-
-  void _label(
-    Canvas canvas,
-    String text,
-    Offset at, {
-    bool alignRight = false,
-  }) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: labelStyle),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(canvas, alignRight ? at - Offset(painter.width, 0) : at);
-  }
-
-  @override
-  bool shouldRepaint(_ChartPainter old) =>
-      old.rows != rows || old.hovered != hovered || old.ink != ink;
 }

@@ -3,6 +3,7 @@ import '../model/game_state.dart';
 import '../model/match_settings.dart';
 import '../model/match_state.dart';
 import 'economy.dart';
+import 'history.dart';
 
 /// A new match on [map]. Each player owns their capital, plus the provinces
 /// [extraOwners] gives them (province id -> player id). Each capital has a
@@ -63,7 +64,8 @@ GameState newGame({
         ),
     ],
   );
-  return state.copyWith(
+  // The first snapshot: the match as it starts.
+  final stocked = state.copyWith(
     stocks: {
       for (final p in players)
         p.id: {
@@ -73,6 +75,7 @@ GameState newGame({
         },
     },
   );
+  return takeSnapshot(stocked, start);
 }
 
 /// How many days of its production a nation's stock starts with.

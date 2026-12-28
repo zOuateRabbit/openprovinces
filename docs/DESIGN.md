@@ -582,7 +582,7 @@ side panel becomes a bottom sheet):
   around the pointer in short glides (0.15 s), quick turns adding up.
 - **Keys**: Space pause/play, 1–4 speed, S stop the selected army, M
   Move to, Esc end Move to or Add stop (else clear the selection), Home
-  whole map, P hide/show the panel.
+  whole map, P hide/show the panel, H the History (§12).
 - **Hiding the panel**: a button at the top right of the map (or P)
   slides the side panel shut, giving the map the whole width; it keeps
   its tab and sliders for when it comes back. Kept between runs.
@@ -795,11 +795,19 @@ Not decided: ideas to discuss before building them.
   1. ~~**Events, as the index**~~: built, battle events carry the
      battle's number (§8c).
   2. ~~**Battle records**~~: built (§8c).
-  3. **Daily snapshots**: at story midnight, per player: men in armies
-     and in garrisons, provinces, money and stock. A **History** sheet
-     shows them over time, players side by side.
-  Debug logs stay out of the game state (a log file). **Saving** the
-  game (the state as a file, e.g. JSON) is what makes the history last
-  after the app closes; where it is kept is a separate decision. Next:
-  snapshots and History, then saving. Open: whether old rows are thinned
-  out in long matches.
+  3. ~~**Daily snapshots**~~: built. At the start and at each story
+     midnight, a row per player (`PlayerDay` in `GameState.history`): men
+     in armies, men in garrisons, provinces owned, and the stock of each
+     resource. The **History** sheet (app bar button, or H) shows them
+     like a battle report, filling the map: chips pick the measure (men
+     in armies, in garrisons, all men, provinces, money, food,
+     materials), a line per player over the days, hovering shows a day,
+     and a legend gives each player's last value. For now everyone's
+     numbers show (later maybe only your own, or what you have spied).
+  Debug logs stay out of the game state (a log file).
+  **Storage** (decided): the history lives **in the game state**, and
+  **saving** the game writes the whole state as **JSON**: one file per
+  match, enough while the game runs on one machine. A **SQL database**
+  (e.g. Postgres) comes only later, with a multiplayer **server**, to
+  keep matches and query them; where it is hosted is still open. Next:
+  saving. Open: whether old rows are thinned out in long matches.

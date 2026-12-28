@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/clock_bar.dart';
 import '../game/event_toasts.dart';
 import '../game/game_controller.dart';
+import '../game/history_sheet.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
 import '../settings.dart' show nextThemeMode, panelOpen, themeMode;
@@ -75,11 +76,18 @@ class _MapScreenState extends State<MapScreen>
   /// Hides or shows the side panel (kept between runs: see settings).
   void _togglePanel() => setState(() => panelOpen.value = !panelOpen.value);
 
+  /// Opens the History (unless a sheet is already open over the map).
+  void _openHistory() {
+    final game = _game;
+    if (game == null || ModalRoute.of(context)?.isCurrent != true) return;
+    showHistory(context, game);
+  }
+
   /// The game's keys, wherever the keyboard focus is: Space pauses or
   /// plays, 1 to 4 pick a speed, S stops the selected army, M chooses
   /// where it goes (Move to), Escape ends that (or Add stop), else clears
-  /// the selection, P hides or shows the panel. (Home, for the camera, is
-  /// in MapView.)
+  /// the selection, P hides or shows the panel, H opens the History.
+  /// (Home, for the camera, is in MapView.)
   bool _onKey(KeyEvent e) {
     final game = _game;
     if (game == null || e is! KeyDownEvent) return false;
@@ -102,6 +110,8 @@ class _MapScreenState extends State<MapScreen>
       game.escape();
     } else if (key == LogicalKeyboardKey.keyP) {
       _togglePanel();
+    } else if (key == LogicalKeyboardKey.keyH) {
+      _openHistory();
     } else {
       return false; // not ours: let others have it
     }
@@ -116,6 +126,12 @@ class _MapScreenState extends State<MapScreen>
         title: const Text('OpenProvinces'),
         actions: [
           if (game != null) ClockBar(game: game),
+          if (game != null)
+            IconButton(
+              icon: const Icon(Icons.timeline),
+              tooltip: 'History (H)',
+              onPressed: _openHistory,
+            ),
           // Light, dark, or as the system is.
           ValueListenableBuilder(
             valueListenable: themeMode,
