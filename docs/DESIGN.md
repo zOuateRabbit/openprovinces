@@ -628,10 +628,10 @@ class Battle {
   Row Level Security) or one JSON document per match (same as the save file)
 - Map look: drawn province shapes, or real-world borders (Natural Earth,
   OpenStreetMap)
-- License: AGPL (forks stay open) or MIT, and a separate license for art
+- License: the code is AGPL-3.0 (decided, see LICENSE); still open: a
+  separate license for art
   assets
 - Where the online version runs, and how it's paid for
-- Buildings and resources: which ones, and are any in the MVP?
 - Starting provinces per nation: a section in the map file (until then the
   game setup passes them in)
 - Road battles: the radius value, and which province a point on a road

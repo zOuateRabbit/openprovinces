@@ -4,8 +4,9 @@ A free, open-source grand strategy game in the spirit of Supremacy 1914:
 conquer provinces on a world map, in slow matches that last days or weeks,
 against other players online or against bots on your own computer.
 
-> **Status: design phase.** Nothing to play yet. The rules being designed are
-> in [docs/DESIGN.md](docs/DESIGN.md).
+> **Status: early prototype.** A local match against a bot runs on a small
+> test map (Windows desktop for now). Online play doesn't exist yet. The
+> rules, decided and open, are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Why another strategy game
 
@@ -21,18 +22,21 @@ against other players online or against bots on your own computer.
 
 ## How it plays
 
-- The map is a set of **provinces**, each with a **city**. Armies march along
-  the borders between them; travel takes time, shown as "arrives in 2 h 15".
-- Every province you own **produces infantry** in its city, more in your
-  capital and in provinces with high **morale**.
-- Take a province by entering it with no enemy army left. Newly conquered
-  provinces start with low morale and may **rebel**, going back to their
-  previous owner.
-- **Battles** start when armies meet and are fought in rounds, one per game
-  hour. Army size, morale and terrain decide the losses; an army whose morale
-  breaks retreats.
-- Each match has its own **settings**: speed (up to 60× online), night pause,
-  and how to win (all capitals, a share of the provinces, or a time limit).
+- The map is a set of **provinces**, each with a **city**, linked by
+  **roads**. Click or drag an army to send it to a city or to any spot on a
+  road; travel takes story time.
+- Cities with a **recruitment office** recruit infantry, more in your capital
+  and with high **morale**. Provinces produce **money, food and materials**
+  for your nation; armies eat food, and you spend the rest on **buildings**
+  (fortress, barracks, farm, market).
+- Take a city by entering it with no defenders left. Conquered provinces
+  start with low morale and may **rebel**.
+- **Battles** start when enemies meet, in a city or on a road, and losses
+  come continuously. Size, morale, terrain and fortresses decide them; an
+  army whose morale breaks retreats.
+- **Bots** expand, defend and build, so you can play alone.
+- Each match will have its own **settings**: speed, night pause, and how to
+  win.
 
 ## Built with
 
@@ -43,9 +47,15 @@ against other players online or against bots on your own computer.
 
 ## Contributing
 
-Not yet: the project is at the design stage. Ideas and feedback are welcome
-once the repository is public.
+Ideas and feedback are welcome in the issues. The game is built step by step
+from [docs/DESIGN.md](docs/DESIGN.md), so please open an issue to discuss a
+change before sending code.
 
 ## License
 
-Not chosen yet.
+The code is released under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0): you may use,
+study, change and share it, and anyone who distributes a modified version,
+or runs one on a server for others, must share its source under the same
+license. Art and other assets will get their own license when there are
+some.
