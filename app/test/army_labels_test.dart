@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openprovinces/map/army_labels.dart';
 import 'package:openprovinces/map/map_layout.dart';
+import 'package:openprovinces/map/unit_symbols.dart';
 
 void main() {
   late GameMap map;
@@ -191,5 +192,42 @@ void main() {
     final labels = placeLabels(layout, withArmies([army('a', 'p1', 'A')]));
     expect(layout.shows(labels.single.box), isTrue);
     expect(labels.single.box.top, greaterThanOrEqualTo(0));
+  });
+
+  test('the box shows what the army is made of, with room for it', () {
+    final layout = MapLayout(map, size);
+    final infantry = placeLabels(layout, withArmies([army('a', 'p1', 'A')]));
+    final gunner = army('a', 'p1', 'A').copyWith(guns: 4);
+    final withGuns = placeLabels(layout, withArmies([gunner]));
+    expect(infantry.single.kind, UnitKind.infantry);
+    expect(withGuns.single.kind, UnitKind.artillery);
+    expect(withGuns.single.text, '10k'); // guns: by the symbol, not the text
+    // The box holds the symbol before the text.
+    final s = layout.symbolScale;
+    expect(
+      withGuns.single.box.width,
+      closeTo(badgeSize('10k', s).width + 15 * s, 1e-6),
+    );
+    // App icons with guns: a walking person and a crosshair, wider.
+    final icons = placeLabels(
+      layout,
+      withArmies([gunner]),
+      symbols: UnitSymbolStyle.icons,
+    );
+    expect(icons.single.box.width, greaterThan(withGuns.single.box.width));
+  });
+
+  test('a group with guns in any of its armies shows artillery', () {
+    expect(
+      kindOf([army('a', 'p1', 'A'), army('b', 'p1', 'A').copyWith(guns: 1)]),
+      UnitKind.artillery,
+    );
+    expect(kindOf([army('a', 'p1', 'A')]), UnitKind.infantry);
+  });
+
+  test('a saved style is read back; unknown is military', () {
+    expect(unitSymbolStyleNamed('icons'), UnitSymbolStyle.icons);
+    expect(unitSymbolStyleNamed(null), UnitSymbolStyle.military);
+    expect(unitSymbolStyleNamed('tanks'), UnitSymbolStyle.military);
   });
 }

@@ -9,7 +9,8 @@ import '../game/game_controller.dart';
 import '../game/history_sheet.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
-import '../settings.dart' show nextThemeMode, panelOpen, themeMode;
+import 'unit_symbols.dart' show UnitSymbolStyle;
+import '../settings.dart' show nextThemeMode, panelOpen, themeMode, unitSymbols;
 import 'map_loader.dart';
 import 'map_view.dart';
 
@@ -134,6 +135,24 @@ class _MapScreenState extends State<MapScreen>
               tooltip: 'History (H)',
               onPressed: _openHistory,
             ),
+          // How army boxes show what armies are made of.
+          ValueListenableBuilder(
+            valueListenable: unitSymbols,
+            builder: (context, style, _) => PopupMenuButton<UnitSymbolStyle>(
+              icon: const Icon(Icons.military_tech),
+              tooltip: 'Unit symbols',
+              initialValue: style,
+              onSelected: (s) => unitSymbols.value = s,
+              itemBuilder: (context) => [
+                for (final s in UnitSymbolStyle.values)
+                  CheckedPopupMenuItem(
+                    value: s,
+                    checked: s == style,
+                    child: Text(s.label),
+                  ),
+              ],
+            ),
+          ),
           // Light, dark, or as the system is.
           ValueListenableBuilder(
             valueListenable: themeMode,

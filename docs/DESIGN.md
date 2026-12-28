@@ -339,7 +339,8 @@ economy (see Open questions).
   men loses 10 % of its guns, the fractions adding up (`gunWear`) until
   they make a whole gun; a destroyed or surrendered army loses them all.
   Losses are still counted in men.
-- Shown: the army box reads "10k · 4g", the details "4 guns", the hover
+- Shown: the army box's **symbol** says it has guns (see §8c, Army
+  counters), the details "4 guns", the hover
   card "1st Army: 10k, 4 guns", the battle lines "Westmark: 10k + 4
   guns". (The battle report's cards and chart stay in men.)
 - Step 3: **fire at range** (§12).
@@ -485,7 +486,7 @@ display next):
   until the end of the next one. Ordered with the panel's **Forced march
   (F)** button (for a group: all its armies); the army's details read
   "Morale: 85, forced march", and its box on the map carries an orange
-  **runner** mark. Bots don't use it yet.
+  **runner** mark on its top left corner. Bots don't use it yet.
 
 **Later**:
 
@@ -582,10 +583,19 @@ side panel becomes a bottom sheet):
 
 - **Map**: provinces coloured by owner, a dot per city, army stacks with
   their size, moving armies on their road with a countdown.
-- **Army counters**: MVP, a small box in the owner's colour with the unit
-  count, next to the city circle or on the road. Later, **icons** (per unit
-  type): they take little room and can be customised (a cosmetic, see
-  "Nation look"). Armies in one city are stacked upwards for now.
+- **Army counters**: a small box in the owner's colour with a **unit
+  symbol** then the men, next to the city circle or on the road. The
+  symbol says what the army (or group) is made of: infantry, or with guns
+  (any of its armies); later motorized, tanks. One symbol per box,
+  whatever the mix (built). **Styles**, a setting (the AppBar's "Unit
+  symbols" menu, kept between runs): **Military symbols** (the default: a
+  small frame with a cross, a dot for guns, in the map-symbol tradition)
+  and **App icons** (a walking person, a crosshair for guns). A style is
+  data plus a drawing function (`map/unit_symbols.dart`), so more can be
+  added; all are free for now, and some could later be premium cosmetics
+  (see "Nation look"; open: which, and how they are checked, e.g. by the
+  server in online matches). Armies in one city are stacked upwards for
+  now.
 - **Army labels** (next, step 9.3d): a **dot** where the army is, and a
   short line to a **box** with its men; dot and box both clickable. Boxes
   never overlap: each tries ~8 **slots** around its dot (nearest first)
@@ -660,6 +670,7 @@ side panel becomes a bottom sheet):
   not free.
 - **Theme**: an olive seed colour; light, dark or as the system, with the
   AppBar button, kept between runs (shared_preferences, settings.dart).
+  The unit symbols style is kept the same way.
 - **Refresh**: the map moves every frame; the panel, stocks and clock
   refresh once a real second (at once on actions), the stocks counting
   smoothly between.

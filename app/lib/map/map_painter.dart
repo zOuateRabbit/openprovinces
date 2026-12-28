@@ -9,6 +9,7 @@ import 'army_labels.dart';
 import 'details.dart' show formatMen;
 import 'map_layout.dart';
 import 'player_colors.dart';
+import 'unit_symbols.dart';
 
 /// Draws a map as a graph: roads as lines, cities as lettered circles in
 /// their owner's colour, armies as dots with a box of their men.
@@ -26,7 +27,11 @@ class MapPainter extends CustomPainter {
     this.memory,
     this.drag,
     this.dark = false,
+    this.symbols = UnitSymbolStyle.military,
   }) : super(repaint: transform);
+
+  /// How unit symbols are drawn in army boxes (a setting).
+  final UnitSymbolStyle symbols;
 
   /// Drawn for a dark theme: light roads and names on a dark ground.
   final bool dark;
@@ -213,6 +218,7 @@ class MapPainter extends CustomPainter {
       selectedArmyId: selectedArmyId,
       playerId: playerId,
       memory: memory,
+      symbols: symbols,
     ).reversed.toList();
     for (final label in labels) {
       final color = colorOf(state, label.ownerId);
@@ -259,10 +265,12 @@ class MapPainter extends CustomPainter {
         // The white border keeps the box visible on roads and cities.
         border: selected ? _selectionColor : Colors.white,
         borderWidth: (selected ? 3 : 1.5) * s,
+        symbol: (symbols, label.kind),
       );
-      // A forced march: a runner on an orange disc, on the box's left edge.
+      // A forced march: a runner on an orange disc, on the box's top left
+      // corner (clear of its symbol).
       if (label.armies.any((a) => a.forcedMarch)) {
-        final c = label.box.centerLeft;
+        final c = label.box.topLeft;
         _drawIcon(canvas, forcedMarchIcon, c, s);
         canvas.drawCircle(
           c,
@@ -453,7 +461,8 @@ class MapPainter extends CustomPainter {
     }
   }
 
-  /// A small rounded box with [label] in it, centred on [center].
+  /// A small rounded box with [label] in it, centred on [center]; for an
+  /// army, its unit [symbol] (style and kind) before the text.
   void _drawBadge(
     Canvas canvas,
     String label,
@@ -463,6 +472,7 @@ class MapPainter extends CustomPainter {
     required Color textColor,
     required Color border,
     required double borderWidth,
+    (UnitSymbolStyle, UnitKind)? symbol,
   }) {
     final text = TextPainter(
       text: TextSpan(
@@ -476,7 +486,8 @@ class MapPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     // The size army boxes are placed with (see placeLabels).
-    final size = badgeSize(label, s);
+    final room = symbol == null ? 0.0 : symbolWidth(symbol.$1, symbol.$2);
+    final size = badgeSize(label, s, symbol: room);
     final box = RRect.fromRectAndRadius(
       Rect.fromCenter(center: center, width: size.width, height: size.height),
       Radius.circular(3 * s),
@@ -489,7 +500,23 @@ class MapPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = borderWidth,
     );
-    text.paint(canvas, center - Offset(text.width / 2, text.height / 2));
+    // The symbol at the left, the text centred in the room after it.
+    if (symbol != null) {
+      final left = box.outerRect.left + 4 * s;
+      paintUnitSymbol(
+        canvas,
+        symbol.$1,
+        symbol.$2,
+        Offset(left, center.dy),
+        s,
+        textColor,
+      );
+    }
+    final shift = Offset(room * s / 2, 0);
+    text.paint(
+      canvas,
+      center + shift - Offset(text.width / 2, text.height / 2),
+    );
   }
 
   /// One letter, centred in the city's circle.
@@ -551,7 +578,8 @@ class MapPainter extends CustomPainter {
       !setEquals(oldDelegate.hoveredArmyIds, hoveredArmyIds) ||
       oldDelegate.playerId != playerId ||
       oldDelegate.drag != drag ||
-      oldDelegate.dark != dark;
+      oldDelegate.dark != dark ||
+      oldDelegate.symbols != symbols;
 }
 
 /// One small icon by a city: what it shows, on which colour, for the

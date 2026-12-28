@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart'
     show
         Brightness,
         Card,
+        CheckedPopupMenuItem,
         CustomPaint,
         InteractiveViewer,
         ListTile,
@@ -16,13 +17,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openprovinces/main.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:openprovinces/game/side_panel.dart';
-import 'package:openprovinces/settings.dart' show panelOpen, themeMode;
+import 'package:openprovinces/settings.dart'
+    show panelOpen, themeMode, unitSymbols;
 import 'package:openprovinces/map/army_labels.dart';
 import 'package:openprovinces/map/details.dart' show formatMen;
 import 'package:openprovinces/map/hover_card.dart';
 import 'package:openprovinces/map/map_layout.dart';
 import 'package:openprovinces/map/map_painter.dart';
 import 'package:openprovinces/map/map_view.dart';
+import 'package:openprovinces/map/unit_symbols.dart';
 
 void main() {
   /// Starts the app and waits until the test map is loaded and drawn.
@@ -403,6 +406,25 @@ void main() {
     expect(find.byTooltip('Theme: dark'), findsOneWidget);
   });
 
+  testWidgets('the unit symbols menu switches the style', (tester) async {
+    addTearDown(() => unitSymbols.value = UnitSymbolStyle.military); // global
+    await startApp(tester);
+    await tester.tap(find.byTooltip('Unit symbols'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400)); // the menu opens
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<UnitSymbolStyle>, 'App icons'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(unitSymbols.value, UnitSymbolStyle.icons);
+    final painter = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((p) => p.painter)
+        .whereType<MapPainter>()
+        .single;
+    expect(painter.symbols, UnitSymbolStyle.icons);
+  });
   testWidgets('the mouse wheel zooms smoothly, around the pointer', (
     tester,
   ) async {

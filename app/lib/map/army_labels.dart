@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'details.dart' show formatMen;
 import 'map_layout.dart';
+import 'unit_symbols.dart';
 
 /// One army box on the map: an army, or a group of one player's armies too
 /// close together to get a box each, joined to where they are by a line.
@@ -14,6 +15,7 @@ class ArmyLabel {
     required this.anchorRadius,
     required this.box,
     required this.text,
+    this.kind = UnitKind.infantry,
   });
 
   /// One army, or a group: all of one owner, the first one placed first.
@@ -34,6 +36,9 @@ class ArmyLabel {
 
   /// What the box says: "10k", or "3 · 25k" for a group.
   final String text;
+
+  /// What its armies are made of: the symbol drawn before [text].
+  final UnitKind kind;
 
   String get ownerId => armies.first.ownerId;
   bool get isGroup => armies.length > 1;
@@ -103,13 +108,15 @@ const _slotCount = 8 * _rings; // 8 = _directions.length
 /// A box for every army in [state], placed so that no two overlap, nor
 /// cover a city, its name, its garrison or its battle swords, when there is
 /// room. The selected army is placed first, then [playerId]'s, then the
-/// biggest. Pass the same [memory] every frame to keep boxes still.
+/// biggest. Pass the same [memory] every frame to keep boxes still. Each
+/// box has room for its unit symbol, drawn in [symbols].
 List<ArmyLabel> placeLabels(
   MapLayout layout,
   GameState state, {
   String? selectedArmyId,
   String? playerId,
   LabelMemory? memory,
+  UnitSymbolStyle symbols = UnitSymbolStyle.military,
 }) {
   final s = layout.symbolScale;
 
@@ -155,14 +162,12 @@ List<ArmyLabel> placeLabels(
   final labels = <ArmyLabel>[];
   for (final i in order) {
     final g = groups[i];
-    // "10k", "2 · 18k"; with guns "10k · 4g".
-    final guns = g.armies.fold(0, (n, a) => n + a.guns);
-    final text =
-        (g.armies.length == 1
-            ? formatMen(g.men)
-            : '${g.armies.length} · ${formatMen(g.men)}') +
-        (guns > 0 ? ' · ${guns}g' : '');
-    final size = badgeSize(text, s);
+    // "10k", "2 · 18k", after the symbol of what they are made of.
+    final text = g.armies.length == 1
+        ? formatMen(g.men)
+        : '${g.armies.length} · ${formatMen(g.men)}';
+    final kind = kindOf(g.armies);
+    final size = badgeSize(text, s, symbol: symbolWidth(symbols, kind));
     Rect boxIn(int slot) => _boxAt(g.anchor, g.anchorRadius, size, slot, s);
 
     final previous = memory?._slots[g.key];
@@ -181,6 +186,7 @@ List<ArmyLabel> placeLabels(
         anchorRadius: g.anchorRadius,
         box: box,
         text: text,
+        kind: kind,
       ),
     );
   }
@@ -281,8 +287,9 @@ Rect roadSwordsRect(MapLayout layout, Battle battle) => Rect.fromCircle(
 
 /// The size of a badge (army box, garrison) showing [label]: its text at
 /// 10 × [s] bold, with 4 × [s] of room left and right, 1 × [s] above and
-/// below (as the painter draws it).
-Size badgeSize(String label, double s) {
+/// below (as the painter draws it); and for an army box [symbol] × [s]
+/// more, for its unit symbol before the text.
+Size badgeSize(String label, double s, {double symbol = 0}) {
   final text = TextPainter(
     text: TextSpan(
       text: label,
@@ -290,7 +297,7 @@ Size badgeSize(String label, double s) {
     ),
     textDirection: TextDirection.ltr,
   )..layout();
-  return Size(text.width + 8 * s, text.height + 2 * s);
+  return Size(text.width + (8 + symbol) * s, text.height + 2 * s);
 }
 
 /// Where [army] is drawn from: its dot on the road, or its city's centre;

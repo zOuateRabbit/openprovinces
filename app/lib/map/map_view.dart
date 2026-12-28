@@ -14,6 +14,7 @@ import 'details.dart' show destinationName, formatDuration;
 import 'hover_card.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
+import '../settings.dart' show unitSymbols;
 
 /// Shows a game in the graph view, filling the space it's given.
 /// Hovering an army, a city or a road shows its details in the side panel;
@@ -365,136 +366,140 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
   );
 
   /// The map itself, with its pointer handling: hover, drag, click.
-  Widget _mouse(
-    Size size,
-    GameController game,
-    Set<String> hoveredArmyIds,
-  ) => MouseRegion(
-    cursor: _drag != null
-        ? SystemMouseCursors.grabbing
-        : _overOwnArmy
-        ? SystemMouseCursors.grab
-        // Choosing where an army goes (Move to, Add stop): aim.
-        : game.choosingMove || game.addingStop
-        ? SystemMouseCursors.precise
-        : MouseCursor.defer,
-    onHover: (e) {
-      _hover(size, e.localPosition);
-      setState(() => _pointer = e.localPosition); // the card follows
-      final over = _ownArmiesAt(size, e.localPosition) != null;
-      if (over != _overOwnArmy) setState(() => _overOwnArmy = over);
-    },
-    onExit: (_) {
-      game.hover(null);
-      setState(() => _pointer = null);
-    },
-    // A press on our armies drags them; anywhere else the
-    // InteractiveViewer below pans, and a click selects or orders.
-    child: RawGestureDetector(
-      gestures: {
-        ArmyDragRecognizer:
-            GestureRecognizerFactoryWithHandlers<ArmyDragRecognizer>(
-              () => ArmyDragRecognizer(
-                armiesAt: (pos) => _ownArmiesAt(size, pos),
-              ),
-              (r) {
-                r.onMove = (armies, pos) => setState(
-                  () => _drag = (
-                    armyIds: [for (final a in armies) a.id],
-                    pointer: pos,
+  Widget _mouse(Size size, GameController game, Set<String> hoveredArmyIds) =>
+      MouseRegion(
+        cursor: _drag != null
+            ? SystemMouseCursors.grabbing
+            : _overOwnArmy
+            ? SystemMouseCursors.grab
+            // Choosing where an army goes (Move to, Add stop): aim.
+            : game.choosingMove || game.addingStop
+            ? SystemMouseCursors.precise
+            : MouseCursor.defer,
+        onHover: (e) {
+          _hover(size, e.localPosition);
+          setState(() => _pointer = e.localPosition); // the card follows
+          final over = _ownArmiesAt(size, e.localPosition) != null;
+          if (over != _overOwnArmy) setState(() => _overOwnArmy = over);
+        },
+        onExit: (_) {
+          game.hover(null);
+          setState(() => _pointer = null);
+        },
+        // A press on our armies drags them; anywhere else the
+        // InteractiveViewer below pans, and a click selects or orders.
+        child: RawGestureDetector(
+          gestures: {
+            ArmyDragRecognizer:
+                GestureRecognizerFactoryWithHandlers<ArmyDragRecognizer>(
+                  () => ArmyDragRecognizer(
+                    armiesAt: (pos) => _ownArmiesAt(size, pos),
                   ),
-                );
-                r.onEnd = (armies, pos, {required moved}) =>
-                    _dragEnd(size, armies, pos, moved: moved);
-                r.onCancel = () => setState(() => _drag = null);
-              },
-            ),
-      },
-      child: GestureDetector(
-        onTapUp: (e) => _tap(size, e.localPosition),
-        child: Stack(
-          children: [
-            SizedBox.expand(
-              child: CustomPaint(
-                painter: MapPainter(
-                  game.map,
-                  game.state,
-                  _transform,
-                  selectedArmyId: game.selectedArmy?.id,
-                  selectedProvinceId: game.selectedProvince?.id,
-                  selectedGroupIds: {for (final a in game.selectedGroup) a.id},
-                  hoveredArmyIds: hoveredArmyIds,
-                  playerId: game.playerId,
-                  memory: _labels,
-                  drag: _preview(size),
-                  dark: Theme.of(context).brightness == Brightness.dark,
+                  (r) {
+                    r.onMove = (armies, pos) => setState(
+                      () => _drag = (
+                        armyIds: [for (final a in armies) a.id],
+                        pointer: pos,
+                      ),
+                    );
+                    r.onEnd = (armies, pos, {required moved}) =>
+                        _dragEnd(size, armies, pos, moved: moved);
+                    r.onCancel = () => setState(() => _drag = null);
+                  },
                 ),
-              ),
+          },
+          child: GestureDetector(
+            onTapUp: (e) => _tap(size, e.localPosition),
+            child: Stack(
+              children: [
+                SizedBox.expand(
+                  child: ValueListenableBuilder(
+                    valueListenable: unitSymbols,
+                    builder: (context, symbols, _) => CustomPaint(
+                      painter: MapPainter(
+                        game.map,
+                        game.state,
+                        _transform,
+                        selectedArmyId: game.selectedArmy?.id,
+                        selectedProvinceId: game.selectedProvince?.id,
+                        selectedGroupIds: {
+                          for (final a in game.selectedGroup) a.id,
+                        },
+                        hoveredArmyIds: hoveredArmyIds,
+                        playerId: game.playerId,
+                        memory: _labels,
+                        drag: _preview(size),
+                        dark: Theme.of(context).brightness == Brightness.dark,
+                        symbols: symbols,
+                      ),
+                    ),
+                  ),
+                ),
+                // Draws nothing: it only turns wheel, pinch and drag into the
+                // zoom/pan matrix inside _transform.
+                InteractiveViewer(
+                  transformationController: _transform,
+                  minScale: 1,
+                  maxScale: 8,
+                  // Its own wheel zoom, exp(-dy / scaleFactor), made ×1: the
+                  // Listener below zooms smoothly instead.
+                  scaleFactor: double.infinity,
+                  // Grabbing the map stops a glide, not fight it; but the wheel
+                  // also "starts an interaction" here, right after the Listener
+                  // began its glide: that one goes on.
+                  onInteractionStart: (_) {
+                    if (_wheeling) {
+                      _wheeling = false;
+                    } else {
+                      _glide.stop();
+                    }
+                  },
+                  // Inside it, so it gets the wheel before InteractiveViewer.
+                  child: Listener(
+                    // Hit everywhere: its box is empty, so by default the
+                    // wheel would pass through it.
+                    behavior: HitTestBehavior.opaque,
+                    onPointerSignal: (e) {
+                      if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) {
+                        return;
+                      }
+                      _wheeling = true;
+                      // The event's position is in the zoomed content: back to
+                      // the map view's own pixels.
+                      final pos = MatrixUtils.transformPoint(
+                        _transform.value,
+                        e.localPosition,
+                      );
+                      _wheel(size, pos, e.scrollDelta.dy);
+                    },
+                    child: SizedBox.fromSize(size: size),
+                  ),
+                ),
+                // What the pointer is on, next to it (not while dragging
+                // or choosing where an army goes: the preview shows its
+                // own note).
+                Positioned.fill(
+                  child: HoverCard(
+                    game: game,
+                    pointer:
+                        _drag == null && !game.choosingMove && !game.addingStop
+                        ? _pointer
+                        : null,
+                  ),
+                ),
+                // Back to the whole map (also the Home key).
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: IconButton.filledTonal(
+                    icon: const Icon(Icons.zoom_out_map),
+                    tooltip: 'Whole map (Home)',
+                    onPressed: _home,
+                  ),
+                ),
+              ],
             ),
-            // Draws nothing: it only turns wheel, pinch and drag into the
-            // zoom/pan matrix inside _transform.
-            InteractiveViewer(
-              transformationController: _transform,
-              minScale: 1,
-              maxScale: 8,
-              // Its own wheel zoom, exp(-dy / scaleFactor), made ×1: the
-              // Listener below zooms smoothly instead.
-              scaleFactor: double.infinity,
-              // Grabbing the map stops a glide, not fight it; but the wheel
-              // also "starts an interaction" here, right after the Listener
-              // began its glide: that one goes on.
-              onInteractionStart: (_) {
-                if (_wheeling) {
-                  _wheeling = false;
-                } else {
-                  _glide.stop();
-                }
-              },
-              // Inside it, so it gets the wheel before InteractiveViewer.
-              child: Listener(
-                // Hit everywhere: its box is empty, so by default the
-                // wheel would pass through it.
-                behavior: HitTestBehavior.opaque,
-                onPointerSignal: (e) {
-                  if (e is! PointerScrollEvent || e.scrollDelta.dy == 0) {
-                    return;
-                  }
-                  _wheeling = true;
-                  // The event's position is in the zoomed content: back to
-                  // the map view's own pixels.
-                  final pos = MatrixUtils.transformPoint(
-                    _transform.value,
-                    e.localPosition,
-                  );
-                  _wheel(size, pos, e.scrollDelta.dy);
-                },
-                child: SizedBox.fromSize(size: size),
-              ),
-            ),
-            // What the pointer is on, next to it (not while dragging
-            // or choosing where an army goes: the preview shows its
-            // own note).
-            Positioned.fill(
-              child: HoverCard(
-                game: game,
-                pointer: _drag == null && !game.choosingMove && !game.addingStop
-                    ? _pointer
-                    : null,
-              ),
-            ),
-            // Back to the whole map (also the Home key).
-            Positioned(
-              right: 8,
-              bottom: 8,
-              child: IconButton.filledTonal(
-                icon: const Icon(Icons.zoom_out_map),
-                tooltip: 'Whole map (Home)',
-                onPressed: _home,
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
