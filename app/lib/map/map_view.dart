@@ -225,15 +225,21 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
     if (_isDoubleClick(pos)) return _zoomInAt(size, pos);
     final hit = _hitAt(size, pos);
     if (hit is List<Army>) return widget.game.clickOnGroup(hit);
-    if (hit is Battle) return widget.game.clickOnBattle(hit);
+    if (hit is Battle) {
+      return widget.game.clickOnBattle(hit, addStop: _shift);
+    }
     final spot = hit is Road ? _layout(size).roadSpotAt(pos) : null;
     widget.game.clickOn(
       army: hit is Army ? hit : null,
       province: hit is MapProvince ? hit : null,
       road: spot?.road,
       km: spot?.km,
+      addStop: _shift,
     );
   }
+
+  /// Whether Shift is held: a click or a drop then adds a stop.
+  bool get _shift => HardwareKeyboard.instance.isShiftPressed;
 
   /// The armies being dragged (one, or a group box's), and where the
   /// pointer is: null when none.
@@ -285,6 +291,7 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
       province: province,
       road: spot?.road,
       km: spot?.km,
+      addStop: _shift,
     );
   }
 
@@ -305,6 +312,7 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
         province: province,
         road: spot?.road,
         km: spot?.km,
+        addStop: _shift,
       ))
         if (a.moving) a,
     ];
@@ -312,7 +320,7 @@ class _MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
       return (armies: const [], pointer: drag.pointer, note: null);
     }
     final days = planned
-        .map((a) => daysToArrive(a, game.map))
+        .map((a) => plannedDaysToArrive(a, game.map))
         .reduce((a, b) => a > b ? a : b);
     final time = Duration(
       microseconds: (days * Duration.microsecondsPerDay).round(),

@@ -123,14 +123,29 @@ be balanced by playtesting.
   the pull-out cost). The note shows the slowest army's time ("3 armies ·
   To Eastholm · 2d 4h").
 - **After an order** (a click or a drop), nothing stays selected: click
-  the army again to redirect or stop it.
+  the army again to redirect or stop it. Adding a stop (below) is the
+  exception: the army stays selected, to add more.
 - **Multi-province orders**: when the player picks a far destination, the
   engine computes the **fastest path** on the graph (travel time = road
   length / quality, Dijkstra's algorithm) and stores the **roads** still to
   take as a list. When the army reaches the end of its road, it takes the
   next road in the list, with progress back to 0.
-- Later: **waypoints**, so the player can force a longer route through
-  chosen provinces.
+- **Stops** (waypoints, built): the player can force a route through
+  chosen places. An army keeps a list of **stops still to come** after the
+  end of its current route; each is a city or any spot on a road. On
+  reaching the end of its route, it sets off to the next stop by the
+  fastest way (turning back on a road if that is faster), without waiting.
+  Its leg to the next stop starts in the next slice of `advance`, so the
+  cities entered in one slice all lie on one leg (at most an hour lost per
+  stop at top speed). A new order or Stop drops the stops; so does a
+  retreat. An army halted by a city battle keeps them and goes on after.
+  - In the app: **Shift+click** (or Shift+drop) on a city or a road spot
+    adds a stop at the end of the selected army's (or group's) route; an
+    army with no route is just sent there. The army's panel has an **Add
+    stop** button: while on ("Done adding stops" ends it), plain clicks
+    add stops; it ends when the army is no longer selected. The route line
+    runs through every stop, with a dot on each one before the last; the
+    panel says "To Eastholm via 1 stop, arrives …", timed to the last stop.
 - An army moves at the **speed of its slowest unit type**. Each unit type has
   a speed in km/day (MVP: infantry 25 km/day *(placeholder)*; later in the
   era file).
@@ -718,3 +733,5 @@ Not decided: ideas to discuss before building them.
 - ~~**Faster construction**~~: built, see §5b (Speed up / Finish now).
 
 Also add, more constructions, but more expensive with decreasing yields like farms etc
+- **Attrition**: armies lose **morale** and possibly **troops** when marching through hostile or difficult terrain, or when supply lines are stretched. Open: the rate of attrition, the effect of terrain and weather, and how supply is managed.
+Also, each army should have a target number of troops, when at a city it will resupply from men there

@@ -330,7 +330,10 @@ GameState _afterLosses(
       final path = retreatPath(next, map, a);
       retreating = path == null
           ? null
-          : a.startRoad(path.first, path.sublist(1)).withStop(null);
+          : a
+                .startRoad(path.first, path.sublist(1))
+                .copyWith(waypoints: const [])
+                .withStop(null);
     }
     next = next.copyWith(
       armies: [
@@ -380,7 +383,7 @@ GameState _afterLosses(
       ),
     ]);
     next = battle.roadId == null
-        ? _endBattle(next, id, t)
+        ? _endBattle(next, map, id, t)
         : _endRoadBattle(next, battle);
     return next.copyWith(
       battles: [
@@ -413,6 +416,7 @@ Army _turnBack(Army army, GameMap map) => army
       progress: 1 - army.progress,
       path: const [],
       moving: true,
+      waypoints: const [],
     )
     .withStop(null);
 
@@ -431,7 +435,12 @@ GameState _endRoadBattle(GameState state, Battle battle) => state.copyWith(
 /// [state] after the battle in [provinceId]'s city ended (at story time
 /// [at]): the side left takes the city if it isn't theirs yet, and its
 /// armies that were only passing through go on along their route.
-GameState _endBattle(GameState state, String provinceId, DateTime at) {
+GameState _endBattle(
+  GameState state,
+  GameMap map,
+  String provinceId,
+  DateTime at,
+) {
   final standing = [
     for (final a in state.armies)
       if (a.roadId == null && a.provinceId == provinceId) a,
@@ -441,10 +450,12 @@ GameState _endBattle(GameState state, String provinceId, DateTime at) {
   return next.copyWith(
     armies: [
       for (final a in next.armies)
-        if (a.roadId == null && a.provinceId == provinceId && a.path.isNotEmpty)
+        if (a.roadId != null || a.provinceId != provinceId)
+          a
+        else if (a.path.isNotEmpty)
           a.startRoad(a.path.first, a.path.sublist(1))
         else
-          a,
+          onToNextStop(a, map),
     ],
   );
 }

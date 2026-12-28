@@ -230,4 +230,131 @@ void main() {
       expect(westArmy(state).stopKm, isNull);
     });
   });
+
+  group('orderAddStop: stops on the way', () {
+    const viaB = Waypoint.city('B');
+
+    test('to Eastholm through Northwood, not the fastest way', () {
+      var state = orderMove(game(), map, 'p1', 'army-1', 'B');
+      state = orderAddStop(
+        state,
+        map,
+        'p1',
+        'army-1',
+        const Waypoint.city('E'),
+      );
+      final army = westArmy(state);
+      expect(army.roadId, 'r1');
+      expect(army.path, isEmpty);
+      expect(army.waypoints, [const Waypoint.city('E')]);
+      // 3 days = 75 km: past Northwood (70.7 km), on toward Eastholm.
+      final after = westArmy(advance(state, map, const Duration(days: 3)));
+      expect(after.roadId, 'r6');
+      expect(after.provinceId, 'B');
+      expect(after.moving, isTrue);
+      expect(after.waypoints, isEmpty);
+    });
+
+    test('several stops, one after the other', () {
+      var state = orderMove(game(), map, 'p1', 'army-1', 'B');
+      state = orderAddStop(
+        state,
+        map,
+        'p1',
+        'army-1',
+        const Waypoint.city('C'),
+      );
+      state = orderAddStop(
+        state,
+        map,
+        'p1',
+        'army-1',
+        const Waypoint.city('D'),
+      );
+      expect(westArmy(state).waypoints, hasLength(2));
+      // 70.7 + 50 + 50 km = 6.8 days.
+      final after = westArmy(advance(state, map, const Duration(days: 8)));
+      expect(after.provinceId, 'D');
+      expect(after.roadId, isNull);
+      expect(after.waypoints, isEmpty);
+    });
+
+    test('an army with no route: a plain move', () {
+      final on = westArmy(orderAddStop(game(), map, 'p1', 'army-1', viaB));
+      final plain = westArmy(orderMove(game(), map, 'p1', 'army-1', 'B'));
+      expect(on.roadId, plain.roadId);
+      expect(on.waypoints, isEmpty);
+    });
+
+    test('a stop partway along a road: it turns back there', () {
+      // 10 km along r7, then back through Midvale to Northwood.
+      var state = orderMoveTo(game(), map, 'p1', 'army-1', 'r7', 10);
+      state = orderAddStop(state, map, 'p1', 'army-1', viaB);
+      // 60 km to the stop: 2.4 days.
+      final back = westArmy(advance(state, map, const Duration(hours: 60)));
+      expect(back.roadId, 'r7');
+      expect(back.provinceId, 'E'); // turned back: coming from Eastholm's end
+      expect(back.moving, isTrue);
+      final there = westArmy(advance(state, map, const Duration(days: 6)));
+      expect(there.provinceId, 'B');
+      expect(there.roadId, isNull);
+    });
+
+    test('the last stop can be a spot on a road', () {
+      var state = orderMove(game(), map, 'p1', 'army-1', 'B');
+      state = orderAddStop(
+        state,
+        map,
+        'p1',
+        'army-1',
+        const Waypoint.onRoad('r6', 20),
+      );
+      final after = westArmy(advance(state, map, const Duration(days: 5)));
+      expect(after.roadId, 'r6');
+      expect(after.moving, isFalse);
+      expect(after.progress, closeTo(20 / map.road('r6').length, 1e-9));
+    });
+
+    test('a new move or a stop drops the stops', () {
+      var state = orderMove(game(), map, 'p1', 'army-1', 'C');
+      state = orderAddStop(state, map, 'p1', 'army-1', viaB);
+      expect(
+        westArmy(orderMove(state, map, 'p1', 'army-1', 'D')).waypoints,
+        isEmpty,
+      );
+      expect(westArmy(orderStop(state, 'p1', 'army-1')).waypoints, isEmpty);
+    });
+
+    test('the planned route runs through the stops', () {
+      var state = orderMove(game(), map, 'p1', 'army-1', 'B');
+      state = orderAddStop(
+        state,
+        map,
+        'p1',
+        'army-1',
+        const Waypoint.city('E'),
+      );
+      final route = plannedRouteOf(westArmy(state), map);
+      expect(
+        [for (final p in route) (p.x, p.y)],
+        [(0, 50), (50, 0), (100, 50)],
+      );
+      expect(waypointSpot(const Waypoint.onRoad('r2', 10), map).x, 10);
+      // 70.7 + 70.7 km at 25 km/day.
+      expect(
+        plannedDaysToArrive(westArmy(state), map),
+        closeTo(2 * map.road('r1').length / 25, 1e-9),
+      );
+    });
+
+    test('halted in a city by a battle, it goes on to its next stop after', () {
+      final halted = westArmy(game())
+          .enterCity('C')
+          .copyWith(waypoints: [const Waypoint.city('E')]);
+      final army = onToNextStop(halted, map);
+      expect(army.roadId, 'r7');
+      expect(army.moving, isTrue);
+      expect(army.waypoints, isEmpty);
+    });
+  });
 }

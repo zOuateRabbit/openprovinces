@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../model/game_map.dart';
 import '../model/match_state.dart';
+import 'orders.dart';
 import 'pathfinding.dart';
 
 /// Marching speed of each unit type on a normal road, in km per story day.
@@ -77,8 +78,23 @@ double daysToArrive(Army army, GameMap map) {
   return cost / armySpeed(army); // (km / quality) / (km/day) = days
 }
 
+/// [army], at the end of its route, set off toward its next stop by the
+/// fastest way; stops it is already at, or can't reach, are skipped. With
+/// no stop left, [army] as it is.
+Army onToNextStop(Army army, GameMap map) {
+  while (army.waypoints.isNotEmpty) {
+    final [stop, ...rest] = army.waypoints;
+    army = army.copyWith(waypoints: rest);
+    final leg = routeTo(army, map, stop);
+    if (leg != null && leg.moving) return leg;
+  }
+  return army;
+}
+
 /// Moves [army] for [elapsed] story time along its road, then along the roads
-/// of its path, using the leftover time after each arrival. Returns the army
+/// of its path, using the leftover time after each arrival. Reaching the end
+/// of its route, it sets off toward its next stop, if it has one, but walks
+/// that leg from the next call on. Returns the army
 /// as it is at the end, and the cities it entered on the way, in order. The
 /// original army is left unchanged.
 ///
@@ -106,7 +122,10 @@ double daysToArrive(Army army, GameMap map) {
         return (army: army.copyWith(progress: progress), entered: entered);
       }
       final stopped = army.copyWith(progress: stop, moving: false);
-      return (army: stopped.withStop(null), entered: entered);
+      return (
+        army: onToNextStop(stopped.withStop(null), map),
+        entered: entered,
+      );
     }
 
     final daysToEnd = (1 - army.progress) * road.length / kmPerDay;
@@ -134,7 +153,12 @@ double daysToArrive(Army army, GameMap map) {
       }
       army = army.startRoad(next.id, rest.sublist(1));
     } else {
-      army = army.withStop(null); // arrived: its route is done
+      // Arrived: its route is done. On to its next stop, if it has one:
+      // that leg starts in the next slice, so what advance() does with the
+      // cities entered here (a battle halting the army) keeps to this one.
+      army = army.withStop(null);
+      if (army.waypoints.isEmpty) break;
+      return (army: onToNextStop(army, map), entered: entered);
     }
   }
   return (army: army, entered: entered);

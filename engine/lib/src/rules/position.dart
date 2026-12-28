@@ -1,6 +1,7 @@
 import '../model/game_map.dart';
 import '../model/match_state.dart';
 import 'movement.dart';
+import 'orders.dart';
 
 /// Where [army] is on the map, in km: its city, or a point along its road.
 Point positionOf(Army army, GameMap map) {
@@ -72,6 +73,48 @@ List<Point> routeOf(Army army, GameMap map) {
   }
   return route;
 }
+
+/// The points of [army]'s whole planned route, in km: [routeOf] its
+/// current route, then each leg on to its stops, in turn. Just its
+/// position when it is not moving.
+List<Point> plannedRouteOf(Army army, GameMap map) {
+  final [first, ...rest] = legsOf(army, map);
+  return [
+    ...routeOf(first, map),
+    for (final leg in rest)
+      if (leg.moving) ...routeOf(leg, map).skip(1),
+  ];
+}
+
+/// Story days until [army] reaches the end of its whole planned route, its
+/// last stop: [daysToArrive] for each of its [legsOf].
+double plannedDaysToArrive(Army army, GameMap map) =>
+    legsOf(army, map).fold(0.0, (days, leg) => days + daysToArrive(leg, map));
+
+/// [army] as it is, then, if it is marching, the army as it will set off
+/// on each leg to its stops, in turn (with no stops of its own).
+List<Army> legsOf(Army army, GameMap map) {
+  final legs = [army];
+  if (!army.moving) return legs;
+  for (final stop in army.waypoints) {
+    final end = atRouteEnd(legs.last, map).copyWith(waypoints: const []);
+    final leg = routeTo(end, map, stop);
+    if (leg == null) break;
+    legs.add(leg);
+  }
+  return legs;
+}
+
+/// Where [stop] is on the map, in km: its city, or its spot on its road.
+Point waypointSpot(Waypoint stop, GameMap map) => switch (stop) {
+  Waypoint(:final provinceId?) => map.province(provinceId).city,
+  Waypoint(:final roadId?, :final km?) => pointOnRoad(
+    map.road(roadId),
+    map.road(roadId).provinceA,
+    km,
+  ),
+  _ => throw ArgumentError('Empty waypoint'),
+};
 
 /// The bends of [road], walked from [from]'s city, that come after
 /// [afterKm] along it, up to [untilKm] (null: to the far city), which ends

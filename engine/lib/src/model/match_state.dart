@@ -142,6 +142,31 @@ class ProvinceState {
 int troopCount(Map<String, int> units) =>
     units.values.fold(0, (sum, n) => sum + n);
 
+/// A stop an army goes to on its way: a province's city, or a spot partway
+/// along a road.
+class Waypoint {
+  final String? provinceId; // the city, or null for a spot on a road
+  final String? roadId; // the road, or null for a city
+  final double? km; // on that road, in km from its provinceA end
+
+  const Waypoint.city(String this.provinceId) : roadId = null, km = null;
+  const Waypoint.onRoad(String this.roadId, double this.km) : provinceId = null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Waypoint &&
+      other.provinceId == provinceId &&
+      other.roadId == roadId &&
+      other.km == km;
+
+  @override
+  int get hashCode => Object.hash(provinceId, roadId, km);
+
+  @override
+  String toString() =>
+      provinceId != null ? 'Waypoint($provinceId)' : 'Waypoint($roadId@$km)';
+}
+
 /// An army: troops standing in a city, or on a road.
 class Army {
   final String id;
@@ -159,6 +184,10 @@ class Army {
   /// provinceA end; null = at the road's end, in the city.
   final double? stopKm;
 
+  /// The stops still to come after this route's end, in order: on arriving,
+  /// the army goes on to the next one by the fastest way.
+  final List<Waypoint> waypoints;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -173,8 +202,10 @@ class Army {
     List<String> path = const [],
     this.moving = false,
     this.stopKm,
+    List<Waypoint> waypoints = const [],
   }) : units = Map.unmodifiable(units),
-       path = List.unmodifiable(path);
+       path = List.unmodifiable(path),
+       waypoints = List.unmodifiable(waypoints);
 
   /// A copy of this army with the given fields changed.
   Army copyWith({
@@ -188,6 +219,7 @@ class Army {
     double? progress,
     List<String>? path,
     bool? moving,
+    List<Waypoint>? waypoints,
   }) => Army(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -200,6 +232,7 @@ class Army {
     path: path ?? this.path,
     moving: moving ?? this.moving,
     stopKm: stopKm,
+    waypoints: waypoints ?? this.waypoints,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -216,10 +249,12 @@ class Army {
     path: path,
     moving: moving,
     stopKm: km,
+    waypoints: waypoints,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
-  /// (Its stop is kept, for a route it resumes after a battle.)
+  /// (Its stop and waypoints are kept, for a route it resumes after a
+  /// battle.)
   Army enterCity(String provinceId) => Army(
     id: id,
     name: name,
@@ -228,6 +263,7 @@ class Army {
     morale: morale,
     provinceId: provinceId,
     stopKm: stopKm,
+    waypoints: waypoints,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -243,6 +279,7 @@ class Army {
     path: path,
     moving: true,
     stopKm: stopKm,
+    waypoints: waypoints,
   );
 }
 

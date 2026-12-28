@@ -348,4 +348,43 @@ void main() {
       '1 June 1914, 14:05',
     );
   });
+
+  group('stops', () {
+    testWidgets('Shift+click adds a stop; the army stays selected', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]);
+      game.clickOn(province: map.province('B'));
+      game.clickOn(army: game.state.armies[0]);
+      game.clickOn(province: map.province('E'), addStop: true);
+      expect(game.state.armies[0].waypoints, [const Waypoint.city('E')]);
+      expect(game.selectedArmy?.id, game.state.armies[0].id);
+      // A plain click: a new route, no stops, deselected.
+      game.clickOn(province: map.province('C'));
+      expect(game.state.armies[0].waypoints, isEmpty);
+      expect(game.selectedArmy, isNull);
+    });
+
+    testWidgets('the Add stop mode lasts while the army stays selected', (
+      tester,
+    ) async {
+      final game = await newController(tester);
+      game.clickOn(army: game.state.armies[0]);
+      game.clickOn(province: map.province('B'));
+      game.clickOn(army: game.state.armies[0]);
+      game.toggleAddingStop();
+      expect(game.addingStop, isTrue);
+      game.clickOn(province: map.province('C'));
+      game.clickOn(road: map.road('r5'), km: 20);
+      expect(game.state.armies[0].waypoints, [
+        const Waypoint.city('C'),
+        const Waypoint.onRoad('r5', 20),
+      ]);
+      game.clickOn(); // a click on nothing: deselects, the mode ends
+      expect(game.addingStop, isFalse);
+      game.clickOn(army: game.state.armies[0]);
+      expect(game.addingStop, isFalse);
+    });
+  });
 }

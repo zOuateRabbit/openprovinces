@@ -116,7 +116,7 @@ class GameController extends ChangeNotifier {
   /// A click on a road battle's swords: with one of our armies or groups
   /// selected, they march to the battle's spot (to join it); otherwise the
   /// battle is selected, to see it.
-  void clickOnBattle(Battle battle) {
+  void clickOnBattle(Battle battle, {bool addStop = false}) {
     final roadId = battle.roadId;
     final army = selectedArmy;
     final group = selectedGroup;
@@ -124,7 +124,7 @@ class GameController extends ChangeNotifier {
         (army != null && army.ownerId == playerId) ||
         (group.isNotEmpty && group.first.ownerId == playerId);
     if (ours && roadId != null) {
-      return clickOn(road: map.road(roadId), km: battle.atKm);
+      return clickOn(road: map.road(roadId), km: battle.atKm, addStop: addStop);
     }
     _selectedBattleId = battle.id;
     _selectedArmyId = null;
@@ -137,6 +137,7 @@ class GameController extends ChangeNotifier {
   /// side panel lists them. One army: same as clickOn(army:).
   void clickOnGroup(List<Army> armies) {
     if (armies.length == 1) return clickOn(army: armies.single);
+    _addingStop = false;
     _selectedGroupIds = [for (final a in armies) a.id];
     _selectedArmyId = null;
     _selectedProvinceId = null;
@@ -220,18 +221,48 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether a click on a city or a road spot adds a stop to the selected
+  /// army's (or group's) route, instead of sending it there: the "Add stop"
+  /// button's mode. It lasts while that army or group stays selected.
+  bool get addingStop =>
+      _addingStop &&
+      (selectedArmy?.ownerId == playerId ||
+          (selectedGroup.isNotEmpty &&
+              selectedGroup.first.ownerId == playerId));
+  bool _addingStop = false;
+  void toggleAddingStop() {
+    _addingStop = !addingStop;
+    notifyListeners();
+  }
+
   /// A click on the map: on [army], on [province], on [road] at [km] from
-  /// its provinceA end, or on nothing.
-  void clickOn({Army? army, MapProvince? province, Road? road, double? km}) {
+  /// its provinceA end, or on nothing. With [addStop] (Shift held), or in
+  /// the "Add stop" mode, a city or a road spot is added as a stop at the
+  /// end of the selected army's (or group's) route, which stays selected.
+  void clickOn({
+    Army? army,
+    MapProvince? province,
+    Road? road,
+    double? km,
+    bool addStop = false,
+  }) {
+    final adding = addStop || addingStop;
     final mine = selectedArmy?.ownerId == playerId ? selectedArmy : null;
     // A city or a road spot while one of our groups is selected: they all
-    // march there, and the order done, nothing stays selected.
+    // march there, and the order done, nothing stays selected (a stop
+    // added: the group stays selected, to add more).
     final group = selectedGroup;
     if (army == null && group.isNotEmpty && group.first.ownerId == playerId) {
-      final next = _ordered(group, province: province, road: road, km: km);
+      final next = _ordered(
+        group,
+        province: province,
+        road: road,
+        km: km,
+        addStop: adding,
+      );
       if (next != null) {
         _state = next;
-        _selectedGroupIds = const [];
+        if (!adding) _selectedGroupIds = const [];
         notifyListeners();
         return;
       }
@@ -242,6 +273,15 @@ class GameController extends ChangeNotifier {
       _selectedArmyId = army.id;
       _selectedProvinceId = null;
       _selectedBattleId = null;
+      _addingStop = false;
+    } else if ((province != null || (road != null && km != null)) &&
+        mine != null &&
+        adding) {
+      // A stop added to its route: it stays selected, to add more.
+      final stop = province != null
+          ? Waypoint.city(province.id)
+          : Waypoint.onRoad(road!.id, km!);
+      _state = orderAddStop(_state, map, playerId, mine.id, stop);
     } else if (province != null && mine != null) {
       // A city while one of our armies is selected: march there at once,
       // and the order done, it is deselected (click it to redirect it).
@@ -271,8 +311,15 @@ class GameController extends ChangeNotifier {
     MapProvince? province,
     Road? road,
     double? km,
+    bool addStop = false,
   }) {
-    final next = _ordered(armies, province: province, road: road, km: km);
+    final next = _ordered(
+      armies,
+      province: province,
+      road: road,
+      km: km,
+      addStop: addStop || addingStop,
+    );
     if (next == null) return const [];
     final ids = {for (final a in armies) a.id};
     return [
@@ -283,14 +330,23 @@ class GameController extends ChangeNotifier {
 
   /// Dragged [armies] (one, or a group box's) dropped on [province], or on
   /// [road] at [km]: each sent there by its own fastest route; the order
-  /// done, nothing stays selected. Nothing happens if that gives no order.
+  /// done, nothing stays selected. With [addStop] (Shift held), that spot
+  /// is added as a stop at the end of each one's route instead. Nothing
+  /// happens if that gives no order.
   void dropArmies(
     List<Army> armies, {
     MapProvince? province,
     Road? road,
     double? km,
+    bool addStop = false,
   }) {
-    final next = _ordered(armies, province: province, road: road, km: km);
+    final next = _ordered(
+      armies,
+      province: province,
+      road: road,
+      km: km,
+      addStop: addStop || addingStop,
+    );
     if (next == null) return;
     _state = next;
     _selectedArmyId = null;
@@ -301,18 +357,25 @@ class GameController extends ChangeNotifier {
   }
 
   /// The state after sending each of [armies] to [province] or to [road]
-  /// at [km]; null if there is no such order.
+  /// at [km] (with [addStop]: adding it as a stop at the end of each one's
+  /// route); null if there is no such order.
   GameState? _ordered(
     List<Army> armies, {
     MapProvince? province,
     Road? road,
     double? km,
+    bool addStop = false,
   }) {
     if (armies.any((a) => a.ownerId != playerId)) return null;
     if (province == null && (road == null || km == null)) return null;
+    final stop = province != null
+        ? Waypoint.city(province.id)
+        : Waypoint.onRoad(road!.id, km!);
     var next = _state;
     for (final a in armies) {
-      next = province != null
+      next = addStop
+          ? orderAddStop(next, map, playerId, a.id, stop)
+          : province != null
           ? orderMove(next, map, playerId, a.id, province.id)
           : orderMoveTo(next, map, playerId, a.id, road!.id, km!);
     }

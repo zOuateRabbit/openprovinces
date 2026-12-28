@@ -65,7 +65,10 @@ void main() {
     await tester.pump();
     expect(find.text('Owner: Westmark'), findsOneWidget); // the details
     expect(
-      find.text('Click a city or a road to send it there, or drag it.'),
+      find.text(
+        'Click a city or a road to send it there, or drag it. '
+        'Shift+click adds a stop.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Stop (S)'), findsNothing);

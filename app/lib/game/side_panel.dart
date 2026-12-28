@@ -251,7 +251,10 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
         if (ourArmy) ...[
           const SizedBox(height: 16),
           Text(
-            'Click a city or a road to send it there, or drag it.',
+            game.addingStop
+                ? 'Click cities or road spots to add stops, in order.'
+                : 'Click a city or a road to send it there, or drag it. '
+                      'Shift+click adds a stop.',
             style: hint,
           ),
           if (battleOf(game.state, army) != null)
@@ -261,10 +264,27 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             ),
           if (army.moving) ...[
             const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: game.stopSelected,
-              icon: const Icon(Icons.stop),
-              label: const Text('Stop (S)'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: game.stopSelected,
+                  icon: const Icon(Icons.stop),
+                  label: const Text('Stop (S)'),
+                ),
+                game.addingStop
+                    ? FilledButton.tonalIcon(
+                        onPressed: game.toggleAddingStop,
+                        icon: const Icon(Icons.check),
+                        label: const Text('Done adding stops'),
+                      )
+                    : OutlinedButton.icon(
+                        onPressed: game.toggleAddingStop,
+                        icon: const Icon(Icons.add_location_alt_outlined),
+                        label: const Text('Add stop'),
+                      ),
+              ],
             ),
           ],
         ],

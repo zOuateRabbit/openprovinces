@@ -115,10 +115,26 @@ class MapPainter extends CustomPainter {
         .where((a) => a.id == selectedArmyId)
         .firstOrNull;
     if (selected != null) {
-      _drawRoute(canvas, selected, toScreen, s, alpha: 0.6, width: 6);
+      _drawRoute(
+        canvas,
+        selected,
+        toScreen,
+        s,
+        alpha: 0.6,
+        width: 6,
+        stops: true,
+      );
     }
     for (final dragged in drag?.armies ?? const <Army>[]) {
-      _drawRoute(canvas, dragged, toScreen, s, alpha: 0.6, width: 6);
+      _drawRoute(
+        canvas,
+        dragged,
+        toScreen,
+        s,
+        alpha: 0.6,
+        width: 6,
+        stops: true,
+      );
     }
 
     // 3. Cities: a circle filled with the owner's colour (it hides the road
@@ -275,8 +291,10 @@ class MapPainter extends CustomPainter {
     text.paint(canvas, topLeft);
   }
 
-  /// [army]'s route if it is moving: a line [width] × s wide in its owner's
-  /// colour, at [alpha] opacity, from where it is to where it goes.
+  /// [army]'s planned route if it is moving: a line [width] × s wide in its
+  /// owner's colour, at [alpha] opacity, from where it is through its stops
+  /// to where it goes. With [stops], each stop before the last is marked
+  /// with a dot.
   void _drawRoute(
     Canvas canvas,
     Army army,
@@ -284,9 +302,36 @@ class MapPainter extends CustomPainter {
     double s, {
     required double alpha,
     required double width,
+    bool stops = false,
   }) {
     if (!army.moving) return;
-    final points = routeOf(army, map).map(toScreen).toList();
+    _drawRouteLine(canvas, army, toScreen, s, alpha: alpha, width: width);
+    if (!stops) return;
+    final legs = legsOf(army, map);
+    final color = colorOf(state, army.ownerId);
+    for (final leg in legs.take(legs.length - 1)) {
+      final c = toScreen(positionOf(atRouteEnd(leg, map), map));
+      canvas.drawCircle(c, 3.5 * s, Paint()..color = _paper);
+      canvas.drawCircle(
+        c,
+        3.5 * s,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 * s,
+      );
+    }
+  }
+
+  void _drawRouteLine(
+    Canvas canvas,
+    Army army,
+    Offset Function(Point) toScreen,
+    double s, {
+    required double alpha,
+    required double width,
+  }) {
+    final points = plannedRouteOf(army, map).map(toScreen).toList();
     final route = Path()..moveTo(points.first.dx, points.first.dy);
     for (final p in points.skip(1)) {
       route.lineTo(p.dx, p.dy);

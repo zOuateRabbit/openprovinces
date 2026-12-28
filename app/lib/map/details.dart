@@ -75,10 +75,10 @@ class DetailLines extends StatelessWidget {
     ];
   }
 
-  /// Story time when [a] arrives: now + daysToArrive.
+  /// Story time when [a] reaches its last stop: now + plannedDaysToArrive.
   DateTime _arrival(Army a) => state.gameTime.add(
     Duration(
-      microseconds: (daysToArrive(a, map) * Duration.microsecondsPerDay)
+      microseconds: (plannedDaysToArrive(a, map) * Duration.microsecondsPerDay)
           .round(),
     ),
   );
@@ -94,7 +94,7 @@ class DetailLines extends StatelessWidget {
           '${formatMen(n)} $type',
         'Morale: ${a.morale.round()}',
         if (a.moving)
-          'To ${destinationName(a, map)}, '
+          'To ${destinationName(a, map)}${_stopsNote(a)}, '
               'arrives ${formatStoryTime(_arrival(a))}'
         else
           armyStatus(state, map, a),
@@ -144,6 +144,14 @@ class DetailLines extends StatelessWidget {
     );
   }
 
+  /// " via 2 stops": the stops before its last one (the end of its current
+  /// route among them); "" with none.
+  String _stopsNote(Army a) => switch (a.waypoints.length) {
+    0 => '',
+    1 => ' via 1 stop',
+    final n => ' via $n stops',
+  };
+
   /// 4.0 -> "4", 2.5 -> "2.5": no ".0" on whole numbers.
   String _number(double n) => n.toStringAsFixed(n % 1 == 0 ? 0 : 1);
 
@@ -181,8 +189,16 @@ String roadName(GameMap map, String roadId) {
 }
 
 /// Where [a] is going, after "To": its destination city ("Eastholm"),
-/// or the road it will stop on ("the Midvale–Eastholm road").
+/// or the road it will stop on ("the Midvale–Eastholm road"); with stops,
+/// its last one.
 String destinationName(Army a, GameMap map) {
+  if (a.waypoints.isNotEmpty) {
+    return switch (a.waypoints.last) {
+      Waypoint(:final provinceId?) => map.province(provinceId).name,
+      Waypoint(:final roadId?) => 'the ${roadName(map, roadId)} road',
+      _ => '?',
+    };
+  }
   final roads = [?a.roadId, ...a.path];
   if (a.stopKm == null || roads.isEmpty) {
     return map.province(destinationOf(a, map)).name;
