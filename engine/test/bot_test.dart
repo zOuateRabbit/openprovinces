@@ -194,6 +194,81 @@ void main() {
     });
   });
 
+  group('build', () {
+    /// [state] with Eastholm's stock at [amount] of every resource.
+    GameState withStock(GameState state, double amount) => state.copyWith(
+      stocks: {
+        ...state.stocks,
+        'p2': {for (final r in Resource.values) r: amount},
+      },
+    );
+
+    /// [state] with Southfen (D) given to Eastholm, with [buildings].
+    GameState withSouthfen(
+      GameState state, {
+      Set<Building> buildings = const {},
+      Set<Building> damaged = const {},
+    }) => state.copyWith(
+      provinces: {
+        ...state.provinces,
+        'D': ProvinceState(
+          ownerId: 'p2',
+          buildings: buildings,
+          damaged: damaged,
+        ),
+      },
+    );
+
+    Construction? building(GameState state, String id) =>
+        state.provinces[id]!.construction;
+
+    test('an office where there is none, a fortress in the capital', () {
+      final after = botOrders(
+        withStock(withSouthfen(game()), 100000),
+        map,
+        'p2',
+      );
+      expect(building(after, 'D')?.building, Building.recruitmentOffice);
+      expect(building(after, 'E')?.building, Building.fortress);
+    });
+
+    test('nothing it cannot pay for', () {
+      final after = botOrders(withStock(withSouthfen(game()), 1000), map, 'p2');
+      expect(building(after, 'D'), isNull);
+      expect(building(after, 'E'), isNull);
+    });
+
+    test('a damaged office is repaired first', () {
+      // Enough for the repair (2.5k each) only.
+      final state = withStock(
+        withSouthfen(
+          game(),
+          buildings: {Building.recruitmentOffice, Building.market},
+          damaged: {Building.recruitmentOffice, Building.market},
+        ),
+        3000,
+      );
+      final after = botOrders(state, map, 'p2');
+      final c = building(after, 'D')!;
+      expect(c.building, Building.recruitmentOffice);
+      expect(c.repair, isTrue);
+    });
+
+    test('food falling: a farm where it adds the most', () {
+      // A 40k army eats more than Eastholm (18k) and Southfen make.
+      final start = withStock(withSouthfen(game()), 100000);
+      final hungry = start.copyWith(
+        armies: [
+          for (final a in start.armies)
+            a.ownerId == 'p2' ? a.copyWith(units: {'infantry': 40000}) : a,
+        ],
+      );
+      final after = botOrders(hungry, map, 'p2');
+      // Eastholm (the capital, × 3) makes the most food.
+      expect(building(after, 'E')?.building, Building.farm);
+    });
+  });
+
   group('when', () {
     DateTime at(int hour, [int minute = 0]) =>
         DateTime.utc(1914, 6, 1, hour, minute);

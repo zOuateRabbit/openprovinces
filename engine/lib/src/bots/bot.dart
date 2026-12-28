@@ -4,6 +4,8 @@ import '../model/match_state.dart';
 import '../rules/armies.dart';
 import '../rules/battle.dart';
 import '../rules/buildings.dart';
+import '../rules/economy.dart';
+import '../rules/upkeep.dart';
 import '../rules/movement.dart';
 import '../rules/orders.dart';
 import '../rules/pathfinding.dart';
@@ -53,6 +55,8 @@ GameState runBots(GameState state, GameMap map) {
 /// [state] with bot [playerId]'s orders given: the same orders a human
 /// gives, through the same functions.
 ///
+/// 0. **Build**: repairs, a farm when food falls, recruitment offices, a
+///    fortress in the capital (see [_build]).
 /// 1. **Raise**: each of its cities with [botRaiseAt] men or more in its
 ///    garrison, and no battle, puts all but [botReserve] of them into an
 ///    army: an idle one standing there, or a new one.
@@ -67,7 +71,7 @@ GameState runBots(GameState state, GameMap map) {
 /// armies there weaker than the enemies marching on it), the nearest idle
 /// army goes there, one per city, its capital first.
 GameState botOrders(GameState state, GameMap map, String playerId) {
-  var next = _raise(state, playerId);
+  var next = _raise(_build(state, map, playerId), playerId);
   bool idle(Army a) =>
       a.ownerId == playerId &&
       !a.moving &&
@@ -187,6 +191,54 @@ Army? _nearest(GameState state, GameMap map, List<Army> armies, String city) {
     }
   }
   return best;
+}
+
+/// [state] after step 0 of [botOrders]: what [playerId] builds, in this
+/// order, each if it can pay for it (and the city isn't busy):
+/// 1. repairs of damaged recruitment offices;
+/// 2. if its food is falling, a farm where it adds the most food;
+/// 3. a recruitment office in each city without one;
+/// 4. a fortress in its capital;
+/// 5. repairs of its other damaged buildings.
+GameState _build(GameState state, GameMap map, String playerId) {
+  final own = [
+    for (final MapEntry(key: id, value: p) in state.provinces.entries)
+      if (p.ownerId == playerId) id,
+  ];
+  ProvinceState p(String id) => state.provinces[id]!;
+  final capitalId = state.players.firstWhere((x) => x.id == playerId).capitalId;
+  final foodNet =
+      nationalProductionPerDay(state, map, playerId)[Resource.food]! -
+      foodUpkeepPerDay(state, playerId);
+  final farmAt = [
+    for (final id in own)
+      if (!p(id).buildings.contains(Building.farm)) id,
+  ];
+  farmAt.sort(
+    (a, b) => productionPerDay(state, map, b)[Resource.food]!.compareTo(
+      productionPerDay(state, map, a)[Resource.food]!,
+    ),
+  );
+  final wishes = [
+    for (final id in own)
+      if (p(id).damaged.contains(Building.recruitmentOffice))
+        (id, Building.recruitmentOffice),
+    if (foodNet < 0 && farmAt.isNotEmpty) (farmAt.first, Building.farm),
+    for (final id in own)
+      if (!p(id).buildings.contains(Building.recruitmentOffice))
+        (id, Building.recruitmentOffice),
+    if (own.contains(capitalId)) (capitalId, Building.fortress),
+    for (final id in own)
+      for (final b in p(id).damaged)
+        if (b != Building.recruitmentOffice) (id, b),
+  ];
+  var next = state;
+  for (final (id, building) in wishes) {
+    if (buildProblem(next, playerId, id, building) == null) {
+      next = orderBuild(next, playerId, id, building);
+    }
+  }
+  return next;
 }
 
 /// [state] after step 1 of [botOrders]: armies raised or reinforced.

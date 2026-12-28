@@ -229,7 +229,7 @@ economy (see Open questions).
   Repair) button, disabled with the reason as tooltip. The details show
   "Buildings: Recruitment office, Fortress (damaged)" and "Building: Farm,
   ready in 1d 4h".
-- Next: bots build too.
+- Bots build too (see §9, Bots).
 - *Later*: **ports** (with sea movement) and **industry** (to build
   cannons, tanks and other unit types), levels.
 
@@ -531,6 +531,11 @@ Orders:
     them after `advance` (the app after each frame; later the server).
     Deterministic: any random choice uses the match's seeded dice. In the
     local test game, Eastholm is a bot.
+  - **Build**, first, in this order, each if it can pay (and the city isn't
+    busy): repairs of damaged recruitment offices; a farm where it adds the
+    most food, if its food is falling; a recruitment office in each city
+    without one; a fortress in its capital; repairs of its other damaged
+    buildings.
   - **Raise**: a city with 2,000 men or more in its garrison *(placeholder)*,
     not under attack, puts all but 20 % *(placeholder)* of them into an army:
     the idle one standing there, or a new one.
