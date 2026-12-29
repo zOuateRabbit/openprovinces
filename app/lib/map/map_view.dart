@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:engine/engine.dart';
 import 'package:flutter/gestures.dart' // not in material_ui
     show PointerScrollEvent, kDoubleTapTimeout;
+import 'package:flutter/scheduler.dart' show Ticker; // not in material_ui
 import 'package:flutter/services.dart' // not in material_ui
     show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import '../game/game_controller.dart';
 import 'army_drag.dart';
 import 'army_labels.dart';
 import 'details.dart' show destinationName, formatDuration, formatMen;
+import 'fire_floats.dart';
 import 'hover_card.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
@@ -41,7 +43,8 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 1200),
   );
 
-  /// Starts or stops [_fire] to match the game.
+  /// Starts or stops [_fire] to match the game, and starts [_floatTicker]
+  /// when men may be falling (it stops itself).
   void _animateFire() {
     final game = widget.game;
     final firing = game.state.barrages.isNotEmpty && !game.paused;
@@ -50,7 +53,37 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
     } else if (!firing && _fire.isAnimating) {
       _fire.stop();
     }
+    if (_killing && !_floatTicker.isActive) _floatTicker.start();
   }
+
+  /// Whether men may be falling: guns firing or battles going on, and the
+  /// game running.
+  bool get _killing {
+    final state = widget.game.state;
+    return !widget.game.paused &&
+        (state.barrages.isNotEmpty || state.battles.isNotEmpty);
+  }
+
+  /// The men killed by guns at range and in battles, as numbers rising
+  /// from where they fell.
+  final _floats = FireFloats();
+
+  /// Real time for [_floats]: what earlier runs of [_floatTicker] counted,
+  /// plus the current run's elapsed time.
+  Duration _floatTime = Duration.zero, _floatRun = Duration.zero;
+
+  /// Runs every frame while men may be falling or numbers are in the air
+  /// (even when paused, so they finish rising), then stops.
+  late final Ticker _floatTicker = createTicker((elapsed) {
+    _floatRun = elapsed;
+    final game = widget.game;
+    _floats.tick(game.state, game.map, _floatTime + elapsed);
+    if (!_killing && !_floats.isNotEmpty) {
+      _floatTicker.stop();
+      _floatTime += _floatRun; // the next run goes on from here
+      _floatRun = Duration.zero;
+    }
+  });
 
   /// Where army boxes were last frame, and the labels on screen: the
   /// painter writes it, clicks and hovering read it.
@@ -215,6 +248,8 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
     _glideCurve.dispose();
     _glide.dispose();
     _fire.dispose();
+    _floatTicker.dispose();
+    _floats.dispose();
     _transform.dispose(); // controllers must be released
     super.dispose();
   }
@@ -494,6 +529,7 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
                         dark: Theme.of(context).brightness == Brightness.dark,
                         symbols: symbols,
                         fire: _fire,
+                        floats: _floats,
                       ),
                     ),
                   ),

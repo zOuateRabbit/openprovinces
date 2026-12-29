@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show AlwaysStoppedAnimation, Icons, TransformationController;
 import 'package:openprovinces/game/building_status.dart';
+import 'package:openprovinces/map/fire_floats.dart';
 import 'package:openprovinces/map/map_painter.dart';
 
 void main() {
@@ -82,8 +83,15 @@ void main() {
               : a,
       ],
     );
-    firing = advance(firing, map, const Duration(hours: 1));
+    firing = advance(firing, map, const Duration(hours: 2)); // some dead
     expect(firing.barrages.single.provinceId, 'C');
+
+    // Its dead rising from Midvale.
+    final floats = FireFloats()
+      ..tick(firing.copyWith(barrages: const []), map, Duration.zero)
+      ..tick(firing, map, Duration.zero);
+    addTearDown(floats.dispose);
+    expect(floats.visible.single.men, firing.barrages.single.lost);
 
     final transform = TransformationController();
     addTearDown(transform.dispose);
@@ -95,6 +103,7 @@ void main() {
       hoveredArmyIds: const {'army-2'},
       playerId: 'p1',
       fire: const AlwaysStoppedAnimation(0.3),
+      floats: floats,
     );
     final recorder = PictureRecorder();
     painter.paint(Canvas(recorder), const Size(800, 600));

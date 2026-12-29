@@ -414,6 +414,13 @@ economy (see Open questions).
     1st Army, 6.0 km, −380 so far (~250/day)". The rate is from the
     firer's guns and morale now; the count is since it began firing at
     that target.
+  - **Damage on the map** (3c): the men killed rise from the target as a
+    red number with a white halo ("−120"), summed per target and shown
+    at most once a real second (so at every game speed), rising and
+    fading over 1.5 s; numbers in the air finish even when paused.
+    Battles show theirs the same way (see 7): at the battle (the city,
+    or the swords on a road), one number per side, spread left and
+    right, white with a halo in the side's colour.
   - A target loses men, its guns in step with them, and (an army) morale
     as in a battle; an army shelled to its last man is destroyed.
     Shelling never takes a city: that needs an army in it.
@@ -470,6 +477,9 @@ economy (see Open questions).
   neutral. Bots weigh it like any defended city. Everything standing in
   the city at each step takes part: reinforcements join, armies that
   leave drop out.
+- **On the map**, each side's dead rise from the battle as a number,
+  once a real second at most ("−120", white on the side's colour, the
+  sides spread left and right; see Damage on the map in 5b).
 - An army **entering** a defended city (enemy garrison or enemy army)
   **stops there**, even if it was only passing through. It **keeps its
   route** and carries on by itself once the battle is won.
@@ -970,3 +980,4 @@ Not decided: ideas to discuss before building them.
   (e.g. Postgres) comes only later, with a multiplayer **server**, to
   keep matches and query them; where it is hosted is still open. Next:
   saving. Open: whether old rows are thinned out in long matches.
+- Canons with different ranges (obusier, mortier ?)

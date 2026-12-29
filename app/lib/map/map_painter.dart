@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/building_status.dart';
 import 'army_labels.dart';
 import 'details.dart' show formatMen;
+import 'fire_floats.dart';
 import 'map_layout.dart';
 import 'player_colors.dart';
 import 'unit_symbols.dart';
@@ -29,7 +30,12 @@ class MapPainter extends CustomPainter {
     this.dark = false,
     this.symbols = UnitSymbolStyle.military,
     this.fire,
-  }) : super(repaint: Listenable.merge([transform, ?fire]));
+    this.floats,
+  }) : super(repaint: Listenable.merge([transform, ?fire, ?floats]));
+
+  /// The men killed by guns at range, as numbers rising from their
+  /// targets (see FireFloats). Null: none drawn.
+  final FireFloats? floats;
 
   /// How unit symbols are drawn in army boxes (a setting).
   final UnitSymbolStyle symbols;
@@ -366,6 +372,20 @@ class MapPainter extends CustomPainter {
       }
     }
 
+    // Men killed: numbers rising from guns' targets (red) and from battles
+    // (one per side, in its colour), over the boxes so they can be read.
+    for (final f in floats?.visible ?? const []) {
+      _drawFloat(
+        canvas,
+        '−${formatMen(f.men)}',
+        toScreen(f.at),
+        f.t,
+        s,
+        side: f.halo,
+        dx: f.dx,
+      );
+    }
+
     // 5. On top of everything: the dragged armies' note, by the pointer.
     final preview = drag;
     final note = preview?.note;
@@ -465,6 +485,54 @@ class MapPainter extends CustomPainter {
       size * 0.35,
       Paint()..color = Colors.deepOrange.withValues(alpha: 0.9),
     );
+  }
+
+  /// [text] (men killed) in bold, rising from [at] and fading as [t] goes
+  /// from 0 to 1: red with a white halo (guns at range), or white with a
+  /// halo of [side]'s colour (a battle side), shifted [dx] numbers' widths
+  /// sideways so a battle's sides stand apart.
+  void _drawFloat(
+    Canvas canvas,
+    String text,
+    Offset at,
+    double t,
+    double s, {
+    Color? side,
+    double dx = 0,
+  }) {
+    final alpha = t < 0.6 ? 1.0 : 1 - (t - 0.6) / 0.4; // fades at the end
+    TextPainter paint(Paint? halo) => TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: 12 * s,
+          fontWeight: FontWeight.bold,
+          foreground: halo,
+          color: halo != null
+              ? null
+              : (side == null ? Colors.red.shade700 : Colors.white).withValues(
+                  alpha: alpha,
+                ),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final halo = paint(
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (side == null ? 3 : 4) * s
+        ..color = (side ?? Colors.white).withValues(alpha: alpha * 0.9),
+    );
+    final fill = paint(null);
+    // From just above the spot, up some 28 px; a battle's sides apart.
+    final topLeft =
+        at +
+        Offset(
+          -fill.width / 2 + dx * (fill.width + 8 * s),
+          -fill.height - (8 + 28 * t) * s,
+        );
+    halo.paint(canvas, topLeft);
+    fill.paint(canvas, topLeft);
   }
 
   /// [note] in a dark box, just above and right of [pointer].
@@ -756,7 +824,8 @@ class MapPainter extends CustomPainter {
       oldDelegate.drag != drag ||
       oldDelegate.dark != dark ||
       oldDelegate.symbols != symbols ||
-      oldDelegate.fire != fire;
+      oldDelegate.fire != fire ||
+      oldDelegate.floats != floats;
 }
 
 /// One small icon by a city: what it shows, on which colour, for the
