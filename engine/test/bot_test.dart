@@ -232,6 +232,31 @@ void main() {
       expect(building(after, 'E')?.building, Building.fortress);
     });
 
+    /// [state] with a level 1 fortress in Eastholm's capital.
+    GameState fortified(GameState state) => state.copyWith(
+      provinces: {
+        ...state.provinces,
+        'E': state.provinces['E']!.copyWith(
+          levels: {...state.provinces['E']!.levels, Building.fortress: 1},
+        ),
+      },
+    );
+
+    test('after the fortress, a factory in the capital', () {
+      final after = botOrders(withStock(fortified(game()), 100000), map, 'p2');
+      expect(building(after, 'E')?.building, Building.factory);
+    });
+
+    test('it keeps two days of upkeep after building', () {
+      // After the factory (20k / 20k) the upkeep is 300 money and 450
+      // materials a day (office 50 / 50, fortress 50 / 200, factory
+      // 200 / 200): 2 days need 900 materials left.
+      final short = botOrders(withStock(fortified(game()), 20500), map, 'p2');
+      expect(building(short, 'E'), isNull);
+      final enough = botOrders(withStock(fortified(game()), 21000), map, 'p2');
+      expect(building(enough, 'E')?.building, Building.factory);
+    });
+
     test('nothing it cannot pay for', () {
       final after = botOrders(withStock(withSouthfen(game()), 1000), map, 'p2');
       expect(building(after, 'D'), isNull);
@@ -266,6 +291,43 @@ void main() {
       final after = botOrders(hungry, map, 'p2');
       // Eastholm (the capital, × 3) makes the most food.
       expect(building(after, 'E')?.building, Building.farm);
+    });
+  });
+
+  group('arm', () {
+    /// [game] with Eastholm's army holding [guns] guns and [materials] in
+    /// its stock.
+    GameState armed({required int guns, double materials = 100000}) {
+      final state = game();
+      return state.copyWith(
+        armies: [
+          for (final a in state.armies)
+            a.id == 'army-2' ? a.copyWith(guns: guns) : a,
+        ],
+        stocks: {
+          ...state.stocks,
+          'p2': {...state.stocks['p2']!, Resource.materials: materials},
+        },
+      );
+    }
+
+    test('gun targets: 5 per 1,000 men; the capital makes what lacks', () {
+      final after = botOrders(armed(guns: 20), map, 'p2');
+      expect(eastArmy(after).targetGuns, 50); // 10k men
+      expect(after.provinces['E']!.targetGuns, 30); // 50 − 20
+    });
+
+    test('fire at will; only return fire when short of shells', () {
+      expect(
+        eastArmy(botOrders(armed(guns: 20), map, 'p2')).fireMode,
+        FireMode.atWill,
+      );
+      // A day of shells for 20 guns: 2,000 materials.
+      expect(
+        eastArmy(botOrders(armed(guns: 20, materials: 1000), map, 'p2'))
+            .fireMode,
+        FireMode.returnFire,
+      );
     });
   });
 

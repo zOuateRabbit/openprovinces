@@ -10,6 +10,7 @@ import '../rules/upkeep.dart';
 import '../rules/movement.dart';
 import '../rules/orders.dart';
 import '../rules/pathfinding.dart';
+import '../rules/range_fire.dart';
 
 /// A city whose garrison has this many men turns most of them into an army.
 /// (placeholder)
@@ -61,6 +62,7 @@ GameState runBots(GameState state, GameMap map) {
 /// 1. **Raise**: each of its cities with [botRaiseAt] men or more in its
 ///    garrison, and no battle, puts all but [botReserve] of them into an
 ///    army: an idle one standing there, or a new one.
+///    Then it **arms** them: gun targets and fire modes (see [_arm]).
 /// 2. **Expand**: each idle army (in a city, not fighting, morale at least
 ///    [botReadyMorale]) marches to the nearest city it can take: one that
 ///    isn't its owner's, that no other of its armies is heading for, and
@@ -72,7 +74,7 @@ GameState runBots(GameState state, GameMap map) {
 /// armies there weaker than the enemies marching on it), the nearest idle
 /// army goes there, one per city, its capital first.
 GameState botOrders(GameState state, GameMap map, String playerId) {
-  var next = _raise(_build(state, map, playerId), playerId);
+  var next = _arm(_raise(_build(state, map, playerId), playerId), playerId);
   bool idle(Army a) =>
       a.ownerId == playerId &&
       !a.moving &&
@@ -195,12 +197,14 @@ Army? _nearest(GameState state, GameMap map, List<Army> armies, String city) {
 }
 
 /// [state] after step 0 of [botOrders]: what [playerId] builds, in this
-/// order, each if it can pay for it (and the city isn't busy):
+/// order, each if it can pay for it and still afford the upkeep (see
+/// [_affords]; and the city isn't busy):
 /// 1. repairs of damaged recruitment offices;
 /// 2. if its food is falling, a farm where it adds the most food;
 /// 3. a recruitment office in each city without one;
-/// 4. a fortress in its capital;
-/// 5. repairs of its other damaged buildings.
+/// 4. a fortress in its capital, then a factory there;
+/// 5. the fortress's next levels, then the factory's level 2;
+/// 6. repairs of its other damaged buildings.
 GameState _build(GameState state, GameMap map, String playerId) {
   final own = [
     for (final MapEntry(key: id, value: p) in state.provinces.entries)
@@ -228,7 +232,15 @@ GameState _build(GameState state, GameMap map, String playerId) {
     for (final id in own)
       if (!p(id).buildings.contains(Building.recruitmentOffice))
         (id, Building.recruitmentOffice),
-    if (own.contains(capitalId)) (capitalId, Building.fortress),
+    if (own.contains(capitalId)) ...[
+      if (p(capitalId).levelOf(Building.fortress) == 0)
+        (capitalId, Building.fortress),
+      if (p(capitalId).levelOf(Building.factory) == 0)
+        (capitalId, Building.factory),
+      (capitalId, Building.fortress),
+      if (p(capitalId).levelOf(Building.factory) < botFactoryLevel)
+        (capitalId, Building.factory),
+    ],
     for (final id in own)
       for (final b in p(id).damaged)
         if (b != Building.recruitmentOffice) (id, b),
@@ -240,10 +252,105 @@ GameState _build(GameState state, GameMap map, String playerId) {
     final city = next.provinces[id]!;
     if (city.construction == null &&
         city.queue.isEmpty &&
-        canPay(next, playerId, costOf(next, id, building)) &&
-        buildProblem(next, playerId, id, building) == null) {
+        buildProblem(next, playerId, id, building) == null &&
+        _affords(next, map, playerId, id, building)) {
       next = orderBuild(next, playerId, id, building);
     }
+  }
+  return next;
+}
+
+/// The highest factory level a bot builds. (placeholder)
+const botFactoryLevel = 2;
+
+/// How many days of upkeep a bot keeps in its stock after building.
+/// (placeholder)
+const botUpkeepDays = 2.0;
+
+/// Whether [playerId] can build [building] in [provinceId] now and still
+/// afford its upkeep: once it is paid, the stock covers [botUpkeepDays] of
+/// all the upkeep (its buildings, this level's too, its guns and the
+/// shells they fire now), and its money and materials still grow each day.
+bool _affords(
+  GameState state,
+  GameMap map,
+  String playerId,
+  String provinceId,
+  Building building,
+) {
+  final cost = costOf(state, provinceId, building);
+  if (!canPay(state, playerId, cost)) return false;
+  final province = state.provinces[provinceId]!;
+  final level = nextLevel(province, building);
+  // What it adds to the upkeep: a new level its own; a repair all of them.
+  final added = <Resource, double>{};
+  for (
+    var l = province.damaged.contains(building) ? 1 : level;
+    l <= level;
+    l++
+  ) {
+    for (final MapEntry(key: r, value: amount) in levelCost(
+      building,
+      l,
+    ).entries) {
+      added[r] = (added[r] ?? 0) + amount * buildingUpkeepShare;
+    }
+  }
+  final buildings = buildingsUpkeepPerDay(state, playerId);
+  final produced = nationalProductionPerDay(state, map, playerId);
+  for (final r in [Resource.money, Resource.materials]) {
+    final upkeep =
+        (buildings[r] ?? 0) +
+        (added[r] ?? 0) +
+        switch (r) {
+          Resource.money => gunsUpkeepPerDay(state, playerId),
+          Resource.materials => shellsPerDayNow(state, playerId),
+          Resource.food => 0,
+        };
+    final left = state.stockOf(playerId, r) - (cost[r] ?? 0);
+    if (left < botUpkeepDays * upkeep) return false;
+    if (produced[r]! <= upkeep) return false;
+  }
+  return true;
+}
+
+/// Guns a bot wants per 1,000 men in an army, as in WWI divisions.
+/// (placeholder)
+const botGunsPerThousand = 5;
+
+/// [state] after step 1b of [botOrders]: [playerId]'s guns.
+/// - Each army's gun target follows its men ([botGunsPerThousand] per
+///   1,000): it takes them in its own cities.
+/// - Its capital's gun target is what its armies lack, so its factory
+///   makes them.
+/// - Its armies' guns fire at will, or only return fire while the
+///   materials can't pay a day of shells for all of them.
+GameState _arm(GameState state, String playerId) {
+  var next = state;
+  final armies = [
+    for (final a in state.armies)
+      if (a.ownerId == playerId) a,
+  ];
+  var lacking = 0;
+  var guns = 0;
+  for (final a in armies) {
+    final want = troopCount(a.units) * botGunsPerThousand ~/ 1000;
+    if (a.targetGuns != want) {
+      next = setArmyGunTarget(next, playerId, a.id, want);
+    }
+    if (want > a.guns) lacking += want - a.guns;
+    guns += a.guns;
+  }
+  final capitalId = state.players.firstWhere((p) => p.id == playerId).capitalId;
+  final capital = next.provinces[capitalId]!;
+  if (capital.ownerId == playerId && capital.targetGuns != lacking) {
+    next = setGunTarget(next, playerId, capitalId, lacking);
+  }
+  final short =
+      next.stockOf(playerId, Resource.materials) < guns * shellsPerDay;
+  final mode = short ? FireMode.returnFire : FireMode.atWill;
+  for (final a in armies) {
+    if (a.guns > 0) next = setFireMode(next, playerId, a.id, mode);
   }
   return next;
 }

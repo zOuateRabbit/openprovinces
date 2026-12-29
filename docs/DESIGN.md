@@ -367,7 +367,8 @@ economy (see Open questions).
 - The city panel's **GUNS** part: the guns in the city, "Keep in the
   city: − n +" (set at once), what a gun costs and takes, the gun being
   made (progress bar) or "Waiting for money". The details read "Guns: 4
-  of 10" and "Making a gun, ready in 2h". Bots don't build factories yet.
+  of 10" and "Making a gun, ready in 2h". Bots build one in their
+  capital and set gun targets (see Bots).
 - **Armies have a gun target** too (`Army.targetGuns`): standing in or
   passing through one of their owner's cities (no battle there), they
   take its guns up to it (what the city has, if fewer) and leave any
@@ -893,14 +894,24 @@ Orders:
     them after `advance` (the app after each frame; later the server).
     Deterministic: any random choice uses the match's seeded dice. In the
     local test game, Eastholm is a bot.
-  - **Build**, first, in this order, each if it can pay (and the city isn't
-    busy): repairs of damaged recruitment offices; a farm where it adds the
-    most food, if its food is falling; a recruitment office in each city
-    without one; a fortress in its capital; repairs of its other damaged
-    buildings.
+  - **Build**, first, in this order, each if it can pay **and still afford
+    the upkeep** (and the city isn't busy): repairs of damaged recruitment
+    offices; a farm where it adds the most food, if its food is falling; a
+    recruitment office in each city without one; a fortress in its
+    capital, then a **factory** there; the fortress's next levels, then
+    the factory's level 2 *(placeholder)*; repairs of its other damaged
+    buildings. Affording the upkeep: once paid, the stock still covers
+    **2 days** *(placeholder)* of all the upkeep (buildings, this level's
+    too, guns, shells fired now), and money and materials still grow each
+    day.
   - **Raise**: a city with 2,000 men or more in its garrison *(placeholder)*,
     not under attack, puts all but 20 % *(placeholder)* of them into an army:
     the idle one standing there, or a new one.
+  - **Arm**, then: each army's **gun target** is **5 per 1,000 men**
+    *(placeholder; a 10k army, 50)*, which it takes in its own cities; the
+    capital's gun target is what its armies lack, so its factory makes
+    them. Guns fire **at will**, or only **return fire** while the
+    materials can't pay a day of shells for all its armies' guns.
   - **Expand**: each idle army (in a city, not fighting, morale at least 50
     *(placeholder)*) marches to the nearest city it can take: not its
     owner's, not already another of its armies' target, and whose
