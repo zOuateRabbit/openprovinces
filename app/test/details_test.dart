@@ -43,6 +43,20 @@ void main() {
     expect(coverNote(1.5, ', '), ', cover −33 %');
   });
 
+  test('dugInLine: an army dug in on a road', () {
+    Army dug(double d) => Army(
+      id: 'x',
+      name: 'x',
+      ownerId: 'p1',
+      units: const {'infantry': 1000},
+      provinceId: 'C',
+      roadId: 'r7',
+      dugIn: d,
+    );
+    expect(dugInLine(dug(0.5)), 'Dug in: 50 %, cover −20 %');
+    expect(dugInLine(dug(1)), 'Entrenched, cover −33 %');
+  });
+
   test('formatMen: short counts of men', () {
     expect(formatMen(850), '850');
     expect(formatMen(1000), '1k');

@@ -398,12 +398,14 @@ class GameController extends ChangeNotifier {
   }
 
   /// [target]'s cover now (see coverOf): a garrison, or an army standing
-  /// in a city, has the city's; an army on a road has none (1).
+  /// in a city, has the city's; an army on a road its trenches' (none
+  /// while marching).
   double bombardCover(BombardTarget target) {
     final armyId = target.armyId;
     if (armyId == null) return coverOf(_state, map, target.provinceId);
     final army = _state.armies.where((a) => a.id == armyId).firstOrNull;
-    if (army == null || army.roadId != null) return 1;
+    if (army == null) return 1;
+    if (army.roadId != null) return trenchCover(army);
     return coverOf(_state, map, army.provinceId);
   }
 

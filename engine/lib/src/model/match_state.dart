@@ -344,6 +344,11 @@ class Army {
   /// fire only at it, whatever [fireMode] allows. Null: no such order.
   final BombardTarget? bombard;
 
+  /// How far it has dug in, from 0 to 1 (fully entrenched): it digs while
+  /// it stands still on a road, and starts again from 0 when it marches or
+  /// enters a city (see trenches.dart).
+  final double dugIn;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -366,6 +371,7 @@ class Army {
     this.targetGuns,
     this.fireMode = FireMode.returnFire,
     this.bombard,
+    this.dugIn = 0,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -387,6 +393,7 @@ class Army {
     int? guns,
     double? gunWear,
     FireMode? fireMode,
+    double? dugIn,
   }) => Army(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -407,6 +414,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode ?? this.fireMode,
     bombard: bombard,
+    dugIn: dugIn ?? this.dugIn,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -431,6 +439,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
+    dugIn: dugIn,
   );
 
   /// This army with a troop target of [men] (null: it doesn't refill).
@@ -454,6 +463,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
+    dugIn: dugIn,
   );
 
   /// This army with a gun target of [guns] (null: it neither takes nor
@@ -478,6 +488,7 @@ class Army {
     targetGuns: guns,
     fireMode: fireMode,
     bombard: bombard,
+    dugIn: dugIn,
   );
 
   /// This army ordered to bombard [target] (null: no such order).
@@ -501,6 +512,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: target,
+    dugIn: dugIn,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.

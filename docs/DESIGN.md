@@ -420,11 +420,19 @@ economy (see Open questions).
     standing there, whoever owns it) is divided by the city's defence
     bonus in battle: city ×1.25 × terrain × fortress. A plains city
     −20 %, a hills one −33 %, a plains city with a level 1 fortress
-    −33 %, a mountain city with a level 3 fortress −58 %. Troops on a
-    road have none. The move preview, the "Firing at" / "Under fire"
-    lines and the Bombard popup count it ("~4k/day, cover −20 %").
-    Later: armies **dig in** (trenches) when standing still in the field,
-    for some cover there; howitzers get a bonus against cover.
+    −33 %, a mountain city with a level 3 fortress −58 %. The move
+    preview, the "Firing at" / "Under fire" lines and the Bombard popup
+    count it ("~4k/day, cover −20 %"). Later: howitzers get a bonus
+    against cover.
+  - **Trenches**: an army standing still **on a road** (in a battle there
+    too) **digs in** (`Army.dugIn`, 0 to 1), fully in **2 days**
+    *(placeholder)*: its cover grows evenly up to **×1.5** (−33 %, like
+    a hills city). Marching, or entering a city, starts it again from 0;
+    no trenches in cities (they have their own cover). In a **battle**
+    its strength is × the same factor, as a city's defender's is. The
+    details read "Dug in: 50 %, cover −20 %", then "Entrenched, cover
+    −33 %"; on the map a brown zigzag under the army, darker as it
+    deepens.
   - It fires only **standing**: not while marching, nor in a battle
     (there its guns fight with its men). It fires at the **nearest**
     target its mode allows (ties: the larger); it keeps that target for
@@ -1063,7 +1071,7 @@ Not decided: ideas to discuss before building them.
     this map's scale; a battle-only weapon.
   First step: field gun + heavy howitzer. **Before** it: defences must
   matter against range fire, or a howitzer is just a better gun: cities
-  now give cover (§5b); trenches in the field come next. Cost: `guns`
+  give cover, and so do trenches in the field (§5b). Cost: `guns`
   becomes a count per type everywhere (armies, cities, factory, battles,
   barrages, upkeep, panels, previews), about 4–5 pieces. Open: does the
   factory choose what it makes, does each type have its own target?

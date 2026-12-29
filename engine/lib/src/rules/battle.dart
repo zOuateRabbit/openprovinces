@@ -10,6 +10,7 @@ import 'guns.dart';
 import 'luck.dart';
 import 'movement.dart';
 import 'pathfinding.dart';
+import 'trenches.dart';
 
 const battleStep = Duration(hours: 1);
 
@@ -30,13 +31,15 @@ const pullOutMorale = 10.0; // the cost of leaving a battle by order
 const roadBonus = 1.1; // on a road, for the owner of the nearer province
 
 /// One body of troops in a battle: the city's garrison (armyId null) or an
-/// army.
+/// army, with its [trench] bonus (an army dug in on a road: see
+/// trenchCover; else 1).
 typedef _Troop = ({
   String ownerId,
   String? armyId,
   int men,
   int guns,
   double morale,
+  double trench,
 });
 
 /// A battle plan's key for the city's garrison (armies use their id).
@@ -199,7 +202,8 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
   for (final side in sides) {
     final own = troops.where((t) => t.ownerId == side);
     // Guns fight like [gunWorth] men each, at the share of their shells
-    // the side's stock pays for the hour.
+    // the side's stock pays for the hour; troops dug in fight × their
+    // trench bonus.
     final (paid, shells) = payShells(
       next,
       side,
@@ -210,7 +214,8 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
     paidShells[side] = shells;
     final strength = own.fold(
       0.0,
-      (s, t) => s + (t.men + t.guns * gunWorth * shells) * t.morale / 100,
+      (s, t) =>
+          s + (t.men + t.guns * gunWorth * shells) * t.morale / 100 * t.trench,
     );
     // The defender: the city's owner, or on a road the nearer province's.
     final bonus = side != owner
@@ -688,6 +693,7 @@ List<_Troop> _troopsIn(GameState state, Battle battle) {
         men: garrison,
         guns: province.guns,
         morale: province.morale,
+        trench: 1.0,
       ),
     for (final a in state.armies)
       if (_fights(a, battle))
@@ -697,6 +703,7 @@ List<_Troop> _troopsIn(GameState state, Battle battle) {
           men: troopCount(a.units),
           guns: a.guns,
           morale: a.morale,
+          trench: trenchCover(a),
         ),
   ];
 }

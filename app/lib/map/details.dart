@@ -166,6 +166,7 @@ class DetailLines extends StatelessWidget {
               'arrives ${formatStoryTime(_arrival(a))}'
         else
           armyStatus(state, map, a),
+        if (a.dugIn > 0) dugInLine(a),
         if (!a.moving) ..._battleLines(battleOf(state, a)),
         ..._firingLines(a),
         ..._underFireLines(barragesAt(state, a.id)),
@@ -299,6 +300,15 @@ const buildingNames = {
   Building.market: 'Market',
   Building.factory: 'Factory',
 };
+
+/// "Dug in: 60 %, cover −23 %" (or "Entrenched, cover −33 %" when fully
+/// dug in): an army's trenches on a road.
+String dugInLine(Army army) {
+  final cover = coverNote(trenchCover(army));
+  return army.dugIn >= 1
+      ? 'Entrenched, $cover'
+      : 'Dug in: ${(army.dugIn * 100).round()} %, $cover';
+}
 
 /// "cover −33 %" after [before]: how much a target's [cover] cuts range
 /// fire at it; "" without cover (1).

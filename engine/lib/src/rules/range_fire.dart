@@ -11,6 +11,7 @@ import 'luck.dart';
 import 'movement.dart';
 import 'orders.dart';
 import 'position.dart';
+import 'trenches.dart';
 
 /// How far guns reach, in km in a straight line: their damage falls evenly
 /// from full at 0 km to none here. Like heavy guns of 1914–1918 (field
@@ -44,7 +45,8 @@ typedef FireTarget = ({
 /// What range fire at troops in [provinceId]'s city is divided by: the
 /// city's defence bonus in battle ([cityDefenceBonus]: the city, its
 /// terrain, its fortress), for the garrison and for every army standing
-/// there, whoever owns it. Troops on a road have no cover (1).
+/// there, whoever owns it. An army on a road has its trenches' cover
+/// ([trenchCover]: none while marching).
 double coverOf(GameState state, GameMap map, String provinceId) =>
     cityDefenceBonus(state, map, provinceId);
 
@@ -136,7 +138,9 @@ List<FireTarget> targetsFrom(
           ownerId: a.ownerId,
           men: troopCount(a.units),
           km: from.distanceTo(positionOf(a, map)),
-          cover: a.roadId == null ? coverOf(state, map, a.provinceId) : 1.0,
+          cover: a.roadId == null
+              ? coverOf(state, map, a.provinceId)
+              : trenchCover(a),
         ),
   ]..removeWhere((t) => t.km >= gunRangeKm);
   return targets..sort((a, b) {

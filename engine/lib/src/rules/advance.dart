@@ -14,6 +14,7 @@ import 'movement.dart';
 import 'range_fire.dart';
 import 'recruitment.dart';
 import 'road_meetings.dart';
+import 'trenches.dart';
 import 'upkeep.dart';
 
 /// The longest slice of story time [advance] handles in one go. A long
@@ -93,6 +94,8 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
     for (final a in before.armies)
       if (a.moving) a.id,
   });
+  // Armies standing still on a road dig in; the others have no trenches.
+  next = digIn(next, elapsed);
   final midnight = nextMidnight(before.gameTime);
   if (!midnight.isAfter(next.gameTime)) next = rebel(next, map, midnight);
 

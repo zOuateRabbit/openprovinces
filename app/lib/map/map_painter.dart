@@ -344,6 +344,10 @@ class MapPainter extends CustomPainter {
             ..strokeWidth = 1 * s,
         );
       }
+      // Dug in on a road: a trench zigzag under the box, darker as it
+      // deepens (its deepest army's).
+      final dug = label.armies.fold(0.0, (d, a) => math.max(d, a.dugIn));
+      if (dug > 0) _drawTrench(canvas, label.box, dug, s);
       // Our guns not on the default (Return fire): firing at will, a red
       // crosshair; holding fire, a grey sign; on the box's top right corner.
       if (label.ownerId == playerId) {
@@ -392,6 +396,26 @@ class MapPainter extends CustomPainter {
     if (preview != null && note != null) {
       _drawNote(canvas, note, preview.pointer);
     }
+  }
+
+  /// A trench under [box]: a brown zigzag as wide as the box, just below
+  /// it, from faint ([dug] near 0) to dark (fully dug in).
+  void _drawTrench(Canvas canvas, Rect box, double dug, double s) {
+    final y = box.bottom + 3 * s;
+    final teeth = 6;
+    final step = box.width / teeth;
+    final path = Path()..moveTo(box.left, y);
+    for (var i = 1; i <= teeth; i++) {
+      path.lineTo(box.left + i * step, y + (i.isOdd ? 3 : 0) * s);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.brown.shade700.withValues(alpha: 0.3 + 0.7 * dug)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 * s
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   /// Where [barrage]'s target is: the army fired at, or the city whose
