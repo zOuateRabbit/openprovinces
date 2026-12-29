@@ -1,13 +1,17 @@
+import 'dart:async' show StreamController;
+
 import 'package:engine/engine.dart';
 import 'package:flutter/foundation.dart' show listEquals; // not in material_ui
 import 'package:flutter/scheduler.dart' show Ticker; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 import '../map/player_colors.dart' show playerName;
+import 'backend.dart';
 
-/// Runs a local game: holds its state and advances it every frame by the
-/// real time elapsed × speed. Widgets listen to it and rebuild; the map
-/// also listens to [frame], to move on every frame.
+/// Runs a game: holds its state and advances it every frame by the real
+/// time elapsed × speed. Where the game's truth lives (this app, or a
+/// server) is its [backend]'s business. Widgets listen to it and rebuild;
+/// the map also listens to [frame], to move on every frame.
 class GameController extends ChangeNotifier {
   GameController({
     required this.map,
@@ -17,14 +21,32 @@ class GameController extends ChangeNotifier {
     required this._state,
     required TickerProvider vsync,
     this._paused = false, // callers write `paused:`
+    this.backend = const LocalBackend(),
   }) {
     _ticker = vsync.createTicker(_onTick)..start();
+    backend.start(replace: _replace, notice: _notices.add);
   }
 
   final GameMap map;
 
-  /// The player at this screen. Later: from the login.
+  /// The player at this screen: ours locally, the signed-in one's nation
+  /// online.
   final String playerId;
+
+  /// Where the game's truth lives: this app ([LocalBackend]), or a server.
+  final GameBackend backend;
+
+  /// Messages for the player from the backend (e.g. an order the server
+  /// refused), to show as notes.
+  Stream<String> get notices => _notices.stream;
+  final _notices = StreamController<String>.broadcast();
+
+  /// A newer state from the backend, in place of ours.
+  void _replace(GameState state) {
+    _state = state;
+    _frame.fire();
+    notifyListeners();
+  }
 
   /// Called when the game crosses a story midnight (for the autosave).
   VoidCallback? onStoryMidnight;
@@ -151,12 +173,16 @@ class GameController extends ChangeNotifier {
   }
 
   /// Gives [orders] as our player, in turn: the one way our orders reach
-  /// the game (online, they will go to the server instead). Throws, like
-  /// [Order.apply], if one isn't allowed.
+  /// the game. Each is applied to our copy at once, then handed to the
+  /// [backend] (online, it sends them to the server). Throws, like
+  /// [Order.apply], if one isn't allowed: then none is handed on.
   void _give(List<Order> orders) {
+    var next = _state;
     for (final order in orders) {
-      _state = order.apply(_state, map, playerId);
+      next = order.apply(next, map, playerId);
     }
+    _state = next;
+    backend.gave(orders);
   }
 
   /// Raises an army of [men] from the selected province's garrison, and
@@ -610,16 +636,22 @@ class GameController extends ChangeNotifier {
   /// developers (a story day in about 4 s), hidden later.
   static const speeds = [1, 10, 60, 1000];
 
+  /// The speed the player picked (one of [speeds]); when the backend has
+  /// the clock (online), the match's own speed instead.
   int _speed = 1;
-  int get speed => _speed;
-  set speed(int value) {
-    _speed = value;
+  double get speed =>
+      backend.controlsTime ? _speed.toDouble() : _state.settings.speed;
+  set speed(num value) {
+    if (!backend.controlsTime) return;
+    _speed = value.toInt();
     notifyListeners(); // the speed selector shows the new value
   }
 
+  /// Paused by the player; never when the backend has the clock.
   bool _paused;
-  bool get paused => _paused;
+  bool get paused => backend.controlsTime && _paused;
   void togglePause() {
+    if (!backend.controlsTime) return;
     _paused = !_paused;
     notifyListeners();
   }
@@ -647,13 +679,16 @@ class GameController extends ChangeNotifier {
   void _onTick(Duration now) {
     var real = now - _lastTick;
     _lastTick = now;
-    if (_paused) return;
+    if (paused) return;
     if (real > maxFrame) real = maxFrame;
     // 1× = 24 story minutes per real minute.
     final from = _state.gameTime;
-    _state = advance(_state, map, real * (24 * _speed));
-    // Every few story hours, the bots look at the game and give orders.
-    if (botsDue(from, _state.gameTime)) _state = runBots(_state, map);
+    _state = advance(_state, map, real * (24 * speed));
+    // Every few story hours, the bots look at the game and give orders
+    // (online, the server runs them).
+    if (backend.runsBots && botsDue(from, _state.gameTime)) {
+      _state = runBots(_state, map);
+    }
     // A new story day: the autosave.
     if (!nextMidnight(from).isAfter(_state.gameTime)) onStoryMidnight?.call();
     _frame.fire();
@@ -666,6 +701,8 @@ class GameController extends ChangeNotifier {
   @override
   void dispose() {
     _ticker.dispose(); // stop being called every frame
+    backend.dispose();
+    _notices.close();
     _frame.dispose();
     _look.dispose();
     super.dispose();

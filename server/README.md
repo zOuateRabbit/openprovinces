@@ -19,6 +19,9 @@ export OPENPROVINCES_DATABASE_URL=...
 fvm dart run server:tick --db [--maps <maps folder>]
 fvm dart run server:import <match file> [--maps <maps folder>]   # prints its id
 fvm dart run server:order <match id> <player id> '{"kind": "march", "armyId": "army-1", "destination": "E"}'
+# An account (sign-up is off) playing a nation; the password on stdin.
+# Also needs OPENPROVINCES_AUTH_URL and OPENPROVINCES_SERVICE_ROLE_KEY.
+fvm dart run server:player <match id> <player id> <email>
 # Or files:
 fvm dart run server:tick <matches folder> [--maps <maps folder>]
 ```

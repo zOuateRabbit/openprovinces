@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openprovinces/game/backend.dart';
 import 'package:openprovinces/game/clock_bar.dart';
 import 'package:openprovinces/game/game_controller.dart';
 
@@ -477,4 +478,128 @@ void main() {
       expect(game.addingStop, isFalse);
     });
   });
+
+  group('with a backend that has the clock (online)', () {
+    /// A controller on a match at 60× whose backend is [backend]: Eastholm
+    /// is a bot.
+    Future<GameController> online(
+      WidgetTester tester,
+      _ServerLike backend,
+    ) async {
+      final game = GameController(
+        map: map,
+        playerId: 'p1',
+        state: newGame(
+          map: map,
+          players: const [
+            Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+            Player(id: 'p2', name: 'Eastholm', capitalId: 'E', isBot: true),
+          ],
+          start: start,
+          settings: const MatchSettings(speed: 60),
+        ),
+        vsync: const TestVSync(),
+        paused: true, // ignored: the backend has the clock
+        backend: backend,
+      );
+      addTearDown(game.dispose);
+      await tester.pump();
+      return game;
+    }
+
+    testWidgets("the match's speed, never paused, no bots here", (
+      tester,
+    ) async {
+      final game = await online(tester, _ServerLike());
+      final first = game.state;
+      expect(game.paused, isFalse);
+      game
+        ..togglePause()
+        ..speed = 1;
+      expect(game.paused, isFalse);
+      expect(game.speed, 60);
+      // 7 story hours, frame by frame (two bot times passed).
+      await frames(tester, 175, const Duration(milliseconds: 100));
+      expect(game.state.gameTime, start.add(const Duration(hours: 7)));
+      // The same frames, with and without the bots: ours is without.
+      GameState run({required bool bots}) {
+        var s = first;
+        for (var i = 0; i < 175; i++) {
+          final from = s.gameTime;
+          s = advance(s, map, const Duration(milliseconds: 100) * (24 * 60));
+          if (bots && botsDue(from, s.gameTime)) s = runBots(s, map);
+        }
+        return s;
+      }
+
+      final withBots = gameStateToJson(run(bots: true));
+      final without = gameStateToJson(run(bots: false));
+      expect(withBots, isNot(without)); // the bot did something
+      expect(gameStateToJson(game.state), without);
+    });
+
+    testWidgets('orders: applied here at once, and handed to the backend', (
+      tester,
+    ) async {
+      final backend = _ServerLike();
+      final game = await online(tester, backend);
+      game.clickOn(army: game.state.armies[0]);
+      game.stopSelected();
+      game.toggleChoosingMove();
+      game.clickOn(province: map.province('C'));
+      expect(game.state.armies[0].moving, isTrue);
+      expect(backend.given.map((o) => o.toJson()), [
+        const StopOrder('army-1').toJson(),
+        const MarchOrder('army-1', 'C').toJson(),
+      ]);
+    });
+
+    testWidgets("the backend's newer state replaces ours; its notices", (
+      tester,
+    ) async {
+      final backend = _ServerLike();
+      final game = await online(tester, backend);
+      final notes = <String>[];
+      final listening = game.notices.listen(notes.add);
+      addTearDown(listening.cancel);
+      final newer = game.state.copyWith(
+        gameTime: start.add(const Duration(days: 2)),
+      );
+      backend.replace!(newer);
+      backend.notice!('Order refused: no');
+      await tester.pump();
+      expect(game.state.gameTime, newer.gameTime);
+      expect(notes, ['Order refused: no']);
+    });
+  });
+}
+
+/// A backend like the server's: it has the clock and the bots, and records
+/// what it is given.
+class _ServerLike implements GameBackend {
+  final given = <Order>[];
+  void Function(GameState)? replace;
+  void Function(String)? notice;
+
+  @override
+  bool get runsBots => false;
+  @override
+  bool get controlsTime => false;
+  @override
+  bool get canSave => false;
+
+  @override
+  void start({
+    required void Function(GameState state) replace,
+    required void Function(String message) notice,
+  }) {
+    this.replace = replace;
+    this.notice = notice;
+  }
+
+  @override
+  void gave(List<Order> orders) => given.addAll(orders);
+
+  @override
+  void dispose() {}
 }

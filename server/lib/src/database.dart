@@ -139,6 +139,66 @@ Future<int> giveOrder(
   String playerId,
   Order order,
 ) async {
+  await _checkPlayer(db, matchId, playerId);
+  final rows = await db.execute(
+    Sql.named(
+      'insert into openprovinces.orders (match_id, player_id, body) '
+      'values (@match, @player, @body) returning id',
+    ),
+    parameters: {
+      'match': TypedValue(Type.uuid, matchId),
+      'player': TypedValue(Type.text, playerId),
+      'body': TypedValue(Type.jsonb, order.toJson()),
+    },
+  );
+  return rows.single[0] as int;
+}
+
+/// Puts the account [userId] in match [matchId] as its nation [playerId]
+/// (`openprovinces.match_players`; an account already in it changes
+/// nation). Throws a StateError if there is no such running match, no such
+/// player in it, or another account plays that nation.
+Future<void> joinMatch(
+  Connection db,
+  String matchId,
+  String playerId,
+  String userId,
+) async {
+  await _checkPlayer(db, matchId, playerId);
+  final taken = await db.execute(
+    Sql.named(
+      'select user_id::text from openprovinces.match_players '
+      'where match_id = @match and player_id = @player',
+    ),
+    parameters: {
+      'match': TypedValue(Type.uuid, matchId),
+      'player': TypedValue(Type.text, playerId),
+    },
+  );
+  if (taken.isNotEmpty && taken.single[0] != userId) {
+    throw StateError('Another account plays $playerId in match $matchId');
+  }
+  await db.execute(
+    Sql.named(
+      'insert into openprovinces.match_players (match_id, user_id, player_id) '
+      'values (@match, @user, @player) '
+      'on conflict (match_id, user_id) do update set player_id = @player',
+    ),
+    parameters: {
+      'match': TypedValue(Type.uuid, matchId),
+      'user': TypedValue(Type.uuid, userId),
+      'player': TypedValue(Type.text, playerId),
+    },
+  );
+}
+
+/// Throws a StateError if [matchId] isn't a running match, or [playerId]
+/// isn't one of its players (they are listed).
+Future<void> _checkPlayer(
+  Connection db,
+  String matchId,
+  String playerId,
+) async {
   final matches = await db.execute(
     Sql.named(
       'select state from openprovinces.matches '
@@ -154,18 +214,6 @@ Future<int> giveOrder(
       '(${state.players.map((p) => p.id).join(', ')})',
     );
   }
-  final rows = await db.execute(
-    Sql.named(
-      'insert into openprovinces.orders (match_id, player_id, body) '
-      'values (@match, @player, @body) returning id',
-    ),
-    parameters: {
-      'match': TypedValue(Type.uuid, matchId),
-      'player': TypedValue(Type.text, playerId),
-      'body': TypedValue(Type.jsonb, order.toJson()),
-    },
-  );
-  return rows.single[0] as int;
 }
 
 /// The columns a match's row copies from it, as query parameters.

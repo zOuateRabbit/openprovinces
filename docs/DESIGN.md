@@ -893,8 +893,47 @@ Orders:
   - **Steps**: 1. the tick, on files (built); 2. the Supabase tables
     and the tick on them (built, running on the VPS since 2026-12-29: a
     save imported there advances 24 story minutes a real minute);
-    3. orders; 4. the app online (a backend interface, each player's
-    view, Realtime); 5. accounts and matches.
+    3. orders (built, running on the VPS); 4. the app online (below);
+    5. accounts and matches.
+  - **The app online** (step 4, built, not deployed yet), in pieces:
+    - 4a. this plan.
+    - 4b. a **backend interface** in the app (`game/backend.dart`):
+      `GameController` runs its copy of the state either way, and its
+      `GameBackend` says who runs the bots (`runsBots`), who has the
+      clock (`controlsTime`: if not, the match's own speed, never
+      paused), whether it saves (`canSave`), and gets our orders after
+      they're applied (`gave`); it can replace the controller's state
+      and send notes for the player. `LocalBackend` is the game as
+      before.
+    - 4c. the **database for players**
+      (`supabase/migrations/…_players.sql`): the `authenticated` role
+      reads its own `match_players` rows, the matches it plays in and its
+      nation's orders, and inserts orders (only `match_id`, `player_id`,
+      `body`) as its own nation in a running match. `server:player
+      <match id> <player id> <email>` (password on stdin) makes the
+      account through the auth admin API (or sets its password) and puts
+      it in the match as that nation (sign-up stays off until step 5).
+      The VPS's REST API serves the `openprovinces` schema, and email
+      logins are on for those accounts.
+    - 4d. the **online backend** (`supabase_flutter`, `app/lib/online/`):
+      a "Play online" button signs in (email + password), lists my
+      matches and opens one. The app reads the whole state (the MVP shows
+      everything; a per-player view comes with fog of war), caught up to
+      now (the real time since its tick × its speed, 5 minutes at most),
+      and runs it locally without the bots (the server runs them), so
+      armies move smoothly. Every 10 s it asks whether the server has
+      ticked (no Realtime service); if so it shows the server's state,
+      caught up, with our orders the server hasn't applied yet applied
+      again on top. An order is applied locally at once and sent to
+      `orders`; a refused one, or one not sent, shows as a note. Online
+      there is no pause, speed picker, Save or autosave; Load goes back
+      to a local game. The Supabase's address and anon key are given at
+      build time (`--dart-define`, or `--dart-define-from-file` with
+      `app/online.json`, never in git); without the key the app is local
+      only.
+    - While developing, the app reaches the Supabase through an SSH
+      tunnel (`ssh -L 8001:127.0.0.1:8001` to the VPS, then
+      `http://localhost:8001`): nothing public until the app is ready.
   - **Orders** (step 3, built, runs on the VPS): an order is data, `sealed class
     Order` (`rules/order.dart`), one class per kind (19: march, march to
     a spot, add a stop, stop, bombard, fire mode, forced march, raise an
@@ -935,8 +974,8 @@ Orders:
     fully isolated from OpenGoalZ's (its own database, logins and
     backups), deployed by the private infra repo like OpenGoalZ's. For
     now only what the server needs runs: database, auth, REST and the
-    gateway (~0.6 GB); Studio and Realtime are off until needed (Realtime
-    at step 4). It's development and production at once while there are
+    gateway (~0.6 GB); Studio and Realtime are off until needed (step 4
+    polls instead). It's development and production at once while there are
     no players. Its public address is still open (nothing public before
     the app goes online). The server runs only on the VPS, on that
     stack's Docker network: Postgres isn't published, not even to the
@@ -970,14 +1009,15 @@ Orders:
     - `match_players`: `match_id`, the Supabase user id, the nation they
       play. Gives "my matches", and row-level security refuses anyone
       who isn't in a match.
-    - `orders` (later, optional): `match_id`, the player, the time, the
-      order as JSON. Orders are applied to the latest saved state, so a
-      crash loses nothing. Also useful for replays, debugging and spotting
-      cheats.
-  - Players **never read `state`**: it holds everything the fog of war
-    hides. The server gives each player only their own view. Open: how
-    (a view per player written by the server, or the server answering
-    requests).
+    - `orders` (built, see Orders above): `match_id`, the player, the
+      time, the order as JSON, its outcome. Orders are applied to the
+      latest saved state, so a crash loses nothing. Also useful for
+      replays, debugging and spotting cheats.
+  - With fog of war, players **won't read `state`**: it holds everything
+    the fog hides. The server will give each player only their own view.
+    Open: how (a view per player written by the server, or the server
+    answering requests). Until then (the MVP shows everything), a
+    match's players read its `state` as is.
   - Watch the size: events and the daily history grow over a match
     (maybe a few MB), and Postgres rewrites the whole `jsonb` on every
     update. That's fine for one write per match per minute. A running

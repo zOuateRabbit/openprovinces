@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription;
+
 import 'package:engine/engine.dart';
 import 'package:flutter/services.dart' // not in material_ui
     show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
@@ -12,6 +14,11 @@ import '../game/game_controller.dart';
 import '../game/history_sheet.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
+import '../online/match_server.dart';
+import '../online/online_backend.dart';
+import '../online/online_config.dart';
+import '../online/online_dialogs.dart';
+import 'player_colors.dart' show playerName;
 import 'unit_symbols.dart' show UnitSymbolStyle;
 import '../settings.dart'
     show bombardKm, nextThemeMode, panelOpen, themeMode, unitSymbols;
@@ -57,9 +64,12 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   void _attach(GameController game, String asset) {
     final old = _game;
     old?.removeListener(_askBombardDistance);
-    game
-      ..addListener(_askBombardDistance)
-      ..onStoryMidnight = () => _save(autosave: true);
+    _notices?.cancel();
+    _notices = game.notices.listen(_note); // e.g. an order refused online
+    game.addListener(_askBombardDistance);
+    if (game.backend.canSave) {
+      game.onStoryMidnight = () => _save(autosave: true);
+    }
     setState(() {
       _game = game;
       _playingAsset = asset;
@@ -70,13 +80,72 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     }
   }
 
+  StreamSubscription<String>? _notices; // the shown game's notices
+
+  /// Plays a match online: signs in if needed, lists our matches, then
+  /// opens the one picked in place of the game shown (Load goes back to a
+  /// local game).
+  Future<void> _playOnline() async {
+    final client = onlineClient;
+    if (client == null || ModalRoute.of(context)?.isCurrent != true) return;
+    try {
+      if (client.auth.currentUser == null &&
+          !await showSignInDialog(context, client)) {
+        return;
+      }
+      if (!mounted) return;
+      final server = SupabaseMatchServer(client);
+      final choice = await showMatchesDialog(
+        context,
+        server,
+        email: client.auth.currentUser?.email ?? '',
+      );
+      switch (choice) {
+        case null:
+          return;
+        case SignOut():
+          await client.auth.signOut();
+          return _note('Signed out');
+        case OpenMatch(:final match):
+          final snapshot = await server.load(match.id);
+          final map = await loadMap(match.mapId);
+          if (!mounted) return;
+          final backend = OnlineBackend(
+            server: server,
+            matchId: match.id,
+            playerId: match.playerId,
+            map: map,
+            first: snapshot,
+          );
+          _attach(
+            GameController(
+              map: map,
+              playerId: match.playerId,
+              state: OnlineBackend.present(
+                snapshot,
+                map,
+                DateTime.now().toUtc(),
+              ),
+              vsync: this,
+              backend: backend,
+            ),
+            match.mapId,
+          );
+          _note('Online: ${playerName(snapshot.state, match.playerId)}');
+      }
+    } on Object catch (e) {
+      _note("Couldn't play online: $e");
+    }
+  }
+
   Future<SaveStore>? _store; // the saves folder, found once
 
   /// Saves the game: to a new file, or to the autosave slot. A note says
-  /// where (not for the autosave), or what went wrong.
+  /// where (not for the autosave), or what went wrong. Not online: the
+  /// server keeps the match.
   Future<void> _save({bool autosave = false}) async {
     final game = _game;
-    if (game == null) return;
+    if (game == null || !game.backend.canSave) return;
     final saved = (
       state: game.state,
       playerId: game.playerId,
@@ -151,6 +220,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _notices?.cancel();
     _game?.removeListener(_askBombardDistance);
     _game?.dispose();
     super.dispose();
@@ -260,7 +330,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               tooltip: 'History (H)',
               onPressed: _openHistory,
             ),
-          if (game != null)
+          if (game != null && game.backend.canSave)
             IconButton(
               icon: const Icon(Icons.save_outlined),
               tooltip: 'Save (Ctrl+S)',
@@ -271,6 +341,12 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               icon: const Icon(Icons.folder_open_outlined),
               tooltip: 'Load (Ctrl+O)',
               onPressed: _load,
+            ),
+          if (game != null && onlineConfigured)
+            IconButton(
+              icon: const Icon(Icons.cloud_outlined),
+              tooltip: 'Play online',
+              onPressed: _playOnline,
             ),
           // How army boxes show what armies are made of.
           ValueListenableBuilder(

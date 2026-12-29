@@ -2,7 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'game_controller.dart';
 
-/// Story date, pause/play and speed, for the AppBar.
+/// Story date, pause/play and speed, for the AppBar. Online (the server
+/// has the clock): the date and the match's speed only.
 class ClockBar extends StatelessWidget {
   const ClockBar({super.key, required this.game});
 
@@ -14,27 +15,40 @@ class ClockBar extends StatelessWidget {
     builder: (context, _) => Row(
       children: [
         Text(formatStoryTime(game.state.gameTime)),
-        IconButton(
-          icon: Icon(game.paused ? Icons.play_arrow : Icons.pause),
-          tooltip: game.paused ? 'Play (Space)' : 'Pause (Space)',
-          onPressed: game.togglePause,
-        ),
-        Tooltip(
-          message: 'Speed (keys 1 to 4)',
-          child: DropdownButton<int>(
-            value: game.speed,
-            items: [
-              for (final s in GameController.speeds)
-                DropdownMenuItem(value: s, child: Text('$s×')),
-            ],
-            onChanged: (s) => game.speed = s!,
+        if (game.backend.controlsTime) ...[
+          IconButton(
+            icon: Icon(game.paused ? Icons.play_arrow : Icons.pause),
+            tooltip: game.paused ? 'Play (Space)' : 'Pause (Space)',
+            onPressed: game.togglePause,
           ),
-        ),
+          Tooltip(
+            message: 'Speed (keys 1 to 4)',
+            child: DropdownButton<int>(
+              value: game.speed.toInt(),
+              items: [
+                for (final s in GameController.speeds)
+                  DropdownMenuItem(value: s, child: Text('$s×')),
+              ],
+              onChanged: (s) => game.speed = s!,
+            ),
+          ),
+        ] else
+          Tooltip(
+            message: "Online: the server keeps the match's time",
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Text('Online · ${speedLabel(game.speed)}'),
+            ),
+          ),
         const SizedBox(width: 12),
       ],
     ),
   );
 }
+
+/// "60×", or "1.5×".
+String speedLabel(double speed) =>
+    '${speed == speed.roundToDouble() ? speed.toInt() : speed}×';
 
 const _months = [
   'January',

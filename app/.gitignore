@@ -1,3 +1,6 @@
+# The online game's keys, for --dart-define-from-file (never in git)
+/online.json
+
 # Miscellaneous
 *.class
 *.log

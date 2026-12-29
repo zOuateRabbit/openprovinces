@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'map/map_screen.dart';
+import 'online/online_config.dart';
 import 'settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized(); // plugins need it before runApp
   await loadSettings(); // theme and panel as last time
+  await startOnline(); // if this build can play online
   runApp(const OpenProvincesApp());
 }
 

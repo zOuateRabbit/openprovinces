@@ -1,5 +1,6 @@
-# The OpenProvinces server, as a small image: the tick, import and order
-# commands compiled to native code, with the maps. Built from the repo's root:
+# The OpenProvinces server, as a small image: the tick, import, order and
+# player commands compiled to native code, with the maps. Built from the
+# repo's root:
 #   docker build -f server/Dockerfile -t openprovinces-server .
 # Run (the database's URL in OPENPROVINCES_DATABASE_URL):
 #   docker run --rm --network <supabase network> -e OPENPROVINCES_DATABASE_URL \
@@ -9,6 +10,10 @@
 #     /app/bin/import /match.json --maps /app/maps
 #   docker run --rm --network <supabase network> -e OPENPROVINCES_DATABASE_URL \
 #     openprovinces-server /app/bin/order <match id> <player id> '<order JSON>'
+#   docker run --rm -i --network <supabase network> --env-file <admin env> \
+#     openprovinces-server /app/bin/player <match id> <player id> <email>
+#     (the password on stdin; the env adds OPENPROVINCES_AUTH_URL and
+#     OPENPROVINCES_SERVICE_ROLE_KEY)
 
 FROM dart:3.14.4 AS build
 WORKDIR /src
@@ -21,7 +26,8 @@ RUN dart pub get
 RUN mkdir /out \
  && dart compile exe server/bin/tick.dart -o /out/tick \
  && dart compile exe server/bin/import.dart -o /out/import \
- && dart compile exe server/bin/order.dart -o /out/order
+ && dart compile exe server/bin/order.dart -o /out/order \
+ && dart compile exe server/bin/player.dart -o /out/player
 
 FROM scratch
 COPY --from=build /runtime/ /
