@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:engine/engine.dart';
 import 'package:postgres/postgres.dart';
 
 import 'database.dart';
@@ -30,6 +32,16 @@ Future<Connection?> openDatabase() async {
     return null;
   }
   return Connection.openFromUrl(url);
+}
+
+/// The order written as JSON in [text] (see [Order.fromJson]); a
+/// FormatException saying what's wrong if it isn't one.
+Order readOrder(String text) {
+  final json = jsonDecode(text);
+  if (json is! Map<String, dynamic>) {
+    throw const FormatException('An order is a JSON object: {"kind": ...}');
+  }
+  return Order.fromJson(json);
 }
 
 /// "1914-06-03 08:12", a story time.

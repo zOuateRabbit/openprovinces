@@ -129,6 +129,45 @@ Future<String> importMatch(Connection db, ServerMatch match) async {
   return rows.single[0] as String;
 }
 
+/// Puts [order], given by [playerId] in match [matchId], into the
+/// `openprovinces.orders` table, pending (the next tick applies it), and
+/// returns its id. Throws a StateError if there is no such running match,
+/// or no such player in it.
+Future<int> giveOrder(
+  Connection db,
+  String matchId,
+  String playerId,
+  Order order,
+) async {
+  final matches = await db.execute(
+    Sql.named(
+      'select state from openprovinces.matches '
+      "where id = @id and status = 'running'",
+    ),
+    parameters: {'id': TypedValue(Type.uuid, matchId)},
+  );
+  if (matches.isEmpty) throw StateError('No running match $matchId');
+  final state = gameStateFromJson(matches.single[0] as Map<String, dynamic>);
+  if (!state.players.any((p) => p.id == playerId)) {
+    throw StateError(
+      'No player $playerId in match $matchId '
+      '(${state.players.map((p) => p.id).join(', ')})',
+    );
+  }
+  final rows = await db.execute(
+    Sql.named(
+      'insert into openprovinces.orders (match_id, player_id, body) '
+      'values (@match, @player, @body) returning id',
+    ),
+    parameters: {
+      'match': TypedValue(Type.uuid, matchId),
+      'player': TypedValue(Type.text, playerId),
+      'body': TypedValue(Type.jsonb, order.toJson()),
+    },
+  );
+  return rows.single[0] as int;
+}
+
 /// The columns a match's row copies from it, as query parameters.
 Map<String, Object?> _columns(ServerMatch match) => {
   'state': TypedValue(Type.jsonb, gameStateToJson(match.state)),

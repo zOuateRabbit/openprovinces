@@ -916,8 +916,10 @@ Orders:
     moment (its arrival, from the last tick and the speed; one arrived
     before the last tick, or a match not ticked yet: at once), applies
     it, then goes on, the bots playing on the way; the outcomes are
-    written in the match's transaction. Planned next: a `server:order`
-    command to send one before the app is online.
+    written in the match's transaction. `server:order <match id>
+    <player id> '<order JSON>'` gives one before the app is online: the
+    JSON is read first, the match must be running and the player in it,
+    then it waits, pending, for the next tick.
   - **The tick** (step 1, built): `server/bin/tick.dart <matches folder>
     [--maps <folder>]` (maps by default the app's `assets/maps`) runs
     once and exits; cron or a timer runs it every minute. A match is a

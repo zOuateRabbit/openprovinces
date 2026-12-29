@@ -4,7 +4,9 @@ The OpenProvinces server: runs the engine for online matches. See
 [docs/DESIGN.md](../docs/DESIGN.md) (Architecture, Online backend).
 
 One tick advances each running match by the real time since its last
-tick × its speed, the bots playing. Run it every minute (a systemd timer).
+tick × its speed, the bots playing, and applies the orders given since
+(`openprovinces.orders`), each at its story moment. Run it every minute
+(a systemd timer).
 Matches live in the database (`openprovinces.matches`, see
 [supabase/migrations](../supabase/migrations)) or, for tests, as JSON
 files in a folder. A save from the app starts advancing from its first
@@ -16,6 +18,7 @@ cd server
 export OPENPROVINCES_DATABASE_URL=...
 fvm dart run server:tick --db [--maps <maps folder>]
 fvm dart run server:import <match file> [--maps <maps folder>]   # prints its id
+fvm dart run server:order <match id> <player id> '{"kind": "march", "armyId": "army-1", "destination": "E"}'
 # Or files:
 fvm dart run server:tick <matches folder> [--maps <maps folder>]
 ```

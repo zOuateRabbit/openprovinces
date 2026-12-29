@@ -1,3 +1,4 @@
+import 'package:engine/engine.dart';
 import 'package:server/src/command_line.dart';
 import 'package:test/test.dart';
 
@@ -15,6 +16,17 @@ void main() {
     expect(takeFlag(args, '--db'), isTrue);
     expect(args, ['--maps', 'x']);
     expect(takeFlag(args, '--db'), isFalse);
+  });
+
+  test('readOrder: an order, or a FormatException saying why', () {
+    final order = readOrder(
+      '{"kind": "march", "armyId": "army-1", "destination": "E"}',
+    );
+    expect(order, isA<MarchOrder>());
+    expect(order.toJson()['destination'], 'E');
+    expect(() => readOrder('{not json'), throwsFormatException);
+    expect(() => readOrder('["march"]'), throwsFormatException);
+    expect(() => readOrder('{"kind": "fly"}'), throwsFormatException);
   });
 
   test('storyTime: date and minutes', () {
