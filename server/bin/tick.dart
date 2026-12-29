@@ -1,45 +1,57 @@
 import 'dart:io';
 
 import 'package:server/server.dart';
+import 'package:server/src/command_line.dart';
 
-/// One tick: `dart run server:tick <matches folder> [--maps <maps folder>]`.
-/// Advances every match in the folder and prints a line for each. Exits
-/// with 1 if one failed, 64 on a wrong command line.
-void main(List<String> args) {
+/// One tick, of the matches in the database or in a folder:
+/// `dart run server:tick --db [--maps <maps folder>]` (the database's URL
+/// in OPENPROVINCES_DATABASE_URL) or
+/// `dart run server:tick <matches folder> [--maps <maps folder>]`.
+/// Advances every running match and prints a line for each. Exits with 1
+/// if one failed, 64 on a wrong command line.
+Future<void> main(List<String> args) async {
   final rest = [...args];
-  var maps = '../app/assets/maps';
-  final at = rest.indexOf('--maps');
-  if (at >= 0) {
-    if (at + 1 >= rest.length) return _usage();
-    maps = rest[at + 1];
-    rest.removeRange(at, at + 2);
+  final maps = takeOption(rest, '--maps', defaultMaps);
+  final db = takeFlag(rest, '--db');
+  if (maps == null || rest.length != (db ? 0 : 1)) return _usage();
+  final now = DateTime.now().toUtc();
+
+  final List<TickResult> results;
+  if (db) {
+    final connection = await openDatabase();
+    if (connection == null) {
+      exitCode = 64;
+      return;
+    }
+    try {
+      results = await tickDatabase(connection, mapReader(Directory(maps)), now);
+    } finally {
+      await connection.close();
+    }
+  } else {
+    final matches = Directory(rest.single);
+    if (!matches.existsSync()) {
+      stderr.writeln('No folder ${matches.path}');
+      exitCode = 64;
+      return;
+    }
+    results = tickFolder(matches, Directory(maps), now);
   }
-  if (rest.length != 1) return _usage();
-  final matches = Directory(rest.single);
-  if (!matches.existsSync()) {
-    stderr.writeln('No folder ${matches.path}');
-    exitCode = 64;
-    return;
-  }
-  final results = tickFolder(matches, Directory(maps), DateTime.now().toUtc());
+
   for (final r in results) {
     if (r.error != null) {
-      stderr.writeln('${r.file}: ${r.error}');
+      stderr.writeln('${r.name}: ${r.error}');
       exitCode = 1;
     } else {
-      stdout.writeln('${r.file}: ${_time(r.from!)} -> ${_time(r.to!)}');
+      stdout.writeln('${r.name}: ${storyTime(r.from!)} -> ${storyTime(r.to!)}');
     }
   }
 }
 
 void _usage() {
   stderr.writeln(
-    'Usage: dart run server:tick <matches folder> '
+    'Usage: dart run server:tick (--db | <matches folder>) '
     '[--maps <maps folder>]',
   );
   exitCode = 64;
 }
-
-/// "1914-06-03 08:12", a story time.
-String _time(DateTime t) =>
-    t.toIso8601String().substring(0, 16).replaceFirst('T', ' ');

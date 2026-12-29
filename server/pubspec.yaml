@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   engine:
     path: ../engine
+  postgres: ^3.9.0
 
 dev_dependencies:
   lints: ^6.0.0

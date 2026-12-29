@@ -3,14 +3,24 @@
 The OpenProvinces server: runs the engine for online matches. See
 [docs/DESIGN.md](../docs/DESIGN.md) (Architecture, Online backend).
 
-For now, matches are JSON files in a folder. One tick advances each of
-them by the real time since its last tick × its speed, the bots playing:
+One tick advances each running match by the real time since its last
+tick × its speed, the bots playing. Run it every minute (a systemd timer).
+Matches live in the database (`openprovinces.matches`, see
+[supabase/migrations](../supabase/migrations)) or, for tests, as JSON
+files in a folder. A save from the app starts advancing from its first
+tick.
 
-```
+```sh
 cd server
+# The database's URL, e.g. postgresql://openprovinces_server:PASSWORD@db:5432/postgres?sslmode=disable
+export OPENPROVINCES_DATABASE_URL=...
+fvm dart run server:tick --db [--maps <maps folder>]
+fvm dart run server:import <match file> [--maps <maps folder>]   # prints its id
+# Or files:
 fvm dart run server:tick <matches folder> [--maps <maps folder>]
 ```
 
-The maps folder defaults to `../app/assets/maps`. Run it every minute
-(cron, a systemd timer...). A save from the app copied into the folder
-starts advancing from its first tick.
+The maps folder defaults to `../app/assets/maps`.
+
+On the VPS it runs as an image ([Dockerfile](Dockerfile), built from the
+repo's root), on its Supabase's Docker network: Postgres isn't published.

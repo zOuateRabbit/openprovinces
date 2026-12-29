@@ -921,8 +921,18 @@ Orders:
     `openprovinces_server` role, which reads and writes only that schema
     (direct Postgres, the `postgres` Dart package, so a tick can lock a
     match's row). Row-level security is on, open to the server only.
-  - **Tables** (built in SQL, not yet used): the same JSON as a local
-    save, one row per match.
+  - **The server on the database** (built, not yet run on the VPS):
+    `tick --db` ticks every `running` match of `openprovinces.matches`,
+    each in its own transaction with its row locked (`for update skip
+    locked`: a match another tick still holds is skipped and catches up
+    next time), writing back the state and its copied columns.
+    `import <file>` puts a match file or an app save in, running, and
+    prints its id. The URL comes from `OPENPROVINCES_DATABASE_URL`
+    (never in git). `server/Dockerfile` (built from the repo's root)
+    makes a small image of both commands, compiled, with the maps; its
+    default command is one tick.
+  - **Tables** (built in SQL): the same JSON as a local save, one row
+    per match.
     - `matches`: `id`, `state` (`jsonb`, the whole `gameStateToJson`),
       `format_version` (its `saveFormatVersion`), `map_id`, `status`
       (waiting for players, running, finished), `story_time`,

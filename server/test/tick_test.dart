@@ -109,7 +109,7 @@ void main() {
 
     final later = noon.add(const Duration(minutes: 10));
     final results = tickFolder(folder, maps, later);
-    expect(results.map((r) => r.file), ['a.json', 'broken.json']);
+    expect(results.map((r) => r.name), ['a.json', 'broken.json']);
     expect(results.first.error, isNull);
     expect(results.first.to, game().gameTime.add(const Duration(hours: 4)));
     expect(results.last.error, isA<FormatException>());

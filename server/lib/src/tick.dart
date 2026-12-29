@@ -23,25 +23,31 @@ ServerMatch tickMatch(ServerMatch match, GameMap map, DateTime now) {
   );
 }
 
-/// What a tick did to one match file, for the log: its story time before
-/// and after, or the [error] that left it untouched.
+/// What a tick did to one match, for the log: its [name] (its file, or its
+/// id in the database), its story time before and after, or the [error]
+/// that left it untouched.
 typedef TickResult = ({
-  String file,
+  String name,
   DateTime? from,
   DateTime? to,
   Object? error,
 });
 
-/// Ticks every match file ("*.json") in [matches] at real time [now],
-/// their maps read from [maps] (the map's name + ".json"). Each file is written back
-/// whole or not at all (a new file renamed over it), and one that fails
-/// leaves the others ticking.
-List<TickResult> tickFolder(Directory matches, Directory maps, DateTime now) {
+/// Reads the maps in [maps] by name (the map's name + ".json"), each once.
+GameMap Function(String name) mapReader(Directory maps) {
   final loaded = <String, GameMap>{};
-  GameMap mapNamed(String name) => loaded[name] ??= GameMap.fromJson(
+  return (name) => loaded[name] ??= GameMap.fromJson(
     jsonDecode(File('${maps.path}/$name.json').readAsStringSync())
         as Map<String, dynamic>,
   );
+}
+
+/// Ticks every match file ("*.json") in [matches] at real time [now],
+/// their maps read from [maps]. Each file is written back whole or not at
+/// all (a new file renamed over it), and one that fails leaves the others
+/// ticking.
+List<TickResult> tickFolder(Directory matches, Directory maps, DateTime now) {
+  final mapNamed = mapReader(maps);
   final files =
       matches
           .listSync()
@@ -62,13 +68,13 @@ List<TickResult> tickFolder(Directory matches, Directory maps, DateTime now) {
             ..writeAsStringSync(jsonEncode(matchToJson(ticked)), flush: true);
           temp.renameSync(file.path);
           return (
-            file: name,
+            name: name,
             from: match.state.gameTime,
             to: ticked.state.gameTime,
             error: null,
           );
         } catch (e) {
-          return (file: name, from: null, to: null, error: e);
+          return (name: name, from: null, to: null, error: e);
         }
       }(),
   ];

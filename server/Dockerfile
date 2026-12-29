@@ -1,0 +1,28 @@
+# The OpenProvinces server, as a small image: the tick and import commands
+# compiled to native code, with the maps. Built from the repo's root:
+#   docker build -f server/Dockerfile -t openprovinces-server .
+# Run (the database's URL in OPENPROVINCES_DATABASE_URL):
+#   docker run --rm --network <supabase network> -e OPENPROVINCES_DATABASE_URL \
+#     openprovinces-server                    # one tick
+#   docker run --rm --network <supabase network> -e OPENPROVINCES_DATABASE_URL \
+#     -v ./save.json:/match.json:ro openprovinces-server \
+#     /app/bin/import /match.json --maps /app/maps
+
+FROM dart:3.14.4 AS build
+WORKDIR /src
+# The workspace without the Flutter app: the server needs only the engine.
+COPY pubspec.yaml pubspec.lock ./
+RUN sed -i '/^  - app$/d' pubspec.yaml
+COPY engine/ engine/
+COPY server/ server/
+RUN dart pub get
+RUN mkdir /out \
+ && dart compile exe server/bin/tick.dart -o /out/tick \
+ && dart compile exe server/bin/import.dart -o /out/import
+
+FROM scratch
+COPY --from=build /runtime/ /
+COPY --from=build /out/ /app/bin/
+COPY app/assets/maps/ /app/maps/
+WORKDIR /app
+CMD ["/app/bin/tick", "--db", "--maps", "/app/maps"]

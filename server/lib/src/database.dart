@@ -1,0 +1,88 @@
+import 'package:engine/engine.dart';
+import 'package:postgres/postgres.dart';
+
+import 'match_file.dart';
+import 'tick.dart';
+
+/// The environment variable holding the database's URL, e.g.
+/// `postgresql://openprovinces_server:PASSWORD@db:5432/postgres?sslmode=disable`.
+const databaseUrlVariable = 'OPENPROVINCES_DATABASE_URL';
+
+/// Ticks every running match of the `openprovinces.matches` table at real
+/// time [now] (see [tickMatch]), their maps from [mapNamed]. Each match in
+/// its own transaction, its row locked: one another tick is still working
+/// on is skipped (it will be ticked next time, by the real time since), and
+/// one that fails leaves the others ticking.
+Future<List<TickResult>> tickDatabase(
+  Connection db,
+  GameMap Function(String name) mapNamed,
+  DateTime now,
+) async {
+  final ids = await db.execute(
+    "select id::text from openprovinces.matches where status = 'running' "
+    'order by id',
+  );
+  final results = <TickResult>[];
+  for (final row in ids) {
+    final id = row[0] as String;
+    try {
+      final result = await db.runTx((tx) async {
+        final rows = await tx.execute(
+          Sql.named(
+            'select map_id, updated_at, state from openprovinces.matches '
+            "where id = @id and status = 'running' for update skip locked",
+          ),
+          parameters: {'id': TypedValue(Type.uuid, id)},
+        );
+        if (rows.isEmpty) return null; // another tick has it, or it ended
+        final columns = rows.single.toColumnMap();
+        final match = (
+          map: columns['map_id'] as String,
+          updatedAt: columns['updated_at'] as DateTime?,
+          state: gameStateFromJson(columns['state'] as Map<String, dynamic>),
+        );
+        final ticked = tickMatch(match, mapNamed(match.map), now);
+        await tx.execute(
+          Sql.named(
+            'update openprovinces.matches set state = @state, '
+            'format_version = @format, story_time = @story, '
+            'updated_at = @updated where id = @id',
+          ),
+          parameters: {..._columns(ticked), 'id': TypedValue(Type.uuid, id)},
+        );
+        return (
+          name: id,
+          from: match.state.gameTime,
+          to: ticked.state.gameTime,
+          error: null,
+        );
+      });
+      if (result != null) results.add(result);
+    } catch (e) {
+      results.add((name: id, from: null, to: null, error: e));
+    }
+  }
+  return results;
+}
+
+/// Puts [match] into the `openprovinces.matches` table, running, and
+/// returns its new id. An app save (never ticked) starts at its first tick.
+Future<String> importMatch(Connection db, ServerMatch match) async {
+  final rows = await db.execute(
+    Sql.named(
+      'insert into openprovinces.matches '
+      '(map_id, state, format_version, story_time, updated_at) '
+      'values (@map, @state, @format, @story, @updated) returning id::text',
+    ),
+    parameters: {..._columns(match), 'map': match.map},
+  );
+  return rows.single[0] as String;
+}
+
+/// The columns a match's row copies from it, as query parameters.
+Map<String, Object?> _columns(ServerMatch match) => {
+  'state': TypedValue(Type.jsonb, gameStateToJson(match.state)),
+  'format': saveFormatVersion,
+  'story': TypedValue(Type.timestampTz, match.state.gameTime),
+  'updated': TypedValue(Type.timestampTz, match.updatedAt),
+};

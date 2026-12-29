@@ -1,0 +1,10 @@
+# The server's image (server/Dockerfile) needs only the workspace files,
+# engine/, server/ and the maps.
+**/.dart_tool/
+**/build/
+app/*
+!app/assets/
+app/assets/*
+!app/assets/maps/
+docs/
+.git/
