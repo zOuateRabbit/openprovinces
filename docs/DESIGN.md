@@ -314,24 +314,29 @@ economy (see Open questions).
 
 ### Guns (artillery, steps 1 and 2 of 3)
 
-- In a city with a working **factory**, its owner orders **guns in
-  batches**: pick how many (1 to 20), paid at the start from the stock,
-  2k money + 3k materials a gun *(placeholders)*, done after 12 h a gun
-  at a level 1 factory. Batches have their **own queue** per city (they
-  don't compete with buildings): the next starts, and is paid, when the
-  one before is done and the stock can pay it; a waiting order can be
-  cancelled (nothing was paid).
-- Finished guns are **kept in the city** (`ProvinceState.guns`), apart
-  from the garrison's men. Event: "Westmark made 4 guns in Northwood" (a
-  toast for its owner).
+- A **factory** lets its city make guns (later other things too). Each
+  city has a **gun target** (`targetGuns`, 0 at first), set by its
+  owner: a working factory makes guns **while the city has fewer**, one
+  at a time, each paid from the stock when it starts, 2k money + 3k
+  materials *(placeholders)*, and done after **3 h** at level 1, **2 h**
+  at level 2, **1 h** from level 3 *(placeholders, to tune)*. The next
+  starts when the one before is done (none lost between advances); with
+  a short stock the factory waits. A gun being made goes on if the
+  target is lowered. (Replaces the batch orders and their queue.)
+- Guns are **kept in the city** (`ProvinceState.guns`), apart from the
+  garrison's men. Event when the city reaches its target, not per gun:
+  "Northwood has its 10 guns" (a toast for its owner).
 - When a city changes hands (**captured**, or **rebels**), its new owner
   takes **50 %** *(placeholder, to tune)* of its guns, rounded down; the
-  rest are lost, and so are its batch and gun orders. The factory is
-  damaged like any building.
-- The city panel's **GUNS** part: the guns in the city, the batch being
-  made (progress bar), the queue, and a − n + picker with "Make 2 guns"
-  (or "Queue 2 guns" while busy) and its cost. The details read "Guns: 4"
-  and "Making: 2 guns, ready in 1d 0h". Bots don't build factories yet.
+  rest are lost, and so are the gun being made and the target (back to
+  0). The factory is damaged like any building.
+- The city panel's **GUNS** part: the guns in the city, "Keep in the
+  city: − n +" (set at once), what a gun costs and takes, the gun being
+  made (progress bar) or "Waiting for money". The details read "Guns: 4
+  of 10" and "Making a gun, ready in 2h". Bots don't build factories yet.
+- *Next*: armies get a gun target too, taking a city's guns up to it and
+  leaving any above it in their owner's cities (the factory refills the
+  city to its target).
 - **Guns in armies** (step 2, built): an army standing in one of its
   owner's cities **takes** guns from it, or **leaves** them there (side
   panel pickers); a disbanded army leaves its guns in the city. They are
@@ -991,3 +996,4 @@ Not decided: ideas to discuss before building them.
   saving. Open: whether old rows are thinned out in long matches.
 - Canons with different ranges (obusier, mortier ?)
 - Factories shouldn't produce a gun at fixed time, but give the right to build some, so then you need to produce your own guns. Also an army should also have it's targeted number of guns, so when passing through a city with guns, it should resupply. And then also cities could have its own targeted number of guns
+- guns should have a daily cost of resources and also more when they are firing ?

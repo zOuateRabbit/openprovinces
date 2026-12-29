@@ -64,10 +64,10 @@ const buildingEffects = {
 };
 
 /// What [building] gives at [level]: "+75 % food", or for a factory "a gun
-/// every 8h"; null for one with no bonus (the recruitment office).
+/// every 2h"; null for one with no bonus (the recruitment office).
 String? effectAt(Building building, int level) {
   if (building == Building.factory) {
-    return 'a gun every ${formatDuration(gunTime * (1 / factorySpeed(level)))}';
+    return 'a gun every ${formatDuration(gunTime(level))}';
   }
   final (what, factor) = buildingEffects[building] ?? (null, 1.0);
   if (what == null) return null;

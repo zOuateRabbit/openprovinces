@@ -49,8 +49,8 @@ class DetailLines extends StatelessWidget {
 
   /// "Buildings: Recruitment office, Farm 2, Fortress 1 (damaged)" or
   /// "Buildings: none", then "Building: Farm 3, ready in 1d 4h" if it is
-  /// building one, then "Guns: 4" and "Making: 2 guns, ready in 1d 0h" if
-  /// it has or makes any.
+  /// building one, then "Guns: 4" ("Guns: 4 of 10" with a gun target) and
+  /// "Making a gun, ready in 2h" if it has, wants or makes any.
   List<String> _buildingLines(MapProvince p) {
     final province = state.provinces[p.id]!;
     final names = [
@@ -66,10 +66,13 @@ class DetailLines extends StatelessWidget {
         '${c.repair ? 'Repairing' : 'Building'}: '
             '${buildingWithLevel(buildingNames[c.building]!, c.building, c.level)}, '
             'ready in ${formatDuration(c.readyAt.difference(state.gameTime))}',
-      if (province.guns > 0) 'Guns: ${province.guns}',
-      if (province.gunBatch case final b?)
-        'Making: ${b.guns} gun${b.guns == 1 ? '' : 's'}, '
-            'ready in ${formatDuration(b.readyAt.difference(state.gameTime))}',
+      if (province.guns > 0 || province.targetGuns > 0)
+        province.targetGuns > 0
+            ? 'Guns: ${province.guns} of ${province.targetGuns}'
+            : 'Guns: ${province.guns}',
+      if (province.makingGun case final g?)
+        'Making a gun, '
+            'ready in ${formatDuration(g.readyAt.difference(state.gameTime))}',
     ];
   }
 

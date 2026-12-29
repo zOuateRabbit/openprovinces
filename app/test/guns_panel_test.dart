@@ -62,38 +62,50 @@ void main() {
     return game;
   }
 
-  testWidgets('order 2 guns: paid, made, then a queued order', (tester) async {
+  testWidgets('the gun target: + starts a gun at once, − lowers it', (
+    tester,
+  ) async {
     final game = await openCity(tester);
     expect(find.text('GUNS'), findsOneWidget);
     expect(find.text('In the city: 0'), findsOneWidget);
-    expect(find.text('Make 1 gun'), findsOneWidget);
+    expect(
+      find.text(
+        'Its factory makes guns while it has fewer: '
+        '2k money · 3k materials · 3h a gun.',
+      ),
+      findsOneWidget,
+    );
+    final fewer = find.ancestor(
+      of: find.byIcon(Icons.remove),
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(fewer).onPressed, isNull); // at 0
 
+    await tester.ensureVisible(find.byTooltip('More guns'));
     await tester.tap(find.byTooltip('More guns'));
     await tester.pump();
-    expect(find.text('4k money · 6k materials · 1d 0h'), findsOneWidget);
-    await tester.ensureVisible(find.text('Make 2 guns'));
-    await tester.tap(find.text('Make 2 guns'));
+    await tester.tap(find.byTooltip('More guns'));
     await tester.pump();
-    expect(game.state.provinces['B']!.gunBatch!.guns, 2);
-    expect(find.textContaining('Making 2 guns · 0 %'), findsOneWidget);
+    expect(game.state.provinces['B']!.targetGuns, 2);
+    expect(game.state.provinces['B']!.makingGun, isNotNull);
+    expect(find.textContaining('Making a gun · 0 %, 3h left'), findsOneWidget);
 
-    // Busy: the next order is queued.
-    await tester.ensureVisible(find.text('Queue 2 guns'));
-    await tester.tap(find.text('Queue 2 guns'));
+    await tester.tap(find.byTooltip('Fewer guns'));
     await tester.pump();
-    expect(find.text('1. 2 guns'), findsOneWidget);
+    expect(game.state.provinces['B']!.targetGuns, 1);
   });
 
-  test('the factory gives a gun every 12h, then faster', () {
-    expect(effectAt(Building.factory, 1), 'a gun every 12h');
-    expect(effectAt(Building.factory, 2), 'a gun every 8h');
+  test('the factory gives a gun every 3h, then faster', () {
+    expect(effectAt(Building.factory, 1), 'a gun every 3h');
+    expect(effectAt(Building.factory, 2), 'a gun every 2h');
+    expect(effectAt(Building.factory, 3), 'a gun every 1h');
   });
 
-  test('the event: made 4 guns', () {
+  test('the event: the city has its guns', () {
     final state = withFactory();
     expect(
-      eventText(state, map, GunsMade(state.gameTime, 'B', 'p1', 4)),
-      'Westmark made 4 guns in Northwood',
+      eventText(state, map, GunTargetReached(state.gameTime, 'B', 'p1', 4)),
+      'Northwood has its 4 guns',
     );
   });
 }

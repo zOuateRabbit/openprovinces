@@ -231,10 +231,11 @@ class ShellingEnded extends GameEvent {
   final DateTime startedAt;
 }
 
-/// A city's factory finished a batch of guns.
-class GunsMade extends GameEvent {
-  const GunsMade(super.time, super.provinceId, this.ownerId, this.guns);
+/// A city's factory made the last gun it needed: the city has its target
+/// number of guns.
+class GunTargetReached extends GameEvent {
+  const GunTargetReached(super.time, super.provinceId, this.ownerId, this.guns);
 
   final String ownerId;
-  final int guns;
+  final int guns; // its target
 }

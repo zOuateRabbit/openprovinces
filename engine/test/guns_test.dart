@@ -30,68 +30,82 @@ void main() {
     );
   }
 
-  test('a batch is paid at once, and its guns join the city when done', () {
-    final ordered = orderGuns(game(), 'p1', 'B', 4);
-    expect(ordered.stockOf('p1', Resource.money), closeTo(30600 - 8000, 1e-6));
+  test('a factory makes guns up to the target, one at a time, each paid', () {
+    final ordered = setGunTarget(game(), 'p1', 'B', 3);
+    expect(ordered.provinces['B']!.targetGuns, 3);
+    // The first starts at once, paid then: 2k money, 3k materials.
+    expect(ordered.stockOf('p1', Resource.money), closeTo(30600 - 2000, 1e-6));
     expect(
       ordered.stockOf('p1', Resource.materials),
-      closeTo(28800 - 12000, 1e-6),
+      closeTo(28800 - 3000, 1e-6),
     );
-    final batch = ordered.provinces['B']!.gunBatch!;
-    expect(batch.guns, 4);
-    expect(batch.readyAt, start.add(const Duration(days: 2))); // 4 × 12 h
+    final gun = ordered.provinces['B']!.makingGun!;
+    expect(gun.readyAt, start.add(const Duration(hours: 3))); // level 1
 
-    final half = advance(ordered, map, const Duration(days: 1));
+    final half = advance(ordered, map, const Duration(minutes: 90));
     expect(gunProgress(half, 'B'), closeTo(0.5, 1e-9));
     expect(half.provinces['B']!.guns, 0);
 
-    final done = advance(half, map, const Duration(days: 1));
-    expect(done.provinces['B']!.guns, 4);
-    expect(done.provinces['B']!.gunBatch, isNull);
-    final event = done.events.whereType<GunsMade>().single;
-    expect(event.guns, 4);
-    expect(event.time, batch.readyAt);
+    // 3 guns in 9 h, each starting when the one before is done; then the
+    // factory stops, with an event when the target is reached.
+    final done = advance(half, map, const Duration(hours: 10));
+    expect(done.provinces['B']!.guns, 3);
+    expect(done.provinces['B']!.makingGun, isNull);
+    // Paid 3 × 2k, next to the same game making none.
+    final idle = advance(
+      advance(game(), map, const Duration(minutes: 90)),
+      map,
+      const Duration(hours: 10),
+    );
+    expect(
+      idle.stockOf('p1', Resource.money) - done.stockOf('p1', Resource.money),
+      closeTo(6000, 1e-6),
+    );
+    final event = done.events.whereType<GunTargetReached>().single;
+    expect(event.guns, 3);
+    expect(event.time, start.add(const Duration(hours: 9)));
   });
 
-  test('a higher level factory makes them faster: ×1, ×1.5, ×1.75', () {
-    expect(factorySpeed(1), 1);
-    expect(factorySpeed(2), 1.5);
-    expect(factorySpeed(3), 1.75);
-    expect(gunsTime(game(factory: 2), 'B', 3), const Duration(days: 1));
+  test('a higher level factory makes them faster: 3 h, 2 h, 1 h', () {
+    expect(gunTime(1), const Duration(hours: 3));
+    expect(gunTime(2), const Duration(hours: 2));
+    expect(gunTime(3), const Duration(hours: 1));
+    expect(gunTime(4), const Duration(hours: 1));
+    // Guns chain exactly, whatever the advances' sizes: 5 in 5 h.
+    var state = setGunTarget(game(factory: 3), 'p1', 'B', 5);
+    for (var i = 0; i < 10; i++) {
+      state = advance(state, map, const Duration(minutes: 30));
+    }
+    expect(state.provinces['B']!.guns, 5);
   });
 
-  test('orders queue behind the batch, and wait for the stock', () {
-    var state = orderGuns(game(), 'p1', 'B', 2); // 4k / 6k
-    state = orderGuns(state, 'p1', 'B', 1);
-    expect(state.provinces['B']!.gunQueue, [1]);
-    expect(state.stockOf('p1', Resource.money), closeTo(30600 - 4000, 1e-6));
-
-    // Done after a day: the next starts at once.
-    state = advance(state, map, const Duration(days: 1));
-    expect(state.provinces['B']!.guns, 2);
-    expect(state.provinces['B']!.gunBatch!.guns, 1);
-    expect(state.provinces['B']!.gunQueue, isEmpty);
-
-    // Too poor: it waits in the queue, unpaid; cancelling it costs nothing.
-    final poor = orderGuns(game(), 'p1', 'B', 100); // 200k money
-    expect(poor.provinces['B']!.gunBatch, isNull);
-    expect(poor.provinces['B']!.gunQueue, [100]);
-    final cancelled = cancelGuns(poor, 'p1', 'B', 0);
-    expect(cancelled.provinces['B']!.gunQueue, isEmpty);
-    expect(cancelled.stockOf('p1', Resource.money), 30600);
+  test('none without a target, a working factory, or the stock', () {
+    final none = advance(game(), map, const Duration(days: 1));
+    expect(none.provinces['B']!.guns, 0); // target 0
+    final noFactory = setGunTarget(game(factory: 0), 'p1', 'B', 2);
+    expect(noFactory.provinces['B']!.makingGun, isNull);
+    // Too poor: it waits, unpaid.
+    final poor = game().copyWith(
+      stocks: {
+        ...game().stocks,
+        'p1': {for (final r in Resource.values) r: 0.0},
+      },
+    );
+    expect(setGunTarget(poor, 'p1', 'B', 2).provinces['B']!.makingGun, isNull);
   });
 
-  test('why not: not yours, no working factory, fewer than 1', () {
-    expect(gunProblem(game(), 'p1', 'E', 1), 'Not your province');
-    expect(gunProblem(game(factory: 0), 'p1', 'B', 1), 'No working factory');
-    expect(gunProblem(game(), 'p1', 'B', 0), 'At least 1 gun');
-    expect(gunProblem(game(), 'p1', 'B', 1), isNull);
-    expect(() => orderGuns(game(), 'p1', 'E', 1), throwsStateError);
+  test('only its owner sets it, 0 or more', () {
+    expect(() => setGunTarget(game(), 'p1', 'E', 1), throwsStateError);
+    expect(() => setGunTarget(game(), 'p1', 'B', -1), throwsArgumentError);
+    // Lowered while one is being made: that one still comes.
+    var state = setGunTarget(game(), 'p1', 'B', 2);
+    state = setGunTarget(state, 'p1', 'B', 0);
+    state = advance(state, map, const Duration(hours: 6));
+    expect(state.provinces['B']!.guns, 1);
   });
 
-  test('a capture: half the guns change hands; batch and orders lost', () {
-    var state = orderGuns(game(), 'p1', 'B', 1);
-    state = orderGuns(state, 'p1', 'B', 1);
+  test('a capture: half the guns change hands; no target, none being made', () {
+    var state = setGunTarget(game(), 'p1', 'B', 8);
     state = state.copyWith(
       provinces: {
         ...state.provinces,
@@ -105,8 +119,8 @@ void main() {
       'B',
     ).provinces['B']!;
     expect(taken.guns, 2); // half of 5, rounded down
-    expect(taken.gunBatch, isNull);
-    expect(taken.gunQueue, isEmpty);
+    expect(taken.makingGun, isNull);
+    expect(taken.targetGuns, 0);
     expect(taken.works(Building.factory), isFalse); // damaged
   });
 

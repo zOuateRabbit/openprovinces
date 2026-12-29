@@ -199,14 +199,13 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Orders [guns] guns in the selected city's factory: started and paid
-  /// now if it can be, else queued (see orderGuns). Nothing happens if they
-  /// can't be ordered (see gunProblem).
-  void orderGunsInSelected(int guns) {
+  /// Sets how many guns the selected city of ours should keep: its factory
+  /// makes guns while it has fewer (see setGunTarget).
+  void setSelectedGunTarget(int guns) {
     final province = selectedProvince;
     if (province == null) return;
-    if (gunProblem(_state, playerId, province.id, guns) != null) return;
-    _state = orderGuns(_state, playerId, province.id, guns);
+    if (_state.provinces[province.id]!.ownerId != playerId) return;
+    _state = setGunTarget(_state, playerId, province.id, guns);
     notifyListeners();
   }
 
@@ -223,14 +222,6 @@ class GameController extends ChangeNotifier {
     final army = selectedArmy;
     if (army == null) return;
     _state = leaveGuns(_state, playerId, army.id, guns);
-    notifyListeners();
-  }
-
-  /// Takes the [index]th order out of the selected city's gun queue.
-  void cancelGunsInSelected(int index) {
-    final province = selectedProvince;
-    if (province == null) return;
-    _state = cancelGuns(_state, playerId, province.id, index);
     notifyListeners();
   }
 
