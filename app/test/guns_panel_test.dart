@@ -71,7 +71,7 @@ void main() {
     expect(
       find.text(
         'Its factory makes guns while it has fewer: '
-        '2k money · 3k materials · 3h a gun.',
+        '2k money · 3k materials · 12h a gun.',
       ),
       findsOneWidget,
     );
@@ -88,17 +88,17 @@ void main() {
     await tester.pump();
     expect(game.state.provinces['B']!.targetGuns, 2);
     expect(game.state.provinces['B']!.makingGun, isNotNull);
-    expect(find.textContaining('Making a gun · 0 %, 3h left'), findsOneWidget);
+    expect(find.textContaining('Making a gun · 0 %, 12h left'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Fewer guns'));
     await tester.pump();
     expect(game.state.provinces['B']!.targetGuns, 1);
   });
 
-  test('the factory gives a gun every 3h, then faster', () {
-    expect(effectAt(Building.factory, 1), 'a gun every 3h');
-    expect(effectAt(Building.factory, 2), 'a gun every 2h');
-    expect(effectAt(Building.factory, 3), 'a gun every 1h');
+  test('the factory gives a gun every 12h, then faster', () {
+    expect(effectAt(Building.factory, 1), 'a gun every 12h');
+    expect(effectAt(Building.factory, 2), 'a gun every 6h');
+    expect(effectAt(Building.factory, 3), 'a gun every 3h');
   });
 
   test('the event: the city has its guns', () {

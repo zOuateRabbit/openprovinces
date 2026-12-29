@@ -109,8 +109,9 @@ be balanced by playtesting.
 - **Start**: each capital has a garrison of 10,000 infantry and a "1st
   Army" of 10,000 infantry *(placeholders)*. Two new-game options, both 0
   by default: **guns** in each 1st Army, and a **garrison in every other
-  city** (owned or neutral). For now the app starts its test game with 5
-  guns and 1,000 men per city, to try them.
+  city** (owned or neutral). For now the app starts its test game with 50
+  guns (about 5 per 1,000 men, as in WWI divisions) and 1,000 men per
+  city, to try them.
 - Later: **generals**. An army can have a general who buffs it (strength,
   morale, maybe speed). A general captured or killed costs morale (the
   army's or the nation's).
@@ -275,8 +276,9 @@ economy (see Open questions).
   - **Farm** (10k / 5k, 1 day): +50 % food from that province.
   - **Market** (5k / 10k, 1 day): +50 % money from that province.
   - **Factory** (20k / 20k, 2 days): makes **guns** (see Guns below);
-    level 1 makes a gun every 12 h, level 2 ×1.5 as fast (every 8 h),
-    level 3 ×1.75.- When a city is **captured** (or rebels), its buildings are **damaged**,
+    level 1 makes a gun every 12 h, each level twice as fast (6 h, then
+    3 h).
+- When a city is **captured** (or rebels), its buildings are **damaged**,
   every level: they give nothing until the new owner **pays a repair**
   (half the cost and half the time of all its levels together, in the
   city's one construction slot; it brings all its levels back). A
@@ -318,8 +320,9 @@ economy (see Open questions).
   city has a **gun target** (`targetGuns`, 0 at first), set by its
   owner: a working factory makes guns **while the city has fewer**, one
   at a time, each paid from the stock when it starts, 2k money + 3k
-  materials *(placeholders)*, and done after **3 h** at level 1, **2 h**
-  at level 2, **1 h** from level 3 *(placeholders, to tune)*. The next
+  materials *(placeholders)*, and done after **12 h** at level 1, **6 h**
+  at level 2, **3 h** at level 3 *(placeholders, to tune)*: 2, 4 or 8
+  guns a day. The next
   starts when the one before is done (none lost between advances); with
   a short stock the factory waits. A gun being made goes on if the
   target is lowered. (Replaces the batch orders and their queue.)
@@ -1006,4 +1009,4 @@ Not decided: ideas to discuss before building them.
   saving. Open: whether old rows are thinned out in long matches.
 - Canons with different ranges (obusier, mortier ?)
 - Factories shouldn't produce a gun at fixed time, but give the right to build some, so then you need to produce your own guns. Also an army should also have it's targeted number of guns, so when passing through a city with guns, it should resupply. And then also cities could have its own targeted number of guns
-- guns should have a daily cost of resources and also more when they are firing ?
+- guns should have a daily cost of resources and also more when they are firing ? Building too

@@ -130,16 +130,16 @@ void main() {
     final preview = painter().drag!;
     expect(preview.armies.single.id, 'army-1');
     expect(preview.note, startsWith('To Eastholm'));
-    // Its 100 guns there: Eastholm's garrison (before its army: ties go to
-    // the larger, then by id), 100 × 100 men a day at 0 km.
-    expect(preview.note, endsWith('\nGuns: Eastholm 10k at 0.0 km, ~10k/day'));
+    // Its 50 guns there: Eastholm's garrison (before its army: ties go to
+    // the larger, then by id), 50 × 100 men a day at 0 km.
+    expect(preview.note, endsWith('\nGuns: Eastholm 10k at 0.0 km, ~5k/day'));
     expect(game.state.armies[0].moving, isFalse); // only a preview
 
     // Returning fire (the default), it fires only if fired on.
     game.setSelectedFireMode(FireMode.returnFire);
     await mouse.moveTo(topLeft + layout.toScreen(game.map.province('C').city));
     await tester.pump();
-    expect(painter().drag!.note, endsWith('~10k/day if fired on'));
+    expect(painter().drag!.note, endsWith('~5k/day if fired on'));
     game.setSelectedFireMode(FireMode.hold);
     await mouse.moveTo(topLeft + layout.toScreen(game.map.province('E').city));
     await tester.pump();

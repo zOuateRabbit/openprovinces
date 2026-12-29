@@ -58,7 +58,7 @@ class _MapScreenState extends State<MapScreen>
       start: DateTime.utc(1914, 6, 1), // placeholder until eras
       extraOwners: {'B': 'p1', 'D': 'p2'},
       cityGarrison: 1000, // to try: every other city defends
-      startingGuns: 100,
+      startingGuns: 50,
     );
 
     return GameController(

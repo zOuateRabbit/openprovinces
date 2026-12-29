@@ -40,22 +40,22 @@ void main() {
       closeTo(28800 - 3000, 1e-6),
     );
     final gun = ordered.provinces['B']!.makingGun!;
-    expect(gun.readyAt, start.add(const Duration(hours: 3))); // level 1
+    expect(gun.readyAt, start.add(const Duration(hours: 12))); // level 1
 
-    final half = advance(ordered, map, const Duration(minutes: 90));
+    final half = advance(ordered, map, const Duration(hours: 6));
     expect(gunProgress(half, 'B'), closeTo(0.5, 1e-9));
     expect(half.provinces['B']!.guns, 0);
 
-    // 3 guns in 9 h, each starting when the one before is done; then the
+    // 3 guns in 36 h, each starting when the one before is done; then the
     // factory stops, with an event when the target is reached.
-    final done = advance(half, map, const Duration(hours: 10));
+    final done = advance(half, map, const Duration(hours: 31));
     expect(done.provinces['B']!.guns, 3);
     expect(done.provinces['B']!.makingGun, isNull);
     // Paid 3 × 2k, next to the same game making none.
     final idle = advance(
-      advance(game(), map, const Duration(minutes: 90)),
+      advance(game(), map, const Duration(hours: 6)),
       map,
-      const Duration(hours: 10),
+      const Duration(hours: 31),
     );
     expect(
       idle.stockOf('p1', Resource.money) - done.stockOf('p1', Resource.money),
@@ -63,17 +63,16 @@ void main() {
     );
     final event = done.events.whereType<GunTargetReached>().single;
     expect(event.guns, 3);
-    expect(event.time, start.add(const Duration(hours: 9)));
+    expect(event.time, start.add(const Duration(hours: 36)));
   });
 
-  test('a higher level factory makes them faster: 3 h, 2 h, 1 h', () {
-    expect(gunTime(1), const Duration(hours: 3));
-    expect(gunTime(2), const Duration(hours: 2));
-    expect(gunTime(3), const Duration(hours: 1));
-    expect(gunTime(4), const Duration(hours: 1));
-    // Guns chain exactly, whatever the advances' sizes: 5 in 5 h.
+  test('a higher level factory makes them faster: 12 h, 6 h, 3 h', () {
+    expect(gunTime(1), const Duration(hours: 12));
+    expect(gunTime(2), const Duration(hours: 6));
+    expect(gunTime(3), const Duration(hours: 3));
+    // Guns chain exactly, whatever the advances' sizes: 5 in 15 h.
     var state = setGunTarget(game(factory: 3), 'p1', 'B', 5);
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 30; i++) {
       state = advance(state, map, const Duration(minutes: 30));
     }
     expect(state.provinces['B']!.guns, 5);
@@ -100,7 +99,7 @@ void main() {
     // Lowered while one is being made: that one still comes.
     var state = setGunTarget(game(), 'p1', 'B', 2);
     state = setGunTarget(state, 'p1', 'B', 0);
-    state = advance(state, map, const Duration(hours: 6));
+    state = advance(state, map, const Duration(hours: 24));
     expect(state.provinces['B']!.guns, 1);
   });
 

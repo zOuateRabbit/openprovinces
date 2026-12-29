@@ -8,9 +8,10 @@ import 'buildings.dart';
 /// What one gun costs, from the national stock. (placeholders)
 const gunCost = {Resource.money: 2000.0, Resource.materials: 3000.0};
 
-/// How long a factory at [level] takes to make one gun: 3 h at level 1,
-/// 2 h at level 2, 1 h from level 3. (placeholders, to tune)
-Duration gunTime(int level) => Duration(hours: math.max(1, 4 - level));
+/// How long a factory at [level] takes to make one gun: 12 h at level 1,
+/// each level twice as fast (6 h, then 3 h at level 3). (placeholders)
+Duration gunTime(int level) =>
+    Duration(minutes: 12 * 60 ~/ math.pow(2, math.max(0, level - 1)));
 
 /// The share of a city's guns its new owner takes when it changes hands
 /// (captured, or rebelled); the rest are lost. (placeholder)
