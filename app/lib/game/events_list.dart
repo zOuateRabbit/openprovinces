@@ -27,7 +27,10 @@ EventKind kindOf(GameEvent e) => switch (e) {
   ShellingStarted() ||
   ShellingEnded() => EventKind.battles,
   ProvinceCaptured() || ProvinceRebelled() => EventKind.cities,
-  BuildingFinished() || GunTargetReached() => EventKind.buildings,
+  BuildingFinished() ||
+  GunTargetReached() ||
+  BuildingsStopped() ||
+  BuildingsRestarted() => EventKind.buildings,
   ArmyBroke() ||
   ArmySurrendered() ||
   ArmyDestroyed() ||
@@ -55,6 +58,8 @@ Set<String> playersIn(GameEvent e) => switch (e) {
   },
   BuildingFinished(:final ownerId) ||
   GunTargetReached(:final ownerId) => {ownerId},
+  BuildingsStopped(:final playerId) ||
+  BuildingsRestarted(:final playerId) => {playerId},
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) ||
@@ -225,6 +230,8 @@ String? actorOf(GameEvent e) => switch (e) {
   ProvinceRebelled(:final toOwnerId) => toOwnerId,
   BuildingFinished(:final ownerId) ||
   GunTargetReached(:final ownerId) => ownerId,
+  BuildingsStopped(:final playerId) ||
+  BuildingsRestarted(:final playerId) => playerId,
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) ||
@@ -311,6 +318,10 @@ String eventText(GameState state, GameMap map, GameEvent e) {
                 '${buildingNames[building]!.toLowerCase()} in $at',
     GunTargetReached(:final guns) =>
       '$at has its $guns gun${guns == 1 ? '' : 's'}',
+    BuildingsStopped(:final playerId) =>
+      "${player(playerId)}'s buildings stopped: upkeep unpaid",
+    BuildingsRestarted(:final playerId) =>
+      "${player(playerId)}'s buildings work again",
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
       "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',

@@ -873,6 +873,7 @@ List<CityIcon> cityIcons(
       if (buildingStatus(state, provinceId, b) case final status
           when status == BuildingStatus.built ||
               status == BuildingStatus.damaged ||
+              status == BuildingStatus.unpaid ||
               status == BuildingStatus.building)
         (
           icon: buildingIcons[b]!,

@@ -95,6 +95,18 @@ void main() {
       expect(kills(onRoad(game(materials: hour / 2))), closeTo(all / 2, 1e-9));
       expect(kills(onRoad(game(materials: 0))), 0);
     });
+
+    test('it keeps the share paid; the nation sees its shells now', () {
+      final full = fireGuns(onRoad(game(materials: 1000)), map);
+      expect(shellShare(full, 'p1'), 1);
+      expect(shellsPerDayNow(full, 'p1'), 5000); // 50 guns × 100
+      final half = fireGuns(onRoad(game(materials: hour / 2)), map);
+      expect(barrageOf(half, 'army-1')!.shells, closeTo(0.5, 1e-9));
+      expect(shellShare(half, 'p1'), closeTo(0.5, 1e-9));
+      // Eastholm fires nothing.
+      expect(shellShare(half, 'p2'), isNull);
+      expect(shellsPerDayNow(half, 'p2'), 0);
+    });
   });
 
   group('a battle', () {
@@ -136,6 +148,12 @@ void main() {
       final none = fight(game(materials: 0));
       expect(planned(half), greaterThan(planned(none)));
       expect(planned(full), greaterThan(planned(half)));
+      // The share each side paid, kept for the hour.
+      expect(half.battles.single.shells['p1'], closeTo(0.5, 1e-9));
+      expect(shellShare(half, 'p1'), closeTo(0.5, 1e-9));
+      expect(shellShare(full, 'p1'), 1);
+      expect(shellsPerDayNow(full, 'p1'), 5000);
+      expect(shellShare(full, 'p2'), isNull); // no guns
     });
   });
 }

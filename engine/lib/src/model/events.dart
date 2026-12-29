@@ -239,3 +239,19 @@ class GunTargetReached extends GameEvent {
   final String ownerId;
   final int guns; // its target
 }
+
+/// A nation's stock couldn't pay its buildings' upkeep: none of them work
+/// until it can. [provinceId] is its capital.
+class BuildingsStopped extends GameEvent {
+  const BuildingsStopped(super.time, super.provinceId, this.playerId);
+
+  final String playerId;
+}
+
+/// A nation's stock pays its buildings' upkeep again: they work again.
+/// [provinceId] is its capital.
+class BuildingsRestarted extends GameEvent {
+  const BuildingsRestarted(super.time, super.provinceId, this.playerId);
+
+  final String playerId;
+}

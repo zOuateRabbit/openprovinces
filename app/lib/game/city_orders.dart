@@ -209,6 +209,7 @@ class _CityOrdersState extends State<CityOrders> {
         '${!repair && next > 1 ? '$name level $next' : name}: '
             'in the queue (#${province.queue.indexOf(b) + 1})',
       BuildingStatus.damaged => '$name$levelNote: damaged, does nothing',
+      BuildingStatus.unpaid => '$name$levelNote: stopped, upkeep unpaid',
       BuildingStatus.none => '$name: not built',
     };
     // What it gives now, and what the next level would add.
@@ -216,7 +217,8 @@ class _CityOrdersState extends State<CityOrders> {
     final orderable =
         status == BuildingStatus.none ||
         status == BuildingStatus.damaged ||
-        (status == BuildingStatus.built && level < top);
+        ((status == BuildingStatus.built || status == BuildingStatus.unpaid) &&
+            level < top);
     final then = !orderable || repair
         ? null
         : level == 0
@@ -405,7 +407,8 @@ class BuildingIcon extends StatelessWidget {
     final filled =
         status == BuildingStatus.built ||
         status == BuildingStatus.building ||
-        status == BuildingStatus.damaged;
+        status == BuildingStatus.damaged ||
+        status == BuildingStatus.unpaid;
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: buildingWithLevel(buildingNames[building]!, building, level),

@@ -17,6 +17,9 @@ enum BuildingStatus {
   /// Built, but damaged (it does nothing): grey.
   damaged,
 
+  /// Built, but its nation's upkeep is unpaid (it does nothing): amber.
+  unpaid,
+
   /// Not built: red.
   none,
 }
@@ -31,7 +34,8 @@ BuildingStatus buildingStatus(
   if (p.construction?.building == building) return BuildingStatus.building;
   if (p.queue.contains(building)) return BuildingStatus.queued;
   if (p.works(building)) return BuildingStatus.built;
-  if (p.buildings.contains(building)) return BuildingStatus.damaged;
+  if (p.damaged.contains(building)) return BuildingStatus.damaged;
+  if (p.buildings.contains(building)) return BuildingStatus.unpaid;
   return BuildingStatus.none;
 }
 
@@ -41,6 +45,7 @@ final statusColors = {
   BuildingStatus.building: Colors.orange.shade700,
   BuildingStatus.queued: Colors.orange.shade700,
   BuildingStatus.damaged: Colors.grey.shade500,
+  BuildingStatus.unpaid: Colors.amber.shade600,
   BuildingStatus.none: Colors.red.shade600,
 };
 

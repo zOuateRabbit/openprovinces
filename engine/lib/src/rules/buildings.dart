@@ -152,7 +152,9 @@ String? buildProblem(
   final province = state.provinces[provinceId];
   if (province == null) return 'No province $provinceId';
   if (province.ownerId != playerId) return 'Not your province';
-  if (province.works(building) &&
+  // Standing and not damaged (working or not: its upkeep may be unpaid).
+  if (province.buildings.contains(building) &&
+      !province.damaged.contains(building) &&
       province.levelOf(building) >= maxLevel[building]!) {
     return maxLevel[building] == 1 ? 'Already built' : 'At its top level';
   }

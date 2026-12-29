@@ -596,6 +596,10 @@ class Barrage {
   /// down: added to the next hour's, so weak fire still kills in time.
   final double carry;
 
+  /// The share of this hour's shells its owner's stock paid: 1, or less
+  /// when the materials ran short (it kills that share).
+  final double shells;
+
   const Barrage({
     required this.armyId,
     required this.ownerId,
@@ -611,6 +615,7 @@ class Barrage {
     this.applied = 0,
     this.lost = 0,
     this.carry = 0,
+    this.shells = 1,
   });
 
   /// When the current hour ends.
@@ -642,6 +647,7 @@ class Barrage {
     applied: applied,
     lost: lost,
     carry: carry,
+    shells: shells,
   );
 }
 
@@ -700,6 +706,10 @@ class Battle {
 
   /// This hour's planned losses, by troop: an army's id, or "garrison".
   final Map<String, PlannedLoss> plan;
+
+  /// The share of this hour's shells each side's stock paid, by player (a
+  /// side missing: 1, all paid).
+  final Map<String, double> shells;
   final Map<String, int> lossesToday; // men lost this story day, per player
   final Map<String, int> lossesTotal; // men lost since the start, per player
   final int day; // 1 on the battle's first (story) day, then 2, 3...
@@ -721,6 +731,7 @@ class Battle {
     List<String> haltedIds = const [],
     this.stepStartedAt,
     Map<String, PlannedLoss> plan = const {},
+    Map<String, double> shells = const {},
     this.day = 1,
     Map<String, int> lossesToday = const {},
     Map<String, int> lossesTotal = const {},
@@ -731,6 +742,7 @@ class Battle {
        armyIds = List.unmodifiable(armyIds),
        haltedIds = List.unmodifiable(haltedIds),
        plan = Map.unmodifiable(plan),
+       shells = Map.unmodifiable(shells),
        lossesToday = Map.unmodifiable(lossesToday),
        lossesTotal = Map.unmodifiable(lossesTotal);
 
@@ -741,6 +753,7 @@ class Battle {
     DateTime? nextStepAt,
     DateTime? stepStartedAt,
     Map<String, PlannedLoss>? plan,
+    Map<String, double>? shells,
     DateTime? dayEndsAt,
     int? day,
     Map<String, int>? lossesToday,
@@ -759,6 +772,7 @@ class Battle {
     nextStepAt: nextStepAt ?? this.nextStepAt,
     stepStartedAt: stepStartedAt ?? this.stepStartedAt,
     plan: plan ?? this.plan,
+    shells: shells ?? this.shells,
     dayEndsAt: dayEndsAt ?? this.dayEndsAt,
     day: day ?? this.day,
     lossesToday: lossesToday ?? this.lossesToday,

@@ -242,8 +242,18 @@ economy (see Open questions).
     kill (barrage) at that share; with none, it fights with men only.
     Paid in planning order; neutral guns fire free. 50 guns firing all day
     cost 5k materials.
-  - Next: the app shows the upkeep and warns when buildings stop or
-    shells run short.
+  - The **resource bar**'s change per day counts every cost: food, the
+    buildings (not while unpaid: they take nothing then), the guns and
+    the shells fired now. Hovering a resource shows its parts
+    ("Production +9k/day", "Buildings -650/day", "Guns -1k/day",
+    "Shells -5k/day"). Red warnings follow while they last: "Buildings
+    stopped: upkeep unpaid", "Short of shells: guns fire at 40 %" (the
+    lowest share paid this hour).
+  - Events (with a toast for their nation): "Westmark's buildings
+    stopped: upkeep unpaid", "Westmark's buildings work again"
+    (clicking one selects the capital). In the city panel and on the
+    map, a stopped building is **amber**: "Factory, level 2 of 3:
+    stopped, upkeep unpaid"; it can still be raised a level.
 - A province's daily amounts come from its **terrain's mix × its base**
   (the same base as recruitment), with the **same modifiers as
   recruitment**: × morale / 100, × 0.25 while an enemy army stands in the

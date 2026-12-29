@@ -142,6 +142,9 @@ void main() {
       expect(recruitsPerDay(short, map, 'A'), 0);
       // Another nation's buildings still work.
       expect(short.provinces['E']!.works(Building.recruitmentOffice), isTrue);
+      expect(buildingsUnpaid(short, 'p1'), isTrue);
+      final stopped = short.events.whereType<BuildingsStopped>().single;
+      expect((stopped.playerId, stopped.provinceId), ('p1', 'A'));
 
       // Materials again: it pays, and they work.
       final refilled = short.copyWith(
@@ -153,6 +156,22 @@ void main() {
       final paid = payUpkeep(refilled, const Duration(hours: 12));
       expect(paid.provinces['A']!.works(Building.factory), isTrue);
       expect(paid.stockOf('p1', Resource.materials), closeTo(675, 1e-9));
+      expect(paid.events.whereType<BuildingsRestarted>().single.playerId, 'p1');
+      // Still paid: no new event.
+      final again = payUpkeep(paid, const Duration(hours: 1));
+      expect(again.events.length, paid.events.length);
+    });
+
+    test('unpaid at its top level, it still is at its top level', () {
+      final short = payUpkeep(
+        built(factory: 3, materials: 100),
+        const Duration(days: 1),
+      );
+      expect(short.provinces['A']!.works(Building.factory), isFalse);
+      expect(
+        buildProblem(short, 'p1', 'A', Building.factory),
+        'At its top level',
+      );
     });
 
     test('guns short of money: the stock just stays at 0', () {

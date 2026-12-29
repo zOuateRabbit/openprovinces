@@ -440,6 +440,7 @@ bool _allowed(GameState state, Army army, FireTarget target) =>
       loss: loss,
       lost: same ? previous.lost : 0,
       carry: total - loss,
+      shells: shells,
     ),
   );
 }
