@@ -1066,16 +1066,21 @@ Not decided: ideas to discuss before building them.
   (e.g. Postgres) comes only later, with a multiplayer **server**, to
   keep matches and query them; where it is hosted is still open. Open:
   whether old rows are thinned out in long matches.
-  **Saving** (engine built, app next): `gameStateToJson` /
+  **Saving** (built): `gameStateToJson` /
   `gameStateFromJson` (`model/save.dart`), hand-written, the whole state
   with a format number (`saveFormatVersion`, 1; a newer one is refused).
   Times in ISO 8601 UTC, durations in microseconds, enums by name;
   doubles read back exactly, so a loaded match goes on just as the saved
-  one would (tested). The app (next): files in a **saves folder**
-  (Documents/OpenProvinces/saves), a **Save** button (Ctrl+S) and an
-  **autosave** slot overwritten at every story midnight, and a **Load**
-  button in the app bar listing the saves (newest first) to replace the
-  running game.
+  one would (tested). The app (`game/save_files.dart`): files in a
+  **saves folder** (Documents/OpenProvinces/saves), named by story time
+  and when saved ("1914-06-03 08h - saved 2026-12-29 10-42.json"); each
+  holds the story time and when it was saved (for the list), who plays
+  at this screen, the map's asset (the map's id isn't its file name),
+  and the engine's state. A **Save** button (Ctrl+S, a note says the
+  file) and an **autosave** slot ("autosave.json") overwritten at every
+  story midnight. **Load** (app bar, Ctrl+O) lists the saves, newest
+  first: story time, "Saved 29/12/2026 10:42" or "Autosave ..."; the one
+  picked replaces the running game, paused.
 - **Gun types** (later, once defences matter): today every gun is a
   field gun (12 km range). WWI artillery came in families, each with its
   own job:

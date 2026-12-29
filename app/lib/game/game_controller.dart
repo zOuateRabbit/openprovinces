@@ -26,6 +26,9 @@ class GameController extends ChangeNotifier {
   /// The player at this screen. Later: from the login.
   final String playerId;
 
+  /// Called when the game crosses a story midnight (for the autosave).
+  VoidCallback? onStoryMidnight;
+
   GameState _state;
   GameState get state => _state;
 
@@ -644,6 +647,8 @@ class GameController extends ChangeNotifier {
     _state = advance(_state, map, real * (24 * _speed));
     // Every few story hours, the bots look at the game and give orders.
     if (botsDue(from, _state.gameTime)) _state = runBots(_state, map);
+    // A new story day: the autosave.
+    if (!nextMidnight(from).isAfter(_state.gameTime)) onStoryMidnight?.call();
     _frame.fire();
     if (now - _lastSlow >= slowRefresh) {
       _lastSlow = now;

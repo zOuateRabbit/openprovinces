@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/bombard_dialog.dart';
 import '../game/clock_bar.dart';
+import '../game/load_dialog.dart';
+import '../game/save_files.dart';
 import '../game/event_toasts.dart';
 import '../game/game_controller.dart';
 import '../game/history_sheet.dart';
@@ -25,11 +27,15 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen>
-    with SingleTickerProviderStateMixin {
-  // SingleTickerProviderStateMixin gives `this` as the controller's vsync.
+class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
+  // TickerProviderStateMixin gives `this` as the controller's vsync (one
+  // ticker per game: a loaded game gets a new controller).
   GameController? _game; // null while loading
   Object? _error;
+
+  /// The map's asset the test game is played on (saved with the game).
+  static const _mapAsset = 'test_map';
+  String _playingAsset = _mapAsset;
 
   @override
   void initState() {
@@ -38,8 +44,7 @@ class _MapScreenState extends State<MapScreen>
     _startTestGame().then(
       (game) {
         if (!mounted) return game.dispose();
-        game.addListener(_askBombardDistance);
-        setState(() => _game = game);
+        _attach(game, _mapAsset);
       },
       onError: (Object e) {
         if (mounted) setState(() => _error = e);
@@ -47,8 +52,81 @@ class _MapScreenState extends State<MapScreen>
     );
   }
 
+  /// [game], on the map [asset], becomes the one shown, in place of the
+  /// one before (if any), which stops.
+  void _attach(GameController game, String asset) {
+    final old = _game;
+    old?.removeListener(_askBombardDistance);
+    game
+      ..addListener(_askBombardDistance)
+      ..onStoryMidnight = () => _save(autosave: true);
+    setState(() {
+      _game = game;
+      _playingAsset = asset;
+    });
+    // Once its widgets are gone (the next frame), not while they listen.
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+  }
+
+  Future<SaveStore>? _store; // the saves folder, found once
+
+  /// Saves the game: to a new file, or to the autosave slot. A note says
+  /// where (not for the autosave), or what went wrong.
+  Future<void> _save({bool autosave = false}) async {
+    final game = _game;
+    if (game == null) return;
+    final saved = (
+      state: game.state,
+      playerId: game.playerId,
+      mapAsset: _playingAsset,
+    );
+    try {
+      final store = await (_store ??= SaveStore.standard());
+      final file = await store.save(saved, autosave: autosave);
+      if (!autosave) _note('Saved: ${file.uri.pathSegments.last}');
+    } on Object catch (e) {
+      _note("Couldn't save: $e");
+    }
+  }
+
+  /// Asks which save to load, then plays it (paused) in place of the
+  /// running game.
+  Future<void> _load() async {
+    if (_game == null || ModalRoute.of(context)?.isCurrent != true) return;
+    try {
+      final store = await (_store ??= SaveStore.standard());
+      if (!mounted) return;
+      final entry = await showLoadDialog(context, store);
+      if (entry == null) return;
+      final saved = await store.load(entry.file);
+      final map = await loadMap(saved.mapAsset);
+      if (!mounted) return;
+      _attach(
+        GameController(
+          map: map,
+          playerId: saved.playerId,
+          state: saved.state,
+          vsync: this,
+          paused: true,
+        ),
+        saved.mapAsset,
+      );
+      _note('Loaded: ${formatStoryTime(saved.state.gameTime)}');
+    } on Object catch (e) {
+      _note("Couldn't load: $e");
+    }
+  }
+
+  /// A short note at the bottom of the screen.
+  void _note(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<GameController> _startTestGame() async {
-    final map = await loadMap('test_map');
+    final map = await loadMap(_mapAsset);
     final state = newGame(
       map: map,
       players: const [
@@ -118,12 +196,22 @@ class _MapScreenState extends State<MapScreen>
   /// The game's keys, wherever the keyboard focus is: Space pauses or
   /// plays, 1 to 4 pick a speed, S stops the selected army, M chooses
   /// where it goes (Move to), F forces its march (or not), Escape ends that (or Add stop), else clears
-  /// the selection, P hides or shows the panel, H opens the History.
-  /// (Home, for the camera, is in MapView.)
+  /// the selection, P hides or shows the panel, H opens the History,
+  /// Ctrl+S saves, Ctrl+O loads. (Home, for the camera, is in MapView.)
   bool _onKey(KeyEvent e) {
     final game = _game;
     if (game == null || e is! KeyDownEvent) return false;
     final key = e.logicalKey;
+    if (HardwareKeyboard.instance.isControlPressed) {
+      if (key == LogicalKeyboardKey.keyS) {
+        _save();
+      } else if (key == LogicalKeyboardKey.keyO) {
+        _load();
+      } else {
+        return false;
+      }
+      return true;
+    }
     final speeds = {
       LogicalKeyboardKey.digit1: 0,
       LogicalKeyboardKey.digit2: 1,
@@ -166,6 +254,18 @@ class _MapScreenState extends State<MapScreen>
               tooltip: 'History (H)',
               onPressed: _openHistory,
             ),
+          if (game != null)
+            IconButton(
+              icon: const Icon(Icons.save_outlined),
+              tooltip: 'Save (Ctrl+S)',
+              onPressed: _save,
+            ),
+          if (game != null)
+            IconButton(
+              icon: const Icon(Icons.folder_open_outlined),
+              tooltip: 'Load (Ctrl+O)',
+              onPressed: _load,
+            ),
           // How army boxes show what armies are made of.
           ValueListenableBuilder(
             valueListenable: unitSymbols,
@@ -207,7 +307,9 @@ class _MapScreenState extends State<MapScreen>
       body: switch ((game, _error)) {
         (_, final Object e) => Center(child: Text('Error: $e')),
         (null, _) => const Center(child: CircularProgressIndicator()),
+        // Keyed by the game: a loaded game starts its widgets afresh.
         (final GameController g, _) => Column(
+          key: ObjectKey(g),
           children: [
             Expanded(
               child: Row(
