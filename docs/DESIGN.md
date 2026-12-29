@@ -1038,6 +1038,25 @@ Not decided: ideas to discuss before building them.
   (e.g. Postgres) comes only later, with a multiplayer **server**, to
   keep matches and query them; where it is hosted is still open. Next:
   saving. Open: whether old rows are thinned out in long matches.
-- Canons with different ranges (obusier, mortier ?)
-- Factories shouldn't produce a gun at fixed time, but give the right to build some, so then you need to produce your own guns. Also an army should also have it's targeted number of guns, so when passing through a city with guns, it should resupply. And then also cities could have its own targeted number of guns
-- guns should have a daily cost of resources and also more when they are firing ? Building too
+- **Gun types** (later, once defences matter): today every gun is a
+  field gun (12 km range). WWI artillery came in families, each with its
+  own job:
+  - **Field gun** (French 75, 18-pounder): what we have. Fast and cheap,
+    deadly against men in the open, weak against forts.
+  - **Heavy howitzer** (105–155 mm): a high arc and heavy shells, so it
+    hits behind walls. Longer range (~15 km?), a bonus against a city's
+    defence (fortress), but slower, dearer to build and more shells per
+    day.
+  - Maybe a **siege mortar** (Skoda 305 mm, "Big Bertha" 420 mm), the
+    fort-breaker of 1914: a huge bonus against fortresses, very slow and
+    very expensive.
+  - Maybe a **trench mortar** (Stokes): under 1 km, so no range fire at
+    this map's scale; a battle-only weapon.
+  First step: field gun + heavy howitzer. **Before** it: defences must
+  matter against range fire (a fortress, later terrain and trenches,
+  cutting the damage), or a howitzer is just a better gun. Cost: `guns`
+  becomes a count per type everywhere (armies, cities, factory, battles,
+  barrages, upkeep, panels, previews), about 4–5 pieces. Open: does the
+  factory choose what it makes, does each type have its own target?
+- ~~Factories shouldn't produce a gun at fixed time, but give the right to build some, so then you need to produce your own guns. Also an army should also have it's targeted number of guns, so when passing through a city with guns, it should resupply. And then also cities could have its own targeted number of guns~~: built, see §5b Guns.
+- ~~guns should have a daily cost of resources and also more when they are firing ? Building too~~: built, see Upkeep (Economy).
