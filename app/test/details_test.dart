@@ -283,6 +283,7 @@ void main() {
           Barrage(
             armyId: state.armies[0].id,
             ownerId: 'p1',
+            armyName: state.armies[0].name,
             targetArmyId: target,
             provinceId: target == null ? 'C' : 'E',
             targetOwnerId: target == null ? '' : 'p2',

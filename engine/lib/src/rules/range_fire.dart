@@ -57,16 +57,21 @@ GameState setFireMode(
     throw StateError('Army $armyId does not belong to $playerId');
   }
   if (army.fireMode == mode) return state;
-  return state.copyWith(
-    armies: [
-      for (final a in state.armies)
-        a.id == armyId ? a.copyWith(fireMode: mode).withBombard(null) : a,
-    ],
-    barrages: [
-      for (final b in state.barrages)
-        if (b.armyId != armyId) b,
-    ],
-  );
+  return state
+      .copyWith(
+        armies: [
+          for (final a in state.armies)
+            a.id == armyId ? a.copyWith(fireMode: mode).withBombard(null) : a,
+        ],
+        barrages: [
+          for (final b in state.barrages)
+            if (b.armyId != armyId) b,
+        ],
+      )
+      .withEvents([
+        if (barrageOf(state, armyId) case final b?)
+          _shellingEnded(state, b, state.gameTime),
+      ]);
 }
 
 /// Whether [army]'s guns may fire now: it has guns, isn't marching nor
@@ -149,18 +154,25 @@ List<Barrage> barragesAt(GameState state, String armyId) => [
 /// slice. A bombard order whose target is gone (the army destroyed, the
 /// city's garrison empty or no longer hostile) is dropped.
 GameState fireGuns(GameState state, GameMap map) {
-  var next = state.copyWith(
-    armies: [
-      for (final a in state.armies)
-        a.bombard != null && !_bombardTargetLeft(state, a)
-            ? a.withBombard(null)
-            : a,
-    ],
-    barrages: [
-      for (final b in state.barrages)
-        if (state.armies.any((a) => a.id == b.armyId)) b,
-    ],
-  );
+  bool here(Barrage b) => state.armies.any((a) => a.id == b.armyId);
+  var next = state
+      .copyWith(
+        armies: [
+          for (final a in state.armies)
+            a.bombard != null && !_bombardTargetLeft(state, a)
+                ? a.withBombard(null)
+                : a,
+        ],
+        barrages: [
+          for (final b in state.barrages)
+            if (here(b)) b,
+        ],
+      )
+      .withEvents([
+        // Armies gone since (in a battle, disbanded): their shelling ends.
+        for (final b in state.barrages)
+          if (!here(b)) _shellingEnded(state, b, state.gameTime),
+      ]);
   final order = [
     for (final mode in FireMode.values)
       for (final a in state.armies)
@@ -311,7 +323,7 @@ GameState _fireArmy(GameState state, GameMap map, String armyId) {
   while (true) {
     final army = next.armies.where((a) => a.id == armyId).firstOrNull;
     final before = barrageOf(next, armyId);
-    if (army == null) return _withBarrage(next, armyId, null);
+    if (army == null) return _withBarrage(next, armyId, null, now);
     if (before == null && !canFire(next, army)) return next;
 
     var t = now;
@@ -326,7 +338,7 @@ GameState _fireArmy(GameState state, GameMap map, String armyId) {
       if (valid) t = fired.stepEndsAt;
     }
     final planned = _plan(next, map, army, barrageOf(next, armyId), t);
-    next = _withBarrage(next, armyId, planned);
+    next = _withBarrage(next, armyId, planned, t);
     if (planned == null || t == now) return next;
   }
 }
@@ -409,7 +421,11 @@ Barrage? _plan(
   return Barrage(
     armyId: army.id,
     ownerId: army.ownerId,
+    armyName: army.name,
     targetArmyId: target.armyId,
+    targetArmyName: same
+        ? previous.targetArmyName
+        : state.armies.where((a) => a.id == target.armyId).firstOrNull?.name,
     provinceId: target.provinceId,
     targetOwnerId: target.ownerId,
     startedAt: same ? previous.startedAt : t,
@@ -482,6 +498,7 @@ GameState _lossesUntil(GameState state, Barrage barrage, DateTime t) {
         ],
       );
       if (left == 0) {
+        // Destroyed: its own guns stop too.
         next = next
             .copyWith(
               barrages: [
@@ -497,6 +514,8 @@ GameState _lossesUntil(GameState state, Barrage barrage, DateTime t) {
                 target.name,
                 roadId: target.roadId,
               ),
+              if (barrageOf(next, targetId) case final own?)
+                _shellingEnded(next, own, t),
             ]);
       }
     }
@@ -505,16 +524,63 @@ GameState _lossesUntil(GameState state, Barrage barrage, DateTime t) {
     next,
     barrage.armyId,
     barrage.withLosses(applied: applied, lost: barrage.lost + men),
+    t,
   );
 }
 
 /// [state] with army [armyId]'s barrage replaced by [barrage] (null: it
-/// stops firing).
-GameState _withBarrage(GameState state, String armyId, Barrage? barrage) =>
-    state.copyWith(
-      barrages: [
-        for (final b in state.barrages)
-          if (b.armyId != armyId) b,
-        ?barrage,
-      ],
+/// stops firing) at story time [t]: another shelling ends there, and a
+/// new one starts (see [Barrage.sameShelling]).
+GameState _withBarrage(
+  GameState state,
+  String armyId,
+  Barrage? barrage,
+  DateTime t,
+) {
+  final before = barrageOf(state, armyId);
+  final same =
+      before != null && barrage != null && before.sameShelling(barrage);
+  return state
+      .copyWith(
+        barrages: [
+          for (final b in state.barrages)
+            if (b.armyId != armyId) b,
+          ?barrage,
+        ],
+      )
+      .withEvents([
+        if (before != null && !same) _shellingEnded(state, before, t),
+        if (barrage != null && !same) _shellingStarted(state, barrage),
+      ]);
+}
+
+/// The event of [b]'s shelling starting, at its [Barrage.startedAt].
+ShellingStarted _shellingStarted(GameState state, Barrage b) => ShellingStarted(
+  b.startedAt,
+  b.provinceId,
+  b.ownerId,
+  b.armyName,
+  b.targetOwnerId,
+  b.targetArmyName,
+  roadId: _targetRoad(state, b),
+);
+
+/// The event of [b]'s shelling ending at story time [t], with the men it
+/// killed.
+ShellingEnded _shellingEnded(GameState state, Barrage b, DateTime t) =>
+    ShellingEnded(
+      t,
+      b.provinceId,
+      b.ownerId,
+      b.armyName,
+      b.targetOwnerId,
+      b.targetArmyName,
+      b.lost,
+      b.startedAt,
+      roadId: _targetRoad(state, b),
     );
+
+/// The road [b]'s target army is on (null: in a city, gone, or a
+/// garrison).
+String? _targetRoad(GameState state, Barrage b) =>
+    state.armies.where((a) => a.id == b.targetArmyId).firstOrNull?.roadId;

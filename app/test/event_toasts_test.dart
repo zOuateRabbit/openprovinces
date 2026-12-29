@@ -21,4 +21,13 @@ void main() {
     expect(toastWorthy(e, 'p1'), isFalse);
     expect(toastWorthy(e, 'p2'), isTrue);
   });
+
+  test('shelling is toasted only to the shelled, when it starts', () {
+    final t = DateTime.utc(1914, 6, 2);
+    final e = ShellingStarted(t, 'C', 'p2', '1st Army', 'p1', null);
+    expect(toastWorthy(e, 'p1'), isTrue); // we are shelled
+    expect(toastWorthy(e, 'p2'), isFalse); // our own shelling: list only
+    final end = ShellingEnded(t, 'C', 'p2', '1st Army', 'p1', null, 5, t);
+    expect(toastWorthy(end, 'p1'), isFalse);
+  });
 }

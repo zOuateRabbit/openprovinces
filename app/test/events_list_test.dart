@@ -130,6 +130,64 @@ void main() {
     );
   });
 
+  test('eventText: shelling a garrison, or an army', () {
+    final morning = noon.subtract(const Duration(hours: 5));
+    expect(
+      text(ShellingStarted(noon, 'C', 'p1', '1st Army', neutralSide, null)),
+      "Westmark's 1st Army shells Midvale",
+    );
+    expect(
+      text(
+        ShellingEnded(
+          noon,
+          'C',
+          'p1',
+          '1st Army',
+          neutralSide,
+          null,
+          1200,
+          morning,
+        ),
+      ),
+      "Westmark's 1st Army stopped shelling Midvale: 1.2k men in 5h",
+    );
+    expect(
+      text(
+        ShellingStarted(
+          noon,
+          'C',
+          'p2',
+          '2nd Army',
+          'p1',
+          '1st Army',
+          roadId: 'r7',
+        ),
+      ),
+      "Eastholm's 2nd Army shells Westmark's 1st Army near Midvale",
+    );
+    expect(
+      text(
+        ShellingEnded(
+          noon,
+          'C',
+          'p2',
+          '2nd Army',
+          'p1',
+          '1st Army',
+          8,
+          noon.subtract(const Duration(minutes: 20)),
+        ),
+      ),
+      "Eastholm's 2nd Army stopped shelling Westmark's 1st Army at "
+      'Midvale: 8 men in under 1h',
+    );
+    // In the Battles kind, about both sides, coloured by who shells.
+    final e = ShellingStarted(noon, 'C', 'p2', '2nd Army', 'p1', '1st Army');
+    expect(kindOf(e), EventKind.battles);
+    expect(playersIn(e), {'p1', 'p2'});
+    expect(actorOf(e), 'p2');
+  });
+
   test('formatShortTime', () {
     expect(formatShortTime(DateTime.utc(1914, 6, 2, 9, 5)), '2 Jun, 09:05');
   });

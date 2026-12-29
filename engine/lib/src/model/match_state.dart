@@ -532,9 +532,11 @@ class PlannedLoss {
 class Barrage {
   final String armyId; // the army firing
   final String ownerId; // its owner
+  final String armyName; // kept for its events: the army may be gone
 
   /// The army fired at; null: the garrison of [provinceId]'s city.
   final String? targetArmyId;
+  final String? targetArmyName; // its name, kept like [armyName]
 
   /// The garrison's city (for an army target: where it was when this hour
   /// was planned).
@@ -555,7 +557,9 @@ class Barrage {
   const Barrage({
     required this.armyId,
     required this.ownerId,
+    required this.armyName,
     required this.targetArmyId,
+    this.targetArmyName,
     required this.provinceId,
     required this.targetOwnerId,
     required this.startedAt,
@@ -570,12 +574,23 @@ class Barrage {
   /// When the current hour ends.
   DateTime get stepEndsAt => stepStartedAt.add(const Duration(hours: 1));
 
+  /// Whether this and [other] are the same shelling: one army firing at
+  /// one target since one time (its hours go on; a new target, or firing
+  /// anew, is another shelling).
+  bool sameShelling(Barrage other) =>
+      armyId == other.armyId &&
+      startedAt == other.startedAt &&
+      targetArmyId == other.targetArmyId &&
+      (targetArmyId != null || provinceId == other.provinceId);
+
   /// This barrage with [applied] of the hour's loss taken off so far, and
   /// [lost] men lost in all (fewer than planned if the target ran out).
   Barrage withLosses({required int applied, required int lost}) => Barrage(
     armyId: armyId,
     ownerId: ownerId,
+    armyName: armyName,
     targetArmyId: targetArmyId,
+    targetArmyName: targetArmyName,
     provinceId: provinceId,
     targetOwnerId: targetOwnerId,
     startedAt: startedAt,

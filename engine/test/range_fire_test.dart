@@ -194,6 +194,56 @@ void main() {
     expect(state.barrages, isEmpty);
   });
 
+  group('shelling events', () {
+    test('one start while its hours go on, an end when it marches off', () {
+      final start = advance(game(), map, Duration.zero); // it opens fire
+      var state = advance(start, map, const Duration(hours: 3));
+      final started = state.events.whereType<ShellingStarted>().single;
+      expect(started.time, start.gameTime);
+      expect(started.provinceId, 'C');
+      expect(started.ownerId, 'p1');
+      expect(started.armyName, '1st Army');
+      expect(started.targetOwnerId, neutralSide);
+      expect(started.targetArmyName, isNull); // the garrison
+      expect(state.events.whereType<ShellingEnded>(), isEmpty);
+
+      state = orderMove(state, map, 'p1', 'army-1', 'A');
+      state = advance(state, map, const Duration(hours: 1));
+      final ended = state.events.whereType<ShellingEnded>().single;
+      expect(ended.men, 1000 - garrisonOf(state, 'C')); // all it killed
+      expect(ended.startedAt, start.gameTime);
+      expect(ended.provinceId, 'C');
+      expect(ended.targetArmyName, isNull);
+    });
+
+    test('an army shelled to its last man: its name is kept', () {
+      var state = game(guns: 50, km: 13.5, garrison: 0);
+      state = state.copyWith(
+        armies: [
+          for (final a in state.armies)
+            a.id == 'army-2'
+                ? a.enterCity('C').copyWith(units: const {'infantry': 20})
+                : a,
+        ],
+      );
+      state = advance(state, map, const Duration(hours: 6));
+      final started = state.events.whereType<ShellingStarted>().single;
+      expect(started.targetOwnerId, 'p2');
+      expect(started.targetArmyName, '1st Army');
+      final ended = state.events.whereType<ShellingEnded>().single;
+      expect(ended.men, 20);
+      expect(ended.targetArmyName, '1st Army'); // gone, still named
+    });
+
+    test('a new fire mode ends it at once', () {
+      final firing = advance(game(), map, const Duration(hours: 2));
+      final held = setFireMode(firing, 'p1', 'army-1', FireMode.hold);
+      final ended = held.events.last as ShellingEnded;
+      expect(ended.time, firing.gameTime);
+      expect(ended.men, barrageOf(firing, 'army-1')!.lost);
+    });
+  });
+
   test('setFireMode: only the owner', () {
     final state = setFireMode(game(), 'p1', 'army-1', FireMode.hold);
     expect(army(state, 'army-1')!.fireMode, FireMode.hold);

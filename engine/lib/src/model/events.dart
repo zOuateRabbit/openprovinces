@@ -185,6 +185,52 @@ class ArmyExhausted extends GameEvent {
   final String armyName;
 }
 
+/// An army's guns began shelling a target at range: an enemy army, or a
+/// city's garrison. [provinceId] (and [roadId]) is where the target is.
+class ShellingStarted extends GameEvent {
+  const ShellingStarted(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.armyName,
+    this.targetOwnerId,
+    this.targetArmyName, {
+    super.roadId,
+  });
+
+  final String ownerId; // who fires
+  final String armyName; // kept: the army may be gone when the event is read
+  final String targetOwnerId; // the target's side (neutral for a garrison)
+
+  /// The army shelled; null: the garrison of [provinceId]'s city.
+  final String? targetArmyName;
+}
+
+/// A shelling is over: its target gone, out of range or no longer
+/// allowed, a new target, or its army moved, gone or holding fire.
+class ShellingEnded extends GameEvent {
+  const ShellingEnded(
+    super.time,
+    super.provinceId,
+    this.ownerId,
+    this.armyName,
+    this.targetOwnerId,
+    this.targetArmyName,
+    this.men,
+    this.startedAt, {
+    super.roadId,
+  });
+
+  final String ownerId;
+  final String armyName;
+  final String targetOwnerId;
+  final String? targetArmyName; // null: the garrison of [provinceId]'s city
+
+  /// The men it killed, from [startedAt] to [time].
+  final int men;
+  final DateTime startedAt;
+}
+
 /// A city's factory finished a batch of guns.
 class GunsMade extends GameEvent {
   const GunsMade(super.time, super.provinceId, this.ownerId, this.guns);

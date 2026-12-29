@@ -1,7 +1,7 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../map/details.dart' show buildingNames, formatMen;
+import '../map/details.dart' show buildingNames, formatDuration, formatMen;
 import '../map/player_colors.dart';
 import 'battle_report.dart';
 import 'game_controller.dart';
@@ -17,11 +17,15 @@ const eventKindNames = {
   EventKind.armies: 'Armies',
 };
 
-/// [e]'s kind: battles (start, days, end), cities (captures, rebellions),
-/// buildings (and guns made), or armies (broke, surrendered, destroyed,
-/// exhausted).
+/// [e]'s kind: battles (start, days, end, and shelling), cities (captures,
+/// rebellions), buildings (and guns made), or armies (broke, surrendered,
+/// destroyed, exhausted).
 EventKind kindOf(GameEvent e) => switch (e) {
-  BattleStarted() || BattleDay() || BattleEnded() => EventKind.battles,
+  BattleStarted() ||
+  BattleDay() ||
+  BattleEnded() ||
+  ShellingStarted() ||
+  ShellingEnded() => EventKind.battles,
   ProvinceCaptured() || ProvinceRebelled() => EventKind.cities,
   BuildingFinished() || GunsMade() => EventKind.buildings,
   ArmyBroke() ||
@@ -36,6 +40,11 @@ Set<String> playersIn(GameEvent e) => switch (e) {
   BattleStarted(:final playerIds) => {...playerIds},
   BattleDay(:final losses) => {...losses.keys},
   BattleEnded(:final winnerId, :final losses) => {?winnerId, ...losses.keys},
+  ShellingStarted(:final ownerId, :final targetOwnerId) ||
+  ShellingEnded(
+    :final ownerId,
+    :final targetOwnerId,
+  ) => {ownerId, targetOwnerId},
   ProvinceCaptured(:final ownerId, :final previousOwnerId) => {
     ownerId,
     ?previousOwnerId,
@@ -205,10 +214,12 @@ class EventsList extends StatelessWidget {
 }
 
 /// Who the event is about, for its colour: the capturer, the winner, the
-/// army's owner; null (grey) for a battle's start, recap or a draw.
+/// army's owner, who shells; null (grey) for a battle's start, recap or a
+/// draw.
 String? actorOf(GameEvent e) => switch (e) {
   BattleStarted() || BattleDay() => null,
   BattleEnded(:final winnerId) => winnerId,
+  ShellingStarted(:final ownerId) || ShellingEnded(:final ownerId) => ownerId,
   ProvinceCaptured(:final ownerId) => ownerId,
   ProvinceRebelled(:final toOwnerId) => toOwnerId,
   BuildingFinished(:final ownerId) || GunsMade(:final ownerId) => ownerId,
@@ -231,6 +242,10 @@ String eventText(GameState state, GameMap map, GameEvent e) {
   final at = city(e.provinceId);
   // In the city, or on a road near it.
   final where = e.roadId == null ? 'at $at' : 'near $at';
+  // What is shelled: "Midvale" (its garrison), or "Eastholm's 1st Army
+  // at Midvale".
+  String shelled(String ownerId, String? armyName) =>
+      armyName == null ? at : "${player(ownerId)}'s $armyName $where";
 
   return switch (e) {
     BattleStarted(:final playerIds) =>
@@ -241,6 +256,25 @@ String eventText(GameState state, GameMap map, GameEvent e) {
       winnerId == null
           ? 'Battle $where over, nobody left: ${losses(lost)}'
           : '${player(winnerId)} won $where: ${losses(lost)}',
+    ShellingStarted(
+      :final ownerId,
+      :final armyName,
+      :final targetOwnerId,
+      :final targetArmyName,
+    ) =>
+      "${player(ownerId)}'s $armyName shells "
+          '${shelled(targetOwnerId, targetArmyName)}',
+    ShellingEnded(
+      :final ownerId,
+      :final armyName,
+      :final targetOwnerId,
+      :final targetArmyName,
+      :final men,
+      :final startedAt,
+    ) =>
+      "${player(ownerId)}'s $armyName stopped shelling "
+          '${shelled(targetOwnerId, targetArmyName)}: '
+          '${formatMen(men)} men in ${_lasted(e.time.difference(startedAt))}',
     ProvinceCaptured(:final ownerId, :final previousOwnerId) =>
       previousOwnerId == null
           ? '${player(ownerId)} took $at'
@@ -288,6 +322,10 @@ String eventText(GameState state, GameMap map, GameEvent e) {
           'back to a normal march',
   };
 }
+
+/// How long something lasted: "5h", "1d 14h", or "under 1h".
+String _lasted(Duration d) =>
+    d < const Duration(hours: 1) ? 'under 1h' : formatDuration(d);
 
 const _shortMonths = [
   'Jan',

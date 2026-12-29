@@ -34,6 +34,7 @@ void main() {
         Barrage(
           armyId: start.armies[0].id,
           ownerId: 'p1',
+          armyName: start.armies[0].name,
           targetArmyId: null,
           provinceId: 'C',
           targetOwnerId: '',

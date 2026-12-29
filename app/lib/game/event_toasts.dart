@@ -14,6 +14,9 @@ bool toastWorthy(GameEvent e, String playerId) => switch (e) {
   BattleDay() => false, // one a day per battle: too many
   BattleEnded(:final winnerId, :final losses) =>
     winnerId == playerId || losses.containsKey(playerId),
+  // Shelling: only when someone starts shelling us.
+  ShellingStarted(:final targetOwnerId) => targetOwnerId == playerId,
+  ShellingEnded() => false,
   ProvinceCaptured(:final ownerId, :final previousOwnerId) =>
     ownerId == playerId || previousOwnerId == playerId,
   ProvinceRebelled(:final fromOwnerId, :final toOwnerId) =>

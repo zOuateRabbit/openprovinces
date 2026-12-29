@@ -350,9 +350,9 @@ economy (see Open questions).
   counters), the details "4 guns", the hover
   card "1st Army: 10k, 4 guns", the battle lines "Westmark: 10k + 4
   guns". (The battle report's cards and chart stay in men.)
-- Step 3: **fire at range**, in three pieces: 3a the rules and 3b the
-  map (both built), 3c the numbers (damage on the map, "Under fire" in
-  the details, a bombardment report).
+- Step 3: **fire at range**, in three pieces, all built: 3a the rules,
+  3b the map, 3c the numbers (damage on the map, "Under fire" in the
+  details, shelling events).
   - An army's guns fire at **enemies within range**: other players'
     armies, and the garrisons of other players' and neutral cities.
     Distance in a straight line; the range is **12 km** *(placeholder)*,
@@ -421,6 +421,15 @@ economy (see Open questions).
     Battles show theirs the same way (see 7): at the battle (the city,
     or the swords on a road), one number per side, spread left and
     right, white with a halo in the side's colour.
+  - **Shelling events** (3c): a shelling (one army firing at one target
+    since one time; its hours go on) leaves two events, "Westmark's 1st
+    Army shells Midvale" when it starts, and when it ends (target gone,
+    out of range or no longer allowed, a new target, the army moving,
+    gone or holding fire) "… stopped shelling Midvale: 1.2k men in 5h".
+    Every shelling, even a short one. In the events list under Battles,
+    about both sides, in the colour of who shells; a toast only when
+    someone starts shelling us. They keep the armies' names (a shelled
+    army is often gone by the end).
   - A target loses men, its guns in step with them, and (an army) morale
     as in a battle; an army shelled to its last man is destroyed.
     Shelling never takes a city: that needs an army in it.
@@ -981,3 +990,4 @@ Not decided: ideas to discuss before building them.
   keep matches and query them; where it is hosted is still open. Next:
   saving. Open: whether old rows are thinned out in long matches.
 - Canons with different ranges (obusier, mortier ?)
+- Factories shouldn't produce a gun at fixed time, but give the right to build some, so then you need to produce your own guns. Also an army should also have it's targeted number of guns, so when passing through a city with guns, it should resupply. And then also cities could have its own targeted number of guns
