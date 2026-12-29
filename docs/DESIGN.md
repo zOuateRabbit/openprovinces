@@ -904,7 +904,25 @@ Orders:
     written whole (a new file renamed over it), and one that fails
     doesn't stop the others; the command prints each match's story time
     before and after, and exits with 1 if one failed.
-  - **Tables** (plan): the same JSON as a local save, one row per match.
+  - **Where** (decided): a **second self-hosted Supabase on the OVH VPS**,
+    fully isolated from OpenGoalZ's (its own database, logins and
+    backups), deployed by the private infra repo like OpenGoalZ's. For
+    now only what the server needs runs: database, auth, REST and the
+    gateway (~0.6 GB); Studio and Realtime are off until needed (Realtime
+    at step 4). It's development and production at once while there are
+    no players. Its public address is still open (nothing public before
+    the app goes online). The server runs only on the VPS, on that
+    stack's Docker network: Postgres isn't published, not even to the
+    VPS itself.
+  - **SQL** in `supabase/migrations/` (the Supabase CLI's layout),
+    applied by a script from the infra repo, which also sets the server
+    role's password from the infra's secrets. The first one: the
+    `openprovinces` schema, the two tables below, and the
+    `openprovinces_server` role, which reads and writes only that schema
+    (direct Postgres, the `postgres` Dart package, so a tick can lock a
+    match's row). Row-level security is on, open to the server only.
+  - **Tables** (built in SQL, not yet used): the same JSON as a local
+    save, one row per match.
     - `matches`: `id`, `state` (`jsonb`, the whole `gameStateToJson`),
       `format_version` (its `saveFormatVersion`), `map_id`, `status`
       (waiting for players, running, finished), `story_time`,
