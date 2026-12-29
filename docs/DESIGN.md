@@ -923,7 +923,10 @@ Orders:
     `botOrders(state, map, playerId)` gives a bot's orders through the same
     order functions as a human. Bots think at every 6 story hours
     *(placeholder)*, from 00:00 on (`botsDue`, `runBots`): the caller runs
-    them after `advance` (the app after each frame; later the server).
+    them after `advance` (the app after each frame). A server's tick can
+    cover many story hours, so `advanceWithBots` stops time at each bot
+    time on the way (00:00, 06:00...), runs the bots there, then goes on;
+    two ticks make the same match as one (tested).
     Deterministic: any random choice uses the match's seeded dice. In the
     local test game, Eastholm is a bot.
   - **Build**, first, in this order, each if it can pay **and still afford

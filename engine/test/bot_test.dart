@@ -348,6 +348,42 @@ void main() {
       expect(after.armies.firstWhere((a) => a.ownerId == 'p1').moving, isFalse);
       expect(eastArmy(after).moving, isTrue);
     });
+
+    test('firstBotTime: the mark at or after a time', () {
+      expect(firstBotTime(at(0)), at(0));
+      expect(firstBotTime(at(0, 1)), at(6));
+      expect(firstBotTime(at(17, 59)), at(18));
+    });
+
+    test('advanceWithBots: like stopping at each bot time by hand', () {
+      const six = Duration(hours: 6);
+      // 20 hours from 00:00: bots at 00:00, 06:00, 12:00 and 18:00.
+      var byHand = runBots(game(), map);
+      for (var i = 0; i < 3; i++) {
+        byHand = runBots(advance(byHand, map, six), map);
+      }
+      byHand = advance(byHand, map, const Duration(hours: 2));
+      final once = advanceWithBots(game(), map, const Duration(hours: 20));
+      expect(once.gameTime, at(20));
+      expect(gameStateToJson(once), gameStateToJson(byHand));
+
+      // Ending on a mark: that one is for the next tick.
+      var twelve = runBots(game(), map);
+      twelve = advance(runBots(advance(twelve, map, six), map), map, six);
+      expect(
+        gameStateToJson(
+          advanceWithBots(game(), map, const Duration(hours: 12)),
+        ),
+        gameStateToJson(twelve),
+      );
+
+      // Two ticks, cut anywhere, make the same match as one.
+      final first = advanceWithBots(game(), map, const Duration(hours: 7));
+      expect(
+        gameStateToJson(advanceWithBots(first, map, const Duration(hours: 13))),
+        gameStateToJson(once),
+      );
+    });
   });
 
   test('defenceOf: men × morale, with the city bonus if owned', () {

@@ -1,6 +1,7 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import '../rules/advance.dart';
 import '../rules/guns.dart';
 import '../rules/armies.dart';
 import '../rules/battle.dart';
@@ -35,13 +36,39 @@ const botInterval = Duration(hours: 6);
 /// Whether bots are due to think between story times [from] (included)
 /// and [to] (not included): a multiple of [botInterval] falls in between.
 /// So a match's first advance, from 00:00, counts.
-bool botsDue(DateTime from, DateTime to) {
+bool botsDue(DateTime from, DateTime to) => firstBotTime(from).isBefore(to);
+
+/// The first time bots think at or after story time [from]: [from] itself
+/// if it is a multiple of [botInterval].
+DateTime firstBotTime(DateTime from) {
   final step = botInterval.inMicroseconds;
   final start = from.microsecondsSinceEpoch;
-  // The first mark ≥ from. Story dates are before 1970 (negative), and
-  // Dart's % is never negative, unlike ~/ which rounds toward zero.
-  final firstMark = start + (step - start % step) % step;
-  return firstMark < to.microsecondsSinceEpoch;
+  // Story dates are before 1970 (negative), and Dart's % is never
+  // negative, unlike ~/ which rounds toward zero.
+  return DateTime.fromMicrosecondsSinceEpoch(
+    start + (step - start % step) % step,
+    isUtc: true,
+  );
+}
+
+/// [state] after [elapsed] story time, the bots thinking at each bot time
+/// on the way (see [botsDue]: the start counts, the end doesn't), however
+/// long [elapsed] is: time stops there, the bots give their orders, then
+/// time goes on. For a server's tick, which can cover many story hours.
+GameState advanceWithBots(GameState state, GameMap map, Duration elapsed) {
+  final end = state.gameTime.add(elapsed);
+  GameState to(GameState s, DateTime t) =>
+      t.isAfter(s.gameTime) ? advance(s, map, t.difference(s.gameTime)) : s;
+  var next = state;
+  while (true) {
+    final mark = firstBotTime(next.gameTime);
+    if (!mark.isBefore(end)) return to(next, end);
+    next = runBots(to(next, mark), map);
+    // On to the next mark (found again at the loop's start), or the end.
+    final after = mark.add(botInterval);
+    next = to(next, after.isBefore(end) ? after : end);
+    if (!after.isBefore(end)) return next;
+  }
 }
 
 /// [state] with every bot's orders given (see [botOrders]), bot by bot in
