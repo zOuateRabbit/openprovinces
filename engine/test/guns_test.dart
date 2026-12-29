@@ -51,7 +51,8 @@ void main() {
     final done = advance(half, map, const Duration(hours: 31));
     expect(done.provinces['B']!.guns, 3);
     expect(done.provinces['B']!.makingGun, isNull);
-    // Paid 3 × 2k, next to the same game making none.
+    // Paid 3 × 2k, next to the same game making none (and their upkeep
+    // since they were made: 20 money a gun a day, a few dozen).
     final idle = advance(
       advance(game(), map, const Duration(hours: 6)),
       map,
@@ -59,7 +60,7 @@ void main() {
     );
     expect(
       idle.stockOf('p1', Resource.money) - done.stockOf('p1', Resource.money),
-      closeTo(6000, 1e-6),
+      closeTo(6000 + 35, 1),
     );
     final event = done.events.whereType<GunTargetReached>().single;
     expect(event.guns, 3);

@@ -99,12 +99,14 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   // 5. Constructions due are finished, and factories make guns up to now
   //    (toward their city's gun target). Every owned province recruits (and
   //    the armies standing in their owner's cities refill from it), and
-  //    produces for its owner's stock; then the armies eat from it, and
-  //    free cities start their next queued building if it can be paid.
+  //    produces for its owner's stock; then the armies eat from it, the
+  //    buildings and guns take their upkeep (unpaid buildings stop
+  //    working), and free cities start their next queued building if it
+  //    can be paid.
   next = makeGuns(finishConstructions(next));
   next = refillArmies(recruit(next, map, elapsed));
   next = produce(next, map, elapsed);
-  next = startQueued(feedArmies(next, elapsed));
+  next = startQueued(payUpkeep(feedArmies(next, elapsed), elapsed));
 
   // 6. If the slice crossed story midnight: each player's snapshot, for
   //    the History sheet.

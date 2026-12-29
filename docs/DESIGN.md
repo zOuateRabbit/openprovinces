@@ -223,6 +223,21 @@ economy (see Open questions).
   day** (garrisons are fed by their city), so amounts read directly: a 10k
   army eats 10k food a day. With an empty food stock, armies lose morale
   every day (−10 a day *(placeholder)*).
+- **Buildings and guns have an upkeep** too, taken a little at every
+  step after production and food *(placeholders)*:
+  - Every building costs **1 %** of its build cost **a day**, for every
+    level it has: a recruitment office 50 money + 50 materials, a level 1
+    factory 200 + 200, a level 3 one 1.4k + 1.4k. Damaged ones cost
+    nothing.
+  - Paid **all or nothing**: when the stock can't pay its buildings, **none
+    of the nation's buildings work** (no bonus, no recruiting, no guns
+    made) and it pays nothing, until it can again (`ProvinceState.unpaid`).
+  - Every gun costs **20 money a day**, in an army or kept in a city, from
+    what's left after the buildings; if the money runs short, nothing more
+    happens for now.
+  - Next: **shells**, 100 materials a day for each gun firing (in battles
+    and barrages); short of materials, guns fire at the share the stock
+    pays. Then the app shows the upkeep and warns when buildings stop.
 - A province's daily amounts come from its **terrain's mix × its base**
   (the same base as recruitment), with the **same modifiers as
   recruitment**: × morale / 100, × 0.25 while an enemy army stands in the

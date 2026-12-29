@@ -95,13 +95,18 @@ class ProvinceState {
   /// guns while it has fewer. 0: none made.
   final int targetGuns;
 
+  /// Whether its owner's stock couldn't pay the buildings' upkeep: then
+  /// none of the nation's buildings work, until it can (see payUpkeep).
+  final bool unpaid;
+
   /// Whether it belongs to the player who owned it when the match began:
   /// a home province, not a conquest.
   bool get isHome => ownerId != null && ownerId == homeOwnerId;
 
-  /// Whether [building] stands in the city and isn't damaged.
+  /// Whether [building] stands in the city, isn't damaged, and its upkeep
+  /// is paid.
   bool works(Building building) =>
-      buildings.contains(building) && !damaged.contains(building);
+      buildings.contains(building) && !damaged.contains(building) && !unpaid;
 
   // Not `const`: the collections are copied into unmodifiable ones.
   // [buildings] stand at level 1, unless [levels] says otherwise.
@@ -122,6 +127,7 @@ class ProvinceState {
     this.gunWear = 0,
     this.makingGun,
     this.targetGuns = 0,
+    this.unpaid = false,
   }) : queue = List.unmodifiable(queue),
        garrison = Map.unmodifiable(garrison),
        levels = Map.unmodifiable({for (final b in buildings) b: 1, ...levels}),
@@ -143,6 +149,7 @@ class ProvinceState {
     int? guns,
     double? gunWear,
     int? targetGuns,
+    bool? unpaid,
   }) => ProvinceState(
     ownerId: ownerId,
     previousOwnerId: previousOwnerId,
@@ -161,6 +168,7 @@ class ProvinceState {
     gunWear: gunWear ?? this.gunWear,
     makingGun: makingGun,
     targetGuns: targetGuns ?? this.targetGuns,
+    unpaid: unpaid ?? this.unpaid,
   );
 
   /// A copy with [construction] as what the city builds (null: nothing).
@@ -180,6 +188,7 @@ class ProvinceState {
     gunWear: gunWear,
     makingGun: makingGun,
     targetGuns: targetGuns,
+    unpaid: unpaid,
   );
 
   /// A copy with [gun] as the gun its factory makes (null: none).
@@ -199,6 +208,7 @@ class ProvinceState {
     gunWear: gunWear,
     makingGun: gun,
     targetGuns: targetGuns,
+    unpaid: unpaid,
   );
 
   /// The city as a new owner gets it: every building damaged (all its

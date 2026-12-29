@@ -1,5 +1,6 @@
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'buildings.dart';
 
 /// Food a man in an army eats per story day. (placeholder: 1, so amounts
 /// read directly: a 10k army eats 10k food a day)
@@ -45,5 +46,87 @@ GameState feedArmies(GameState state, Duration elapsed) {
         else
           a,
     ],
+  );
+}
+
+/// Money a gun costs per story day, in an army or kept in a city.
+/// (placeholder)
+const gunUpkeep = 20.0;
+
+/// The share of its build cost a building costs per story day, for every
+/// level it has. (placeholder: 1 %, so a level 1 factory costs 200 money
+/// and 200 materials a day)
+const buildingUpkeepShare = 0.01;
+
+/// Money [playerId]'s guns cost per story day: those in their armies and
+/// those kept in their cities.
+double gunsUpkeepPerDay(GameState state, String playerId) {
+  var guns = 0;
+  for (final a in state.armies) {
+    if (a.ownerId == playerId) guns += a.guns;
+  }
+  for (final p in state.provinces.values) {
+    if (p.ownerId == playerId) guns += p.guns;
+  }
+  return gunUpkeep * guns;
+}
+
+/// What [playerId]'s buildings cost per story day: [buildingUpkeepShare]
+/// of the build cost of every level they have. Damaged ones cost nothing.
+Map<Resource, double> buildingsUpkeepPerDay(GameState state, String playerId) {
+  final total = <Resource, double>{};
+  for (final p in state.provinces.values) {
+    if (p.ownerId != playerId) continue;
+    for (final MapEntry(key: building, value: level) in p.levels.entries) {
+      if (p.damaged.contains(building)) continue;
+      for (var l = 1; l <= level; l++) {
+        for (final MapEntry(key: r, value: amount) in levelCost(
+          building,
+          l,
+        ).entries) {
+          total[r] = (total[r] ?? 0) + amount * buildingUpkeepShare;
+        }
+      }
+    }
+  }
+  return total;
+}
+
+/// [state] after [elapsed] story time of upkeep for buildings and guns.
+/// Each nation pays its buildings first, all or nothing: when its stock
+/// can't pay them, none of its buildings work (its cities are [unpaid])
+/// until it can, and it pays nothing meanwhile. Then its guns take their
+/// money from what's left; if short, nothing more happens (for now).
+GameState payUpkeep(GameState state, Duration elapsed) {
+  final days = elapsed.inMicroseconds / Duration.microsecondsPerDay;
+  if (days == 0) return state;
+  final stocks = {...state.stocks};
+  final unpaid = <String>{}; // the players who couldn't pay their buildings
+  for (final player in state.players) {
+    final stock = {...?state.stocks[player.id]};
+    final due = buildingsUpkeepPerDay(state, player.id);
+    final paid = due.entries.every(
+      (e) => (stock[e.key] ?? 0) >= e.value * days,
+    );
+    if (paid) {
+      for (final MapEntry(key: r, value: perDay) in due.entries) {
+        stock[r] = stock[r]! - perDay * days;
+      }
+    } else {
+      unpaid.add(player.id);
+    }
+    final guns = gunsUpkeepPerDay(state, player.id) * days;
+    final money = stock[Resource.money] ?? 0;
+    stock[Resource.money] = money > guns ? money - guns : 0;
+    stocks[player.id] = stock;
+  }
+  return state.copyWith(
+    stocks: stocks,
+    provinces: {
+      for (final MapEntry(key: id, value: p) in state.provinces.entries)
+        id: p.unpaid == unpaid.contains(p.ownerId)
+            ? p
+            : p.copyWith(unpaid: unpaid.contains(p.ownerId)),
+    },
   );
 }
