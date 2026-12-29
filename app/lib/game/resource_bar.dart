@@ -130,6 +130,56 @@ List<String> upkeepWarnings(GameState state, String playerId) => [
     'Short of shells: guns fire at ${(share * 100).round()} %',
 ];
 
+/// How [playerId]'s materials would pay for its guns' shells with
+/// [gunners] firing too (their guns that aren't firing yet are added to
+/// those firing now): [share], the strength they'd fire at now (1, or less
+/// if the stock is already empty); [days], how long the stock lasts, if it
+/// would fall (null: it doesn't); [after], the strength once it's empty,
+/// what the income left for shells pays.
+typedef ShellsOutlook = ({double share, double? days, double after});
+
+/// [ShellsOutlook] when nothing is short.
+const ShellsOutlook enoughShells = (share: 1, days: null, after: 1);
+
+/// The [ShellsOutlook] of [playerId] with [gunners] firing too.
+ShellsOutlook shellsOutlook(
+  GameState state,
+  GameMap map,
+  String playerId,
+  List<Army> gunners,
+) {
+  final added =
+      shellsPerDay *
+      gunners
+          .where(
+            (a) =>
+                !state.barrages.any((b) => b.armyId == a.id) &&
+                battleOf(state, a) == null,
+          )
+          .fold(0, (n, a) => n + a.guns);
+  final used = shellsPerDayNow(state, playerId) + added;
+  final net = netPerDay(state, map, playerId)[Resource.materials]! - added;
+  if (used <= 0 || net >= 0) return enoughShells;
+  final after = ((net + used) / used).clamp(0.0, 1.0);
+  final stock = state.stockOf(playerId, Resource.materials);
+  return stock <= 0
+      ? (share: after, days: 0, after: after)
+      : (share: 1, days: stock / -net, after: after);
+}
+
+/// [outlook] in words for a guns note: "shells for ~3 days, then 40 %",
+/// "no shells: 40 %", or "" if there are enough.
+String shellsNote(ShellsOutlook outlook) {
+  final days = outlook.days;
+  if (days == null) return '';
+  final after = '${(outlook.after * 100).round()} %';
+  if (days <= 0) return 'no shells: $after';
+  final left = days < 1
+      ? 'under a day'
+      : '~${days.round()} day${days.round() == 1 ? '' : 's'}';
+  return 'shells for $left, then $after';
+}
+
 /// A resource amount, short like men: "850", "59.4k".
 String formatAmount(double amount) => formatMen(amount.floor());
 

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
+import '../game/resource_bar.dart' show shellsNote, shellsOutlook;
 import 'army_drag.dart';
 import 'army_labels.dart';
 import 'details.dart'
@@ -436,14 +437,25 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
     final who = target.armyId == null
         ? game.map.province(target.provinceId).name
         : "${playerName(game.state, target.ownerId)}'s army";
-    final perDay = gunners.fold(
-      0.0,
-      (sum, a) =>
-          sum + rangeDamageAt(a.guns, a.morale, target.km, cover: target.cover),
+    final shells = shellsOutlook(
+      game.state,
+      game.map,
+      gunners.first.ownerId,
+      gunners,
     );
+    final perDay =
+        shells.share *
+        gunners.fold(
+          0.0,
+          (sum, a) =>
+              sum +
+              rangeDamageAt(a.guns, a.morale, target.km, cover: target.cover),
+        );
+    final shellsText = shellsNote(shells);
     return 'Guns: $who ${formatMen(target.men)} '
         'at ${target.km.toStringAsFixed(1)} km, ~${formatMen(perDay.round())}/day'
-        '${first ? '' : ' if fired on'}${coverNote(target.cover, ', ')}';
+        '${first ? '' : ' if fired on'}${coverNote(target.cover, ', ')}'
+        '${shellsText.isEmpty ? '' : ', $shellsText'}';
   }
 
   @override

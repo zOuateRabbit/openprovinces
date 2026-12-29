@@ -3,10 +3,13 @@ import 'dart:io';
 
 import 'package:engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:openprovinces/game/bombard_dialog.dart';
 import 'package:openprovinces/game/building_status.dart';
 import 'package:openprovinces/game/event_toasts.dart';
 import 'package:openprovinces/game/events_list.dart';
 import 'package:openprovinces/game/resource_bar.dart';
+import 'package:openprovinces/map/details.dart' show formatMen;
 
 void main() {
   late GameMap map;
@@ -113,5 +116,105 @@ void main() {
     expect(upkeepWarnings(firing, 'p1'), [
       'Short of shells: guns fire at 40 %',
     ]);
+  });
+
+  group('shellsOutlook', () {
+    // Westmark makes 5,950 materials a day net; its army with 100 guns
+    // would fire 10,000 a day of shells: -4,050 a day, and once the stock
+    // is empty the income pays 5,950 / 10,000 of them.
+    GameState armed({required double materials, int guns = 100}) =>
+        game().copyWith(
+          armies: [
+            for (final a in game().armies)
+              a.ownerId == 'p1' ? a.copyWith(guns: guns) : a,
+          ],
+          stocks: {
+            ...game().stocks,
+            'p1': {...game().stocks['p1']!, Resource.materials: materials},
+          },
+        );
+    List<Army> gunnersOf(GameState s) =>
+        s.armies.where((a) => a.ownerId == 'p1').toList();
+
+    test('enough: nothing to say', () {
+      final s = armed(materials: 0, guns: 50); // 5,000 a day: paid
+      final outlook = shellsOutlook(s, map, 'p1', gunnersOf(s));
+      expect(outlook, enoughShells);
+      expect(shellsNote(outlook), '');
+    });
+
+    test('falling: days left, then the strength the income pays', () {
+      final s = armed(materials: 12150);
+      final outlook = shellsOutlook(s, map, 'p1', gunnersOf(s));
+      expect(outlook.share, 1);
+      expect(outlook.days, closeTo(3, 1e-9));
+      expect(outlook.after, closeTo(0.595, 1e-9));
+      expect(shellsNote(outlook), 'shells for ~3 days, then 60 %');
+    });
+
+    test('empty: weaker now', () {
+      final s = armed(materials: 0);
+      final outlook = shellsOutlook(s, map, 'p1', gunnersOf(s));
+      expect(outlook.share, closeTo(0.595, 1e-9));
+      expect(shellsNote(outlook), 'no shells: 60 %');
+    });
+
+    test('guns already firing are not counted twice', () {
+      final s = armed(materials: 12150);
+      final army = gunnersOf(s).single;
+      final firing = s.copyWith(
+        barrages: [
+          Barrage(
+            armyId: army.id,
+            ownerId: 'p1',
+            armyName: army.name,
+            targetArmyId: null,
+            provinceId: 'C',
+            targetOwnerId: neutralSide,
+            startedAt: s.gameTime,
+            stepStartedAt: s.gameTime,
+            km: 5,
+            loss: 10,
+          ),
+        ],
+      );
+      expect(shellsOutlook(firing, map, 'p1', [army]).days, closeTo(3, 1e-9));
+    });
+
+    testWidgets('the Bombard dialog: the warning, the damage lowered', (
+      tester,
+    ) async {
+      final army = gunnersOf(armed(materials: 0)).single;
+      const outlook = (share: 0.5, days: 0.0, after: 0.5);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BombardDialog(
+              targetName: 'Midvale',
+              gunners: [army],
+              initialKm: 0,
+              shells: outlook,
+            ),
+          ),
+        ),
+      );
+      final full = rangeDamageAt(army.guns, army.morale, 0);
+      expect(
+        find.textContaining('~${formatMen((full / 2).round())} men a day'),
+        findsOneWidget,
+      );
+      expect(find.text('Short of materials: no shells: 50 %.'), findsOneWidget);
+    });
+
+    test('shellsNote: under a day, one day', () {
+      expect(
+        shellsNote((share: 1, days: 0.4, after: 0.2)),
+        'shells for under a day, then 20 %',
+      );
+      expect(
+        shellsNote((share: 1, days: 1.2, after: 0)),
+        'shells for ~1 day, then 0 %',
+      );
+    });
   });
 }

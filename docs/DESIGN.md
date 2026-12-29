@@ -249,6 +249,13 @@ economy (see Open questions).
     "Shells -5k/day"). Red warnings follow while they last: "Buildings
     stopped: upkeep unpaid", "Short of shells: guns fire at 40 %" (the
     lowest share paid this hour).
+  - **Before firing**: the move preview's guns line and the Bombard
+    dialog forecast the shells, counting the planned guns as firing (even
+    those that only return fire) on top of those firing now. Nothing is
+    said while the materials don't fall; else "shells for ~3 days, then
+    60 %" (60 %: the share the income pays once the stock is empty), or
+    "no shells: 60 %" when it already is, and the damage per day shown is
+    then lowered to that share.
   - Events (with a toast for their nation): "Westmark's buildings
     stopped: upkeep unpaid", "Westmark's buildings work again"
     (clicking one selects the capital). In the city panel and on the

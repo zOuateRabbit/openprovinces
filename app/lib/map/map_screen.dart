@@ -172,6 +172,12 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       initialKm: bombardKm.value,
       nowKm: game.bombardDistance(target),
       cover: game.bombardCover(target),
+      shells: shellsOutlook(
+        game.state,
+        game.map,
+        game.playerId,
+        game.selectedGunners,
+      ),
     );
     _askingBombard = false;
     if (!mounted) return;
