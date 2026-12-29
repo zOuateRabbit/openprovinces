@@ -25,6 +25,7 @@ export 'src/rules/luck.dart';
 export 'src/rules/morale.dart';
 export 'src/rules/movement.dart';
 export 'src/rules/new_game.dart';
+export 'src/rules/order.dart';
 export 'src/rules/orders.dart';
 export 'src/rules/pathfinding.dart';
 export 'src/rules/position.dart';

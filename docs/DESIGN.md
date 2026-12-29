@@ -895,6 +895,21 @@ Orders:
     save imported there advances 24 story minutes a real minute);
     3. orders; 4. the app online (a backend interface, each player's
     view, Realtime); 5. accounts and matches.
+  - **Orders** (step 3, being built): an order is data, `sealed class
+    Order` (`rules/order.dart`), one class per kind (19: march, march to
+    a spot, add a stop, stop, bombard, fire mode, forced march, raise an
+    army, reinforce, leave in the garrison, troop and gun targets, city
+    gun target, take and leave guns, build, cancel, rush, pause
+    recruitment). `apply(state, map, playerId)` calls the rule's own
+    function, which throws saying why when it isn't allowed; `toJson` /
+    `Order.fromJson` (`{"kind": "march", ...}`, a FormatException for a
+    bad one). Who gives it isn't in the order: the app's player, or the
+    orders table's row. Planned next: the app gives its orders through
+    it too (one path, local and online); an `orders` table (match,
+    player, the order, when it arrived, pending/applied/rejected and
+    why); the tick stops time at each order's story moment (its arrival,
+    from the last tick and the speed), applies it, then goes on; a
+    `server:order` command to send one before the app is online.
   - **The tick** (step 1, built): `server/bin/tick.dart <matches folder>
     [--maps <folder>]` (maps by default the app's `assets/maps`) runs
     once and exits; cron or a timer runs it every minute. A match is a
