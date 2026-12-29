@@ -895,7 +895,7 @@ Orders:
     save imported there advances 24 story minutes a real minute);
     3. orders; 4. the app online (a backend interface, each player's
     view, Realtime); 5. accounts and matches.
-  - **Orders** (step 3, being built): an order is data, `sealed class
+  - **Orders** (step 3, built, runs on the VPS): an order is data, `sealed class
     Order` (`rules/order.dart`), one class per kind (19: march, march to
     a spot, add a stop, stop, bombard, fire mode, forced march, raise an
     army, reinforce, leave in the garrison, troop and gun targets, city
