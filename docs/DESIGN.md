@@ -342,7 +342,11 @@ economy (see Open questions).
   target (no reserve: armies may take every gun). It starts at the guns
   the army has (a new or fled army: 0), and taking or leaving guns by
   hand moves it to the new number; null: the army neither takes nor
-  leaves guns. Set in the army panel (app: next).
+  leaves guns. The army panel, under the troop target: a switch
+  "Resupply guns in its cities" (on: at the guns it has), "Keep 4 guns −
+  +", and "Short of 2: it takes them in its own cities" or "1 above: it
+  leaves them in its next own city". The details add "Resupplies to 4
+  guns" while its guns differ.
 - **Guns in armies** (step 2, built): an army standing in one of its
   owner's cities **takes** guns from it, or **leaves** them there (side
   panel pickers); a disbanded army leaves its guns in the city. They are

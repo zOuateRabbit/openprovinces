@@ -201,7 +201,7 @@ class GameController extends ChangeNotifier {
 
   /// Sets how many guns the selected city of ours should keep: its factory
   /// makes guns while it has fewer (see setGunTarget).
-  void setSelectedGunTarget(int guns) {
+  void setSelectedCityGunTarget(int guns) {
     final province = selectedProvince;
     if (province == null) return;
     if (_state.provinces[province.id]!.ownerId != playerId) return;
@@ -249,6 +249,15 @@ class GameController extends ChangeNotifier {
     final army = selectedArmy;
     if (army == null || army.ownerId != playerId) return;
     _state = setTroopTarget(_state, playerId, army.id, men);
+    notifyListeners();
+  }
+
+  /// Sets the selected army's gun target to [guns] (null: it neither takes
+  /// nor leaves guns), if it is ours.
+  void setSelectedArmyGunTarget(int? guns) {
+    final army = selectedArmy;
+    if (army == null || army.ownerId != playerId) return;
+    _state = setArmyGunTarget(_state, playerId, army.id, guns);
     notifyListeners();
   }
 

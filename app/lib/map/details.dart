@@ -150,6 +150,8 @@ class DetailLines extends StatelessWidget {
         if (a.guns > 0) '${a.guns} gun${a.guns == 1 ? '' : 's'}',
         if (a.targetMen case final target? when troopCount(a.units) < target)
           'Refills to ${formatMenExact(target)}',
+        if (a.targetGuns case final target? when a.guns != target)
+          'Resupplies to $target gun${target == 1 ? '' : 's'}',
         a.forcedMarch
             ? 'Morale: ${a.morale.round()}, forced march'
             : 'Morale: ${a.morale.round()}',

@@ -305,6 +305,11 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             men: troopCount(army.units),
             onChanged: game.setSelectedTroopTarget,
           ),
+          _GunTarget(
+            target: army.targetGuns,
+            guns: army.guns,
+            onChanged: game.setSelectedArmyGunTarget,
+          ),
         ],
         if (inOurCity && _garrison(army.provinceId) > 0) ...[
           const SizedBox(height: 16),
@@ -596,6 +601,68 @@ class _TroopTarget extends StatelessWidget {
     final down = (target ~/ step) * step;
     if (direction < 0) return down == target ? target - step : down;
     return down + step;
+  }
+}
+
+/// An army's gun target: a switch to resupply in its owner's cities (in
+/// those it stands in or passes through), and the number of guns it keeps
+/// there: it takes the city's up to it, and leaves those above it.
+class _GunTarget extends StatelessWidget {
+  const _GunTarget({
+    required this.target,
+    required this.guns,
+    required this.onChanged,
+  });
+
+  final int? target; // null: it neither takes nor leaves guns
+  final int guns; // the guns it has now
+  final void Function(int? guns) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = this.target;
+    final hint = Theme.of(context).textTheme.bodySmall;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Resupply guns in its cities'),
+          // Turned on: it keeps the guns it has now.
+          value: target != null,
+          onChanged: (on) => onChanged(on ? guns : null),
+        ),
+        if (target != null)
+          Row(
+            children: [
+              Expanded(
+                child: Text('Keep ${target == 1 ? '1 gun' : '$target guns'}'),
+              ),
+              IconButton(
+                tooltip: 'Fewer guns',
+                icon: const Icon(Icons.remove),
+                onPressed: target > 0 ? () => onChanged(target - 1) : null,
+              ),
+              IconButton(
+                tooltip: 'More guns',
+                icon: const Icon(Icons.add),
+                onPressed: () => onChanged(target + 1),
+              ),
+            ],
+          ),
+        if (target != null && guns < target)
+          Text(
+            'Short of ${target - guns}: it takes them in its own cities.',
+            style: hint,
+          )
+        else if (target != null && guns > target)
+          Text(
+            '${guns - target} above: it leaves them in its next own city.',
+            style: hint,
+          ),
+      ],
+    );
   }
 }
 

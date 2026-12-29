@@ -532,6 +532,44 @@ void main() {
     expect(find.byTooltip('More'), findsNothing);
   });
 
+  testWidgets('the gun target: on at its guns, + and −, then off', (
+    tester,
+  ) async {
+    await startApp(tester);
+    final game = tester.widget<MapView>(find.byType(MapView)).game;
+    final army = game.state.armies.firstWhere((a) => a.ownerId == 'p1');
+    final guns = army.guns; // the test game starts with guns, and that target
+    game.clickOn(army: army);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Resupply guns in its cities'), findsOneWidget);
+    expect(find.text('Keep $guns guns'), findsOneWidget);
+
+    await tester.ensureVisible(find.byTooltip('More guns'));
+    await tester.tap(find.byTooltip('More guns'));
+    await tester.pump();
+    expect(game.selectedArmy!.targetGuns, guns + 1);
+    expect(
+      find.text('Short of 1: it takes them in its own cities.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Fewer guns'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Fewer guns'));
+    await tester.pump();
+    expect(game.selectedArmy!.targetGuns, guns - 1);
+    expect(
+      find.text('1 above: it leaves them in its next own city.'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Resupply guns in its cities'));
+    await tester.tap(find.text('Resupply guns in its cities'));
+    await tester.pump();
+    expect(game.selectedArmy!.targetGuns, isNull);
+    expect(find.byTooltip('More guns'), findsNothing);
+  });
+
   testWidgets('fire modes: the switch in the army panel sets them', (
     tester,
   ) async {

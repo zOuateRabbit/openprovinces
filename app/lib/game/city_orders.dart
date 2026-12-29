@@ -140,14 +140,14 @@ class _CityOrdersState extends State<CityOrders> {
               icon: const Icon(Icons.remove),
               tooltip: 'Fewer guns',
               onPressed: target > 0
-                  ? () => game.setSelectedGunTarget(target - 1)
+                  ? () => game.setSelectedCityGunTarget(target - 1)
                   : null,
             ),
             Text('$target'),
             IconButton(
               icon: const Icon(Icons.add),
               tooltip: 'More guns',
-              onPressed: () => game.setSelectedGunTarget(target + 1),
+              onPressed: () => game.setSelectedCityGunTarget(target + 1),
             ),
           ],
         ),

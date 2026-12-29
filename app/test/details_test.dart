@@ -263,6 +263,21 @@ void main() {
     expect(find.textContaining(', morale '), findsNWidgets(2));
   });
 
+  testWidgets('an army short of its gun target says what it resupplies to', (
+    tester,
+  ) async {
+    final state = battleInMidvale();
+    final army = state.armies[0].withGunTarget(4); // it has no guns
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailLines(map: map, state: state, item: army),
+        ),
+      ),
+    );
+    expect(find.text('Resupplies to 4 guns'), findsOneWidget);
+  });
+
   group('range fire', () {
     /// Westmark's 1st Army (5 guns, morale 100) shelling [target] from
     /// 6 km: Eastholm's 1st Army, or Midvale's garrison (null); 380 men
