@@ -907,9 +907,11 @@ Orders:
     orders table's row. The app gives every order through it, by one
     gateway (`GameController._give`; a move preview applies the orders
     to a copy without giving them), so online only that gateway changes.
-    Planned next: an `orders` table (match,
-    player, the order, when it arrived, pending/applied/rejected and
-    why); the tick stops time at each order's story moment (its arrival,
+    The `orders` table (`supabase/migrations/…_orders.sql`): match,
+    player, `body` (the order's JSON), `received_at` (real time),
+    status pending/applied/rejected, the story time it was applied at,
+    and a rejected one's reason (the rule's message; the other orders go
+    on). Planned next: the tick stops time at each order's story moment (its arrival,
     from the last tick and the speed), applies it, then goes on; a
     `server:order` command to send one before the app is online.
   - **The tick** (step 1, built): `server/bin/tick.dart <matches folder>
