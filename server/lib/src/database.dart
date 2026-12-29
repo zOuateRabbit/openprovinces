@@ -9,10 +9,12 @@ import 'tick.dart';
 const databaseUrlVariable = 'OPENPROVINCES_DATABASE_URL';
 
 /// Ticks every running match of the `openprovinces.matches` table at real
-/// time [now] (see [tickMatch]), their maps from [mapNamed]. Each match in
-/// its own transaction, its row locked: one another tick is still working
-/// on is skipped (it will be ticked next time, by the real time since), and
-/// one that fails leaves the others ticking.
+/// time [now], with its pending orders of `openprovinces.orders` arrived
+/// by then (see [tickWithOrders]; each marked applied or rejected), their
+/// maps from [mapNamed]. Each match in its own transaction, its row
+/// locked: one another tick is still working on is skipped (it will be
+/// ticked next time, by the real time since), and one that fails leaves
+/// the others ticking, its orders still pending.
 Future<List<TickResult>> tickDatabase(
   Connection db,
   GameMap Function(String name) mapNamed,
@@ -41,7 +43,46 @@ Future<List<TickResult>> tickDatabase(
           updatedAt: columns['updated_at'] as DateTime?,
           state: gameStateFromJson(columns['state'] as Map<String, dynamic>),
         );
-        final ticked = tickMatch(match, mapNamed(match.map), now);
+        final orders = await tx.execute(
+          Sql.named(
+            'select id, player_id, body, received_at '
+            'from openprovinces.orders '
+            "where match_id = @id and status = 'pending' "
+            'and received_at <= @now order by received_at, id',
+          ),
+          parameters: {
+            'id': TypedValue(Type.uuid, id),
+            'now': TypedValue(Type.timestampTz, now),
+          },
+        );
+        final (match: ticked, :outcomes) = tickWithOrders(
+          match,
+          mapNamed(match.map),
+          now,
+          [
+            for (final row in orders)
+              (
+                id: row[0] as int,
+                playerId: row[1] as String,
+                body: row[2] as Map<String, dynamic>,
+                receivedAt: row[3] as DateTime,
+              ),
+          ],
+        );
+        for (final outcome in outcomes) {
+          await tx.execute(
+            Sql.named(
+              'update openprovinces.orders set status = @status, '
+              'story_time = @story, reason = @reason where id = @order',
+            ),
+            parameters: {
+              'status': outcome.reason == null ? 'applied' : 'rejected',
+              'story': TypedValue(Type.timestampTz, outcome.storyTime),
+              'reason': TypedValue(Type.text, outcome.reason),
+              'order': TypedValue(Type.bigInteger, outcome.id),
+            },
+          );
+        }
         await tx.execute(
           Sql.named(
             'update openprovinces.matches set state = @state, '
@@ -54,12 +95,21 @@ Future<List<TickResult>> tickDatabase(
           name: id,
           from: match.state.gameTime,
           to: ticked.state.gameTime,
+          applied: outcomes.where((o) => o.reason == null).length,
+          rejected: outcomes.where((o) => o.reason != null).length,
           error: null,
         );
       });
       if (result != null) results.add(result);
     } catch (e) {
-      results.add((name: id, from: null, to: null, error: e));
+      results.add((
+        name: id,
+        from: null,
+        to: null,
+        applied: 0,
+        rejected: 0,
+        error: e,
+      ));
     }
   }
   return results;

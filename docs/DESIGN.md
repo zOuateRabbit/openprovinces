@@ -911,9 +911,13 @@ Orders:
     player, `body` (the order's JSON), `received_at` (real time),
     status pending/applied/rejected, the story time it was applied at,
     and a rejected one's reason (the rule's message; the other orders go
-    on). Planned next: the tick stops time at each order's story moment (its arrival,
-    from the last tick and the speed), applies it, then goes on; a
-    `server:order` command to send one before the app is online.
+    on). The tick (`tickWithOrders`) takes a match's pending orders
+    arrived by now, oldest first, and stops time at each one's story
+    moment (its arrival, from the last tick and the speed; one arrived
+    before the last tick, or a match not ticked yet: at once), applies
+    it, then goes on, the bots playing on the way; the outcomes are
+    written in the match's transaction. Planned next: a `server:order`
+    command to send one before the app is online.
   - **The tick** (step 1, built): `server/bin/tick.dart <matches folder>
     [--maps <folder>]` (maps by default the app's `assets/maps`) runs
     once and exits; cron or a timer runs it every minute. A match is a

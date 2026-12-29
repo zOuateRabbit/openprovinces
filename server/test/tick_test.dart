@@ -66,6 +66,92 @@ void main() {
     });
   });
 
+  group('tickWithOrders', () {
+    final minute = noon.add(const Duration(minutes: 1));
+    const march = MarchOrder('army-1', 'E'); // Westmark's army
+
+    PendingOrder pending(
+      int id,
+      Map<String, dynamic> body, {
+      String playerId = 'p1',
+      Duration after = const Duration(seconds: 30),
+    }) => (id: id, playerId: playerId, body: body, receivedAt: noon.add(after));
+
+    test('an order is given at its story moment, time going on after', () {
+      // At 60×, half a real minute is half a story day.
+      final ticked = tickWithOrders(
+        match(speed: 60, updatedAt: noon),
+        map,
+        minute,
+        [pending(7, march.toJson())],
+      );
+      final half = const Duration(hours: 12);
+      var expected = advanceWithBots(game(speed: 60), map, half);
+      expected = march.apply(expected, map, 'p1');
+      expected = advanceWithBots(expected, map, half);
+      expect(gameStateToJson(ticked.match.state), gameStateToJson(expected));
+      expect(ticked.match.updatedAt, minute);
+      expect(ticked.outcomes, [
+        (id: 7, storyTime: game().gameTime.add(half), reason: null),
+      ]);
+    });
+
+    test('oldest first; refused or bad ones rejected, the others go on', () {
+      final ticked = tickWithOrders(
+        match(speed: 60, updatedAt: noon),
+        map,
+        minute,
+        [
+          pending(4, march.toJson(), after: const Duration(seconds: 50)),
+          pending(3, {'kind': 'fly'}, after: const Duration(seconds: 40)),
+          // Eastholm can't move Westmark's army.
+          pending(2, march.toJson(), playerId: 'p2'),
+          // Arrived before the last tick: given at its start.
+          pending(
+            1,
+            const PauseRecruitmentOrder('A', true).toJson(),
+            after: const Duration(seconds: -5),
+          ),
+        ],
+      );
+      final start = game().gameTime;
+      expect(ticked.outcomes.map((o) => o.id), [1, 2, 3, 4]);
+      expect(ticked.outcomes[0].storyTime, start);
+      expect(ticked.outcomes[1].reason, isNotNull);
+      expect(ticked.outcomes[2].reason, contains('fly'));
+      expect(ticked.outcomes[3].reason, isNull);
+      expect(
+        ticked.outcomes[3].storyTime,
+        start.add(const Duration(hours: 20)),
+      );
+      expect(ticked.match.state.gameTime, start.add(const Duration(days: 1)));
+    });
+
+    test('a match not ticked yet: stamped, its orders given at once', () {
+      final ticked = tickWithOrders(match(), map, noon, [
+        pending(1, march.toJson()),
+      ]);
+      expect(ticked.match.updatedAt, noon);
+      expect(
+        gameStateToJson(ticked.match.state),
+        gameStateToJson(march.apply(game(), map, 'p1')),
+      );
+      expect(ticked.outcomes.single.storyTime, game().gameTime);
+    });
+
+    test('a clock gone back: nothing moves, the orders wait', () {
+      final m = match(updatedAt: noon);
+      final ticked = tickWithOrders(
+        m,
+        map,
+        noon.subtract(const Duration(minutes: 5)),
+        [pending(1, march.toJson())],
+      );
+      expect(ticked.match, same(m));
+      expect(ticked.outcomes, isEmpty);
+    });
+  });
+
   group('match files', () {
     test('read back the same', () {
       final m = match(updatedAt: noon);

@@ -43,7 +43,12 @@ Future<void> main(List<String> args) async {
       stderr.writeln('${r.name}: ${r.error}');
       exitCode = 1;
     } else {
-      stdout.writeln('${r.name}: ${storyTime(r.from!)} -> ${storyTime(r.to!)}');
+      final orders = r.applied + r.rejected;
+      stdout.writeln(
+        '${r.name}: ${storyTime(r.from!)} -> ${storyTime(r.to!)}'
+        '${orders == 0 ? '' : ', $orders order${orders == 1 ? '' : 's'}'}'
+        '${r.rejected == 0 ? '' : ', ${r.rejected} rejected'}',
+      );
     }
   }
 }
