@@ -66,6 +66,7 @@ void main() {
       ownerId: neutralSide,
       men: 1000,
       km: 8.0,
+      cover: 1.5, // a hills city: 1.25 × 1.2
     ));
     // It opens fire at once.
     expect(
@@ -86,9 +87,70 @@ void main() {
     expect(barrage.provinceId, 'C');
     expect(barrage.targetArmyId, isNull);
     expect(barrage.lost, 1000 - garrisonOf(state, 'C'));
-    // About 5 guns × 100 × 1/3 a day (8 of 12 km): some 170 men a day.
-    expect(barrage.lost, inInclusiveRange(260, 410));
+    // About 5 guns × 100 × 1/3 a day (8 of 12 km) ÷ 1.5 for the city's
+    // cover: some 110 men a day.
+    expect(barrage.cover, 1.5);
+    expect(barrage.lost, inInclusiveRange(170, 280));
     expect(state.provinces['C']!.ownerId, isNull); // shelling doesn't take it
+  });
+
+  group('cover', () {
+    test("a city's defence bonus: the city, its terrain, its fortress", () {
+      final state = game();
+      expect(coverOf(state, map, 'C'), closeTo(1.5, 1e-9)); // hills
+      final fort = state.copyWith(
+        provinces: {
+          ...state.provinces,
+          'C': state.provinces['C']!.copyWith(buildings: {Building.fortress}),
+        },
+      );
+      expect(coverOf(fort, map, 'C'), closeTo(1.8, 1e-9)); // × 1.2
+      expect(rangeDamageAt(5, 100, 0, cover: 2), closeTo(250, 1e-9));
+    });
+
+    test('a fortress cuts the shelling of its garrison', () {
+      final bare = advance(game(), map, const Duration(days: 2));
+      final fort = game().copyWith(
+        provinces: {
+          ...game().provinces,
+          'C': game().provinces['C']!.copyWith(buildings: {Building.fortress}),
+        },
+      );
+      final shelled = advance(fort, map, const Duration(days: 2));
+      // The same luck: ÷ 1.2 more, give or take the rounding.
+      expect(
+        barrageOf(bare, 'army-1')!.lost / barrageOf(shelled, 'army-1')!.lost,
+        closeTo(1.2, 0.03),
+      );
+    });
+
+    test('armies in a city have its cover; on a road, none', () {
+      final state = game();
+      final east = state.armies.firstWhere((a) => a.ownerId == 'p2');
+      FireTarget eastFrom(GameState s) => targetsFrom(
+        s,
+        map,
+        map.province('E').city,
+        'p1',
+      ).firstWhere((t) => t.armyId == east.id);
+      expect(eastFrom(state).cover, coverOf(state, map, 'E'));
+      final marching = state.copyWith(
+        armies: [
+          for (final a in state.armies)
+            a.id == east.id
+                ? a.startRoad(
+                    map.roads
+                        .firstWhere(
+                          (r) => r.provinceA == 'E' || r.provinceB == 'E',
+                        )
+                        .id,
+                    const [],
+                  )
+                : a,
+        ],
+      );
+      expect(eastFrom(marching).cover, 1);
+    });
   });
 
   test('closer, the guns do more harm', () {
@@ -152,9 +214,10 @@ void main() {
   });
 
   test('weak fire still kills in time: fractions carry over', () {
-    // 1 gun, 11 km from C: 100 × 1/12 = some 8 men a day, 0.35 an hour.
+    // 1 gun, 11 km from C: 100 × 1/12 = some 8 men a day, ÷ 1.5 for
+    // Midvale's cover: 5.6 a day, 0.23 an hour.
     final state = advance(game(guns: 1, km: 4), map, const Duration(days: 3));
-    expect(barrageOf(state, 'army-1')!.lost, inInclusiveRange(18, 32));
+    expect(barrageOf(state, 'army-1')!.lost, inInclusiveRange(12, 22));
     expect(barrageOf(state, 'army-1')!.carry, inInclusiveRange(0, 1));
   });
 

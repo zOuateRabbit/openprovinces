@@ -37,6 +37,12 @@ void main() {
     return advance(state, map, const Duration(hours: 5));
   }
 
+  test('coverNote: how much cover cuts range fire', () {
+    expect(coverNote(1), '');
+    expect(coverNote(1.25), 'cover −20 %');
+    expect(coverNote(1.5, ', '), ', cover −33 %');
+  });
+
   test('formatMen: short counts of men', () {
     expect(formatMen(850), '850');
     expect(formatMen(1000), '1k');

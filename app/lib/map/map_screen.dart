@@ -93,6 +93,7 @@ class _MapScreenState extends State<MapScreen>
       gunners: game.selectedGunners,
       initialKm: bombardKm.value,
       nowKm: game.bombardDistance(target),
+      cover: game.bombardCover(target),
     );
     _askingBombard = false;
     if (!mounted) return;

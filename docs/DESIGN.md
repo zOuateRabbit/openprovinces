@@ -416,6 +416,15 @@ economy (see Open questions).
     fall whatever the frame sizes. The fraction of a man left over each
     hour carries into the next, so weak fire (1 gun at 11 km: some 8 men
     a day) still kills in time.
+  - **Cover**: fire at troops **in a city** (its garrison, and every army
+    standing there, whoever owns it) is divided by the city's defence
+    bonus in battle: city ×1.25 × terrain × fortress. A plains city
+    −20 %, a hills one −33 %, a plains city with a level 1 fortress
+    −33 %, a mountain city with a level 3 fortress −58 %. Troops on a
+    road have none. The move preview, the "Firing at" / "Under fire"
+    lines and the Bombard popup count it ("~4k/day, cover −20 %").
+    Later: armies **dig in** (trenches) when standing still in the field,
+    for some cover there; howitzers get a bonus against cover.
   - It fires only **standing**: not while marching, nor in a battle
     (there its guns fight with its men). It fires at the **nearest**
     target its mode allows (ties: the larger); it keeps that target for
@@ -1053,8 +1062,8 @@ Not decided: ideas to discuss before building them.
   - Maybe a **trench mortar** (Stokes): under 1 km, so no range fire at
     this map's scale; a battle-only weapon.
   First step: field gun + heavy howitzer. **Before** it: defences must
-  matter against range fire (a fortress, later terrain and trenches,
-  cutting the damage), or a howitzer is just a better gun. Cost: `guns`
+  matter against range fire, or a howitzer is just a better gun: cities
+  now give cover (§5b); trenches in the field come next. Cost: `guns`
   becomes a count per type everywhere (armies, cities, factory, battles,
   barrages, upkeep, panels, previews), about 4–5 pieces. Open: does the
   factory choose what it makes, does each type have its own target?

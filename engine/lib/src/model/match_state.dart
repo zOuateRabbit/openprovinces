@@ -588,6 +588,10 @@ class Barrage {
   final DateTime startedAt; // when it began firing at this target
   final DateTime stepStartedAt; // when the current hour began
   final double km; // the distance when the hour was planned
+
+  /// The target's cover when the hour was planned: the fire is divided by
+  /// it (1: none, on a road; a city's defence bonus in it).
+  final double cover;
   final int loss; // men the target loses over the hour
   final int applied; // of those, lost so far
   final int lost; // men the target lost since [startedAt]
@@ -611,6 +615,7 @@ class Barrage {
     required this.startedAt,
     required this.stepStartedAt,
     required this.km,
+    this.cover = 1,
     required this.loss,
     this.applied = 0,
     this.lost = 0,
@@ -643,6 +648,7 @@ class Barrage {
     startedAt: startedAt,
     stepStartedAt: stepStartedAt,
     km: km,
+    cover: cover,
     loss: loss,
     applied: applied,
     lost: lost,

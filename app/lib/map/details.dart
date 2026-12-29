@@ -99,13 +99,19 @@ class DetailLines extends StatelessWidget {
         : "${_playerName(army.ownerId)}'s ${army.name}";
   }
 
-  /// " (~250/day)": the men [b] kills a day at its distance, from its
-  /// army's guns and morale now; "" if that army is gone.
+  /// " (~250/day, cover −33 %)": the men [b] kills a day at its distance
+  /// and through its target's cover, from its army's guns and morale now;
+  /// "" if that army is gone.
   String _rate(Barrage b) {
     final army = state.armies.where((a) => a.id == b.armyId).firstOrNull;
     if (army == null) return '';
-    final perDay = rangeDamageAt(army.guns, army.morale, b.km).round();
-    return ' (~${formatMen(perDay)}/day)';
+    final perDay = rangeDamageAt(
+      army.guns,
+      army.morale,
+      b.km,
+      cover: b.cover,
+    ).round();
+    return ' (~${formatMen(perDay)}/day${coverNote(b.cover, ', ')})';
   }
 
   /// "Firing at: Midvale, 6.0 km, 380 killed (~250/day)", if [a]'s guns
@@ -293,6 +299,13 @@ const buildingNames = {
   Building.market: 'Market',
   Building.factory: 'Factory',
 };
+
+/// "cover −33 %" after [before]: how much a target's [cover] cuts range
+/// fire at it; "" without cover (1).
+String coverNote(double cover, [String before = '']) {
+  final percent = ((1 - 1 / cover) * 100).round();
+  return percent <= 0 ? '' : '${before}cover −$percent %';
+}
 
 /// Men, short: 850, 9.6k, 10k, 11.5k, 120k.
 String formatMen(int men) {

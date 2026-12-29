@@ -5,6 +5,7 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
+import 'buildings.dart';
 import 'guns.dart';
 import 'luck.dart';
 import 'movement.dart';
@@ -30,14 +31,22 @@ double rangeFactor(double km) => km >= gunRangeKm ? 0 : 1 - km / gunRangeKm;
 
 /// Something guns can fire at: an enemy army ([armyId]), or the garrison of
 /// an enemy (or neutral) city ([armyId] null, in [provinceId]'s city), with
-/// its [men] and its distance in [km].
+/// its [men], its distance in [km], and its [cover] (see [coverOf]).
 typedef FireTarget = ({
   String? armyId,
   String provinceId,
   String ownerId,
   int men,
   double km,
+  double cover,
 });
+
+/// What range fire at troops in [provinceId]'s city is divided by: the
+/// city's defence bonus in battle ([cityDefenceBonus]: the city, its
+/// terrain, its fortress), for the garrison and for every army standing
+/// there, whoever owns it. Troops on a road have no cover (1).
+double coverOf(GameState state, GameMap map, String provinceId) =>
+    cityDefenceBonus(state, map, provinceId);
 
 /// [state] with army [armyId]'s fire mode set to [mode]. Only its owner,
 /// [playerId], may. A new mode stops its barrage at once (its losses are
@@ -83,9 +92,16 @@ bool canFire(GameState state, Army army) =>
     battleOf(state, army) == null;
 
 /// The men a day [guns] guns at [morale] kill at [km], on average (luck
-/// aside): [gunWorth] each at 0 km, falling evenly to none at [gunRangeKm].
-double rangeDamageAt(int guns, double morale, double km) =>
-    guns * gunWorth * morale / 100 * rangeFactor(km) * rangeDamagePerDay;
+/// aside): [gunWorth] each at 0 km, falling evenly to none at [gunRangeKm];
+/// divided by the target's [cover].
+double rangeDamageAt(int guns, double morale, double km, {double cover = 1}) =>
+    guns *
+    gunWorth *
+    morale /
+    100 *
+    rangeFactor(km) *
+    rangeDamagePerDay /
+    cover;
 
 /// Everything hostile within [army]'s range, nearest first (ties: the
 /// larger, then by id): other players' armies, and the garrisons of other
@@ -110,6 +126,7 @@ List<FireTarget> targetsFrom(
           ownerId: garrisonSide(p),
           men: troopCount(p.garrison),
           km: from.distanceTo(map.province(id).city),
+          cover: coverOf(state, map, id),
         ),
     for (final a in state.armies)
       if (a.ownerId != ownerId)
@@ -119,6 +136,7 @@ List<FireTarget> targetsFrom(
           ownerId: a.ownerId,
           men: troopCount(a.units),
           km: from.distanceTo(positionOf(a, map)),
+          cover: a.roadId == null ? coverOf(state, map, a.provinceId) : 1.0,
         ),
   ]..removeWhere((t) => t.km >= gunRangeKm);
   return targets..sort((a, b) {
@@ -413,7 +431,8 @@ bool _allowed(GameState state, Army army, FireTarget target) =>
       rangeFactor(target.km) *
       perStep *
       roll *
-      shells;
+      shells /
+      target.cover;
   // Fired at the same target as before: its barrage goes on, with the
   // fraction of a man left over from its last hour.
   final same =
@@ -437,6 +456,7 @@ bool _allowed(GameState state, Army army, FireTarget target) =>
       startedAt: same ? previous.startedAt : t,
       stepStartedAt: t,
       km: target.km,
+      cover: target.cover,
       loss: loss,
       lost: same ? previous.lost : 0,
       carry: total - loss,

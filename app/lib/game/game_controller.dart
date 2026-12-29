@@ -397,6 +397,16 @@ class GameController extends ChangeNotifier {
     return best;
   }
 
+  /// [target]'s cover now (see coverOf): a garrison, or an army standing
+  /// in a city, has the city's; an army on a road has none (1).
+  double bombardCover(BombardTarget target) {
+    final armyId = target.armyId;
+    if (armyId == null) return coverOf(_state, map, target.provinceId);
+    final army = _state.armies.where((a) => a.id == armyId).firstOrNull;
+    if (army == null || army.roadId != null) return 1;
+    return coverOf(_state, map, army.provinceId);
+  }
+
   /// Every selected army of ours with guns sent to bombard
   /// [pendingBombard] from [km] away (see orderBombard).
   void bombardSelected(double km) {

@@ -11,7 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import '../game/game_controller.dart';
 import 'army_drag.dart';
 import 'army_labels.dart';
-import 'details.dart' show destinationName, formatDuration, formatMen;
+import 'details.dart'
+    show coverNote, destinationName, formatDuration, formatMen;
 import 'fire_floats.dart';
 import 'hover_card.dart';
 import 'map_layout.dart';
@@ -437,11 +438,12 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
         : "${playerName(game.state, target.ownerId)}'s army";
     final perDay = gunners.fold(
       0.0,
-      (sum, a) => sum + rangeDamageAt(a.guns, a.morale, target.km),
+      (sum, a) =>
+          sum + rangeDamageAt(a.guns, a.morale, target.km, cover: target.cover),
     );
     return 'Guns: $who ${formatMen(target.men)} '
         'at ${target.km.toStringAsFixed(1)} km, ~${formatMen(perDay.round())}/day'
-        '${first ? '' : ' if fired on'}';
+        '${first ? '' : ' if fired on'}${coverNote(target.cover, ', ')}';
   }
 
   @override
