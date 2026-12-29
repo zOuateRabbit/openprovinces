@@ -1064,8 +1064,18 @@ Not decided: ideas to discuss before building them.
   **saving** the game writes the whole state as **JSON**: one file per
   match, enough while the game runs on one machine. A **SQL database**
   (e.g. Postgres) comes only later, with a multiplayer **server**, to
-  keep matches and query them; where it is hosted is still open. Next:
-  saving. Open: whether old rows are thinned out in long matches.
+  keep matches and query them; where it is hosted is still open. Open:
+  whether old rows are thinned out in long matches.
+  **Saving** (engine built, app next): `gameStateToJson` /
+  `gameStateFromJson` (`model/save.dart`), hand-written, the whole state
+  with a format number (`saveFormatVersion`, 1; a newer one is refused).
+  Times in ISO 8601 UTC, durations in microseconds, enums by name;
+  doubles read back exactly, so a loaded match goes on just as the saved
+  one would (tested). The app (next): files in a **saves folder**
+  (Documents/OpenProvinces/saves), a **Save** button (Ctrl+S) and an
+  **autosave** slot overwritten at every story midnight, and a **Load**
+  button in the app bar listing the saves (newest first) to replace the
+  running game.
 - **Gun types** (later, once defences matter): today every gun is a
   field gun (12 km range). WWI artillery came in families, each with its
   own job:

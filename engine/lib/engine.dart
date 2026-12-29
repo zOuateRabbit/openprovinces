@@ -11,6 +11,7 @@ export 'src/model/game_map.dart';
 export 'src/model/game_state.dart';
 export 'src/model/match_settings.dart';
 export 'src/model/match_state.dart';
+export 'src/model/save.dart';
 export 'src/rules/advance.dart';
 export 'src/rules/armies.dart';
 export 'src/rules/battle.dart';
