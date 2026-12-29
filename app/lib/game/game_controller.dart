@@ -150,6 +150,15 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Gives [orders] as our player, in turn: the one way our orders reach
+  /// the game (online, they will go to the server instead). Throws, like
+  /// [Order.apply], if one isn't allowed.
+  void _give(List<Order> orders) {
+    for (final order in orders) {
+      _state = order.apply(_state, map, playerId);
+    }
+  }
+
   /// Raises an army of [men] from the selected province's garrison, and
   /// selects it.
   void raiseArmyFromSelected(int men) {
@@ -158,7 +167,7 @@ class GameController extends ChangeNotifier {
     final newId = 'army-${_state.nextArmyNumber}'; // the id it will get
     _choosingMove = false;
     _addingStop = false;
-    _state = raiseArmy(_state, playerId, province.id, men);
+    _give([RaiseArmyOrder(province.id, men)]);
     _selectedArmyId = newId;
     _selectedProvinceId = null;
     _selectedBattleId = null;
@@ -170,7 +179,7 @@ class GameController extends ChangeNotifier {
   void reinforceSelected(int men) {
     final army = selectedArmy;
     if (army == null) return;
-    _state = reinforce(_state, playerId, army.id, men);
+    _give([ReinforceOrder(army.id, men)]);
     notifyListeners();
   }
 
@@ -179,7 +188,7 @@ class GameController extends ChangeNotifier {
   void leaveGarrisonFromSelected(int men) {
     final army = selectedArmy;
     if (army == null) return;
-    _state = leaveGarrison(_state, playerId, army.id, men);
+    _give([LeaveGarrisonOrder(army.id, men)]);
     notifyListeners();
   }
 
@@ -190,7 +199,7 @@ class GameController extends ChangeNotifier {
     final province = selectedProvince;
     if (province == null) return;
     if (buildProblem(_state, playerId, province.id, building) != null) return;
-    _state = orderBuild(_state, playerId, province.id, building);
+    _give([BuildOrder(province.id, building)]);
     notifyListeners();
   }
 
@@ -198,7 +207,7 @@ class GameController extends ChangeNotifier {
   void cancelQueuedInSelected(int index) {
     final province = selectedProvince;
     if (province == null) return;
-    _state = cancelQueued(_state, playerId, province.id, index);
+    _give([CancelBuildOrder(province.id, index)]);
     notifyListeners();
   }
 
@@ -208,7 +217,7 @@ class GameController extends ChangeNotifier {
     final province = selectedProvince;
     if (province == null) return;
     if (_state.provinces[province.id]!.ownerId != playerId) return;
-    _state = setGunTarget(_state, playerId, province.id, guns);
+    _give([CityGunTargetOrder(province.id, guns)]);
     notifyListeners();
   }
 
@@ -216,7 +225,7 @@ class GameController extends ChangeNotifier {
   void takeGunsIntoSelected(int guns) {
     final army = selectedArmy;
     if (army == null) return;
-    _state = takeGuns(_state, playerId, army.id, guns);
+    _give([TakeGunsOrder(army.id, guns)]);
     notifyListeners();
   }
 
@@ -224,7 +233,7 @@ class GameController extends ChangeNotifier {
   void leaveGunsFromSelected(int guns) {
     final army = selectedArmy;
     if (army == null) return;
-    _state = leaveGuns(_state, playerId, army.id, guns);
+    _give([LeaveGunsOrder(army.id, guns)]);
     notifyListeners();
   }
 
@@ -234,7 +243,7 @@ class GameController extends ChangeNotifier {
     final province = selectedProvince;
     if (province == null) return;
     if (rushProblem(_state, playerId, province.id, rush) != null) return;
-    _state = orderRush(_state, playerId, province.id, rush);
+    _give([RushOrder(province.id, rush)]);
     notifyListeners();
   }
 
@@ -242,7 +251,7 @@ class GameController extends ChangeNotifier {
   void setSelectedRecruitmentPaused(bool paused) {
     final province = selectedProvince;
     if (province == null) return;
-    _state = setRecruitmentPaused(_state, playerId, province.id, paused);
+    _give([PauseRecruitmentOrder(province.id, paused)]);
     notifyListeners();
   }
 
@@ -251,7 +260,7 @@ class GameController extends ChangeNotifier {
   void setSelectedTroopTarget(int? men) {
     final army = selectedArmy;
     if (army == null || army.ownerId != playerId) return;
-    _state = setTroopTarget(_state, playerId, army.id, men);
+    _give([TroopTargetOrder(army.id, men)]);
     notifyListeners();
   }
 
@@ -260,7 +269,7 @@ class GameController extends ChangeNotifier {
   void setSelectedArmyGunTarget(int? guns) {
     final army = selectedArmy;
     if (army == null || army.ownerId != playerId) return;
-    _state = setArmyGunTarget(_state, playerId, army.id, guns);
+    _give([ArmyGunTargetOrder(army.id, guns)]);
     notifyListeners();
   }
 
@@ -268,7 +277,7 @@ class GameController extends ChangeNotifier {
   void stopSelected() {
     final army = selectedArmy;
     if (army == null || army.ownerId != playerId) return;
-    _state = orderStop(_state, playerId, army.id);
+    _give([StopOrder(army.id)]);
     notifyListeners();
   }
 
@@ -292,9 +301,7 @@ class GameController extends ChangeNotifier {
     final armies = _ourSelectedArmies;
     if (armies.isEmpty) return;
     final on = !selectedForced;
-    for (final a in armies) {
-      _state = setForcedMarch(_state, playerId, a.id, on);
-    }
+    _give([for (final a in armies) ForcedMarchOrder(a.id, on)]);
     notifyListeners();
   }
 
@@ -313,9 +320,7 @@ class GameController extends ChangeNotifier {
   void setSelectedFireMode(FireMode mode) {
     final armies = _ourSelectedArmies;
     if (armies.isEmpty) return;
-    for (final a in armies) {
-      _state = setFireMode(_state, playerId, a.id, mode);
-    }
+    _give([for (final a in armies) FireModeOrder(a.id, mode)]);
     notifyListeners();
   }
 
@@ -418,9 +423,7 @@ class GameController extends ChangeNotifier {
     final target = _pendingBombard;
     _pendingBombard = null;
     if (target != null && bombardSpot(_state, map, target) != null) {
-      for (final a in selectedGunners) {
-        _state = orderBombard(_state, map, playerId, a.id, target, km);
-      }
+      _give([for (final a in selectedGunners) BombardOrder(a.id, target, km)]);
     }
     notifyListeners();
   }
@@ -474,15 +477,15 @@ class GameController extends ChangeNotifier {
         ? selectedGroup
         : const <Army>[];
     if (army == null && ours.isNotEmpty && (adding || choosingMove)) {
-      final next = _ordered(
+      final orders = _moveOrders(
         ours,
         province: province,
         road: road,
         km: km,
         addStop: adding,
       );
-      if (next != null) {
-        _state = next;
+      if (orders != null) {
+        _give(orders);
         _choosingMove = false; // done; an Add stop mode goes on
         notifyListeners();
         return;
@@ -526,14 +529,19 @@ class GameController extends ChangeNotifier {
     double? km,
     bool addStop = false,
   }) {
-    final next = _ordered(
+    final orders = _moveOrders(
       armies,
       province: province,
       road: road,
       km: km,
       addStop: addStop || addingStop,
     );
-    if (next == null) return const [];
+    if (orders == null) return const [];
+    // Applied to a copy only: a preview, not given
+    var next = _state;
+    for (final order in orders) {
+      next = order.apply(next, map, playerId);
+    }
     final ids = {for (final a in armies) a.id};
     return [
       for (final a in next.armies)
@@ -554,15 +562,15 @@ class GameController extends ChangeNotifier {
     double? km,
     bool addStop = false,
   }) {
-    final next = _ordered(
+    final orders = _moveOrders(
       armies,
       province: province,
       road: road,
       km: km,
       addStop: addStop || addingStop,
     );
-    if (next == null) return;
-    _state = next;
+    if (orders == null) return;
+    _give(orders);
     _selectedArmyId = armies.length == 1 ? armies.single.id : null;
     _selectedGroupIds = armies.length == 1
         ? const []
@@ -573,10 +581,10 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The state after sending each of [armies] to [province] or to [road]
-  /// at [km] (with [addStop]: adding it as a stop at the end of each one's
+  /// The orders sending each of [armies] to [province] or to [road] at
+  /// [km] (with [addStop]: adding it as a stop at the end of each one's
   /// route); null if there is no such order.
-  GameState? _ordered(
+  List<Order>? _moveOrders(
     List<Army> armies, {
     MapProvince? province,
     Road? road,
@@ -588,15 +596,14 @@ class GameController extends ChangeNotifier {
     final stop = province != null
         ? Waypoint.city(province.id)
         : Waypoint.onRoad(road!.id, km!);
-    var next = _state;
-    for (final a in armies) {
-      next = addStop
-          ? orderAddStop(next, map, playerId, a.id, stop)
-          : province != null
-          ? orderMove(next, map, playerId, a.id, province.id)
-          : orderMoveTo(next, map, playerId, a.id, road!.id, km!);
-    }
-    return next;
+    return [
+      for (final a in armies)
+        addStop
+            ? AddStopOrder(a.id, stop)
+            : province != null
+            ? MarchOrder(a.id, province.id)
+            : MarchToOrder(a.id, road!.id, km!),
+    ];
   }
 
   /// Speeds on offer. 1× = 1 story day per real hour; 1000× is for

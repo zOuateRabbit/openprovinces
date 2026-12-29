@@ -904,8 +904,10 @@ Orders:
     function, which throws saying why when it isn't allowed; `toJson` /
     `Order.fromJson` (`{"kind": "march", ...}`, a FormatException for a
     bad one). Who gives it isn't in the order: the app's player, or the
-    orders table's row. Planned next: the app gives its orders through
-    it too (one path, local and online); an `orders` table (match,
+    orders table's row. The app gives every order through it, by one
+    gateway (`GameController._give`; a move preview applies the orders
+    to a copy without giving them), so online only that gateway changes.
+    Planned next: an `orders` table (match,
     player, the order, when it arrived, pending/applied/rejected and
     why); the tick stops time at each order's story moment (its arrival,
     from the last tick and the speed), applies it, then goes on; a
