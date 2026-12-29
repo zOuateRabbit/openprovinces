@@ -123,6 +123,35 @@ GameState _withProvince(GameState state, String id, ProvinceState province) =>
 /// garrison's) strength is (men + guns × this) × morale. (placeholder)
 const gunWorth = 100;
 
+/// Materials a gun uses in shells per story day of firing, in a battle or
+/// a barrage. (placeholder)
+const shellsPerDay = 100.0;
+
+/// [state] with [playerId] paying the shells [guns] guns fire over
+/// [duration], from their materials, and the share of them paid: 1, or
+/// less when the stock ran short (it pays what it has). The guns fire at
+/// that share. A neutral side (no player) has no stock: its guns fire free.
+(GameState, double) payShells(
+  GameState state,
+  String playerId,
+  int guns,
+  Duration duration,
+) {
+  final days = duration.inMicroseconds / Duration.microsecondsPerDay;
+  final needed = guns * shellsPerDay * days;
+  if (needed <= 0) return (state, 1.0);
+  if (!state.players.any((p) => p.id == playerId)) return (state, 1.0);
+  final stock = state.stockOf(playerId, Resource.materials);
+  final paid = math.min(stock, needed);
+  final next = state.copyWith(
+    stocks: {
+      ...state.stocks,
+      playerId: {...?state.stocks[playerId], Resource.materials: stock - paid},
+    },
+  );
+  return (next, paid / needed);
+}
+
 /// How fast guns march, in km per story day on a normal road: an army with
 /// guns marches at this pace (slower than infantry). (placeholder)
 const gunSpeedKmPerDay = 15.0;

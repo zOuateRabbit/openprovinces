@@ -235,9 +235,15 @@ economy (see Open questions).
   - Every gun costs **20 money a day**, in an army or kept in a city, from
     what's left after the buildings; if the money runs short, nothing more
     happens for now.
-  - Next: **shells**, 100 materials a day for each gun firing (in battles
-    and barrages); short of materials, guns fire at the share the stock
-    pays. Then the app shows the upkeep and warns when buildings stop.
+  - **Shells**: every gun firing uses **100 materials a day**, paid hour
+    by hour when the hour is planned: in a battle every gun of a side
+    (armies and the city's own), in a barrage the firing army's. Short of
+    materials, the side pays what it has and its guns count (battle) or
+    kill (barrage) at that share; with none, it fights with men only.
+    Paid in planning order; neutral guns fire free. 50 guns firing all day
+    cost 5k materials.
+  - Next: the app shows the upkeep and warns when buildings stop or
+    shells run short.
 - A province's daily amounts come from its **terrain's mix × its base**
   (the same base as recruitment), with the **same modifiers as
   recruitment**: × morale / 100, × 0.25 while an enemy army stands in the

@@ -194,11 +194,22 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
   final perStep =
       damagePerDay * battleStep.inMicroseconds / Duration.microsecondsPerDay;
   final hit = <String, int>{};
+  var next = state; // with each side's shells for the hour paid
   for (final side in sides) {
-    // Guns fight like [gunWorth] men each.
-    final strength = troops
-        .where((t) => t.ownerId == side)
-        .fold(0.0, (s, t) => s + (t.men + t.guns * gunWorth) * t.morale / 100);
+    final own = troops.where((t) => t.ownerId == side);
+    // Guns fight like [gunWorth] men each, at the share of their shells
+    // the side's stock pays for the hour.
+    final (paid, shells) = payShells(
+      next,
+      side,
+      own.fold(0, (n, t) => n + t.guns),
+      battleStep,
+    );
+    next = paid;
+    final strength = own.fold(
+      0.0,
+      (s, t) => s + (t.men + t.guns * gunWorth * shells) * t.morale / 100,
+    );
     // The defender: the city's owner, or on a road the nearer province's.
     final bonus = side != owner
         ? 1.0
@@ -241,7 +252,7 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
     }
   }
   return _withBattle(
-    state,
+    next,
     battle.copyWith(
       plan: plan,
       stepStartedAt: t,

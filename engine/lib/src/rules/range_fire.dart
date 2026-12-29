@@ -337,7 +337,8 @@ GameState _fireArmy(GameState state, GameMap map, String armyId) {
       // target from now.
       if (valid) t = fired.stepEndsAt;
     }
-    final planned = _plan(next, map, army, barrageOf(next, armyId), t);
+    final Barrage? planned;
+    (next, planned) = _plan(next, map, army, barrageOf(next, armyId), t);
     next = _withBarrage(next, armyId, planned, t);
     if (planned == null || t == now) return next;
   }
@@ -382,20 +383,22 @@ bool _allowed(GameState state, Army army, FireTarget target) =>
 /// [army]'s next hour of fire from story time [t]: at what it was ordered
 /// to bombard if that is within range, else at the nearest target its mode
 /// allows (null: none, or it can't fire). Fired at the same target as
-/// [previous], it carries on that barrage.
-Barrage? _plan(
+/// [previous], it carries on that barrage. Its owner pays the hour's
+/// shells (in the state returned); short of them, it kills that share.
+(GameState, Barrage?) _plan(
   GameState state,
   GameMap map,
   Army army,
   Barrage? previous,
   DateTime t,
 ) {
-  if (!canFire(state, army)) return null;
+  if (!canFire(state, army)) return (state, null);
   final inRange = targetsInRange(state, map, army);
   final target =
       inRange.where((x) => _isBombarded(army, x)).firstOrNull ??
       inRange.where((x) => _allowed(state, army, x)).firstOrNull;
-  if (target == null) return null;
+  if (target == null) return (state, null);
+  final (paid, shells) = payShells(state, army.ownerId, army.guns, fireStep);
   final perStep =
       rangeDamagePerDay * fireStep.inMicroseconds / Duration.microsecondsPerDay;
   final roll = luck(
@@ -409,7 +412,8 @@ Barrage? _plan(
       100 *
       rangeFactor(target.km) *
       perStep *
-      roll;
+      roll *
+      shells;
   // Fired at the same target as before: its barrage goes on, with the
   // fraction of a man left over from its last hour.
   final same =
@@ -418,22 +422,25 @@ Barrage? _plan(
       (target.armyId != null || previous.provinceId == target.provinceId);
   final total = exact + (same ? previous.carry : 0);
   final loss = total.floor();
-  return Barrage(
-    armyId: army.id,
-    ownerId: army.ownerId,
-    armyName: army.name,
-    targetArmyId: target.armyId,
-    targetArmyName: same
-        ? previous.targetArmyName
-        : state.armies.where((a) => a.id == target.armyId).firstOrNull?.name,
-    provinceId: target.provinceId,
-    targetOwnerId: target.ownerId,
-    startedAt: same ? previous.startedAt : t,
-    stepStartedAt: t,
-    km: target.km,
-    loss: loss,
-    lost: same ? previous.lost : 0,
-    carry: total - loss,
+  return (
+    paid,
+    Barrage(
+      armyId: army.id,
+      ownerId: army.ownerId,
+      armyName: army.name,
+      targetArmyId: target.armyId,
+      targetArmyName: same
+          ? previous.targetArmyName
+          : state.armies.where((a) => a.id == target.armyId).firstOrNull?.name,
+      provinceId: target.provinceId,
+      targetOwnerId: target.ownerId,
+      startedAt: same ? previous.startedAt : t,
+      stepStartedAt: t,
+      km: target.km,
+      loss: loss,
+      lost: same ? previous.lost : 0,
+      carry: total - loss,
+    ),
   );
 }
 
