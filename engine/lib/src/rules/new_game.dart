@@ -68,6 +68,7 @@ GameState newGame({
           provinceId: p.capitalId,
           targetMen: startingInfantry,
           guns: startingGuns,
+          targetGuns: startingGuns,
         ),
     ],
   );

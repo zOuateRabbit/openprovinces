@@ -7,7 +7,8 @@ import 'battle.dart';
 /// [state] with a new army of [men] raised from the garrison of
 /// [provinceId], one of [playerId]'s provinces. It stands in that city and
 /// is named after the player's armies: "1st Army", "2nd Army"... Its troop
-/// target is its size: it refills to [men].
+/// target is its size: it refills to [men]; its gun target is 0, the guns
+/// it has.
 GameState raiseArmy(
   GameState state,
   String playerId,
@@ -23,6 +24,7 @@ GameState raiseArmy(
     units: {'infantry': men}, // MVP: infantry only
     provinceId: provinceId,
     targetMen: men,
+    targetGuns: 0,
   );
   return state.copyWith(
     provinces: {...state.provinces, provinceId: _withGarrison(province, -men)},
@@ -100,31 +102,78 @@ GameState setTroopTarget(
   );
 }
 
+/// [state] with army [armyId]'s gun target set to [guns] (null: it neither
+/// takes nor leaves guns). Only the army's owner, [playerId], may set it.
+GameState setArmyGunTarget(
+  GameState state,
+  String playerId,
+  String armyId,
+  int? guns,
+) {
+  final army = state.armies.firstWhere(
+    (a) => a.id == armyId,
+    orElse: () => throw ArgumentError('No army $armyId'),
+  );
+  if (army.ownerId != playerId) {
+    throw StateError('Army $armyId does not belong to $playerId');
+  }
+  if (guns != null && guns < 0) {
+    throw ArgumentError('A gun target of $guns');
+  }
+  return state.copyWith(
+    armies: [
+      for (final a in state.armies) a.id == armyId ? a.withGunTarget(guns) : a,
+    ],
+  );
+}
+
 /// [state] with army [armyId] refilled in [provinceId]'s city, which it
 /// stands in or passes through: if the city is its owner's and no battle
 /// is fought there, it takes men from the garrison, up to its troop target
-/// (all the garrison has, if that is less).
+/// (all the garrison has, if that is less); and it takes the city's guns
+/// up to its gun target, or leaves those above it there.
 GameState refillArmy(GameState state, String armyId, String provinceId) {
   final army = state.armies.where((a) => a.id == armyId).firstOrNull;
-  final target = army?.targetMen;
   final province = state.provinces[provinceId];
-  if (army == null || target == null || province == null) return state;
+  if (army == null || province == null) return state;
   if (province.ownerId != army.ownerId) return state;
   if (battleIn(state, provinceId) != null) return state;
-  final short = target - troopCount(army.units);
-  final men = min(short, province.garrison['infantry'] ?? 0);
-  if (men <= 0) return state;
+  final target = army.targetMen;
+  final men = target == null
+      ? 0
+      : max(
+          0,
+          min(
+            target - troopCount(army.units),
+            province.garrison['infantry'] ?? 0,
+          ),
+        );
+  // Guns: up to its target from the city's (positive), or back (negative).
+  final gunTarget = army.targetGuns;
+  final guns = gunTarget == null
+      ? 0
+      : gunTarget > army.guns
+      ? min(gunTarget - army.guns, province.guns)
+      : gunTarget - army.guns;
+  if (men == 0 && guns == 0) return state;
   return state.copyWith(
     armies: [
-      for (final a in state.armies) a.id == armyId ? _withUnits(a, men) : a,
+      for (final a in state.armies)
+        a.id == armyId ? _withUnits(a, men).copyWith(guns: a.guns + guns) : a,
     ],
-    provinces: {...state.provinces, provinceId: _withGarrison(province, -men)},
+    provinces: {
+      ...state.provinces,
+      provinceId: _withGarrison(
+        province,
+        -men,
+      ).copyWith(guns: province.guns - guns),
+    },
   );
 }
 
 /// [state] with every army that stands in a city refilled there (see
 /// [refillArmy]), in list order: two armies in one city share its
-/// garrison, the first served first.
+/// garrison and guns, the first served first.
 GameState refillArmies(GameState state) {
   var next = state;
   for (final a in state.armies) {

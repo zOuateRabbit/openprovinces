@@ -144,7 +144,8 @@ const gunSpeedKmPerDay = 15.0;
 }
 
 /// [state] with [guns] of the city's guns taken into army [armyId], which
-/// stands in one of [playerId]'s cities, not fighting.
+/// stands in one of [playerId]'s cities, not fighting. Its gun target (if
+/// it has one) becomes its new number of guns, or it would leave them.
 GameState takeGuns(GameState state, String playerId, String armyId, int guns) {
   final (army, province) = _armyInOwnCity(state, playerId, armyId);
   _checkGuns(guns, province.guns, 'the city');
@@ -152,7 +153,8 @@ GameState takeGuns(GameState state, String playerId, String armyId, int guns) {
 }
 
 /// [state] with [guns] of army [armyId]'s guns left in the city it stands
-/// in, one of [playerId]'s.
+/// in, one of [playerId]'s. Its gun target (if it has one) becomes its new
+/// number of guns, or it would take them back.
 GameState leaveGuns(GameState state, String playerId, String armyId, int guns) {
   final (army, province) = _armyInOwnCity(state, playerId, armyId);
   _checkGuns(guns, army.guns, 'the army');
@@ -160,7 +162,7 @@ GameState leaveGuns(GameState state, String playerId, String armyId, int guns) {
 }
 
 /// [state] with [guns] guns moved from [province]'s city into [army] (out
-/// of it if negative).
+/// of it if negative), its gun target (if any) following.
 GameState _moveGuns(
   GameState state,
   Army army,
@@ -169,7 +171,11 @@ GameState _moveGuns(
 ) => state.copyWith(
   armies: [
     for (final a in state.armies)
-      a.id == army.id ? a.copyWith(guns: a.guns + guns) : a,
+      a.id == army.id
+          ? a
+                .copyWith(guns: a.guns + guns)
+                .withGunTarget(a.targetGuns == null ? null : a.guns + guns)
+          : a,
   ],
   provinces: {
     ...state.provinces,

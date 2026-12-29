@@ -174,6 +174,7 @@ GameState _rebelIn(
           provinceId: provinceId,
           morale: fledMorale,
           targetMen: men,
+          targetGuns: 0, // it flees without guns
         );
   final path = fled == null ? null : retreatPath(next, map, fled);
   fled = path == null ? null : fled!.startRoad(path.first, path.sublist(1));

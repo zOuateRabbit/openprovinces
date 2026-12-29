@@ -322,6 +322,11 @@ class Army {
   /// The fraction of a gun it has lost in battles, not yet a whole gun.
   final double gunWear;
 
+  /// The guns it keeps in its owner's cities, when it stands in or passes
+  /// through one: it takes the city's guns up to this, and leaves any above
+  /// it there. Null: it neither takes nor leaves any.
+  final int? targetGuns;
+
   /// When its guns fire at enemies within range (see range_fire.dart).
   final FireMode fireMode;
 
@@ -348,6 +353,7 @@ class Army {
     this.forcedMarch = false,
     this.guns = 0,
     this.gunWear = 0,
+    this.targetGuns,
     this.fireMode = FireMode.returnFire,
     this.bombard,
   }) : units = Map.unmodifiable(units),
@@ -388,6 +394,7 @@ class Army {
     forcedMarch: forcedMarch ?? this.forcedMarch,
     guns: guns ?? this.guns,
     gunWear: gunWear ?? this.gunWear,
+    targetGuns: targetGuns,
     fireMode: fireMode ?? this.fireMode,
     bombard: bombard,
   );
@@ -411,6 +418,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
   );
@@ -433,6 +441,31 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    targetGuns: targetGuns,
+    fireMode: fireMode,
+    bombard: bombard,
+  );
+
+  /// This army with a gun target of [guns] (null: it neither takes nor
+  /// leaves guns).
+  Army withGunTarget(int? guns) => Army(
+    id: id,
+    name: name,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+    roadId: roadId,
+    progress: progress,
+    path: path,
+    moving: moving,
+    stopKm: stopKm,
+    waypoints: waypoints,
+    targetMen: targetMen,
+    forcedMarch: forcedMarch,
+    guns: this.guns,
+    gunWear: gunWear,
+    targetGuns: guns,
     fireMode: fireMode,
     bombard: bombard,
   );
@@ -455,6 +488,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: target,
   );
@@ -475,6 +509,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
   );
@@ -497,6 +532,7 @@ class Army {
     forcedMarch: forcedMarch,
     guns: guns,
     gunWear: gunWear,
+    targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
   );

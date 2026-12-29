@@ -334,9 +334,15 @@ economy (see Open questions).
   city: − n +" (set at once), what a gun costs and takes, the gun being
   made (progress bar) or "Waiting for money". The details read "Guns: 4
   of 10" and "Making a gun, ready in 2h". Bots don't build factories yet.
-- *Next*: armies get a gun target too, taking a city's guns up to it and
-  leaving any above it in their owner's cities (the factory refills the
-  city to its target).
+- **Armies have a gun target** too (`Army.targetGuns`): standing in or
+  passing through one of their owner's cities (no battle there), they
+  take its guns up to it (what the city has, if fewer) and leave any
+  above it there, with their troop refill; several armies in a city are
+  served in list order. The factory then refills the city to its own
+  target (no reserve: armies may take every gun). It starts at the guns
+  the army has (a new or fled army: 0), and taking or leaving guns by
+  hand moves it to the new number; null: the army neither takes nor
+  leaves guns. Set in the army panel (app: next).
 - **Guns in armies** (step 2, built): an army standing in one of its
   owner's cities **takes** guns from it, or **leaves** them there (side
   panel pickers); a disbanded army leaves its guns in the city. They are

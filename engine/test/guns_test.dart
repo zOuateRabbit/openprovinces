@@ -148,6 +148,72 @@ void main() {
       expect(() => takeGuns(state, 'p2', 'army-1', 1), throwsStateError);
     });
 
+    test('its gun target follows guns moved by hand', () {
+      expect(army1(game()).targetGuns, 0); // the guns it starts with
+      var state = takeGuns(gunsInA(game(), 5), 'p1', 'army-1', 3);
+      expect(army1(state).targetGuns, 3);
+      state = leaveGuns(state, 'p1', 'army-1', 1);
+      expect(army1(state).targetGuns, 2);
+      // No target: it stays none.
+      state = setArmyGunTarget(state, 'p1', 'army-1', null);
+      state = takeGuns(state, 'p1', 'army-1', 1);
+      expect(army1(state).targetGuns, isNull);
+    });
+
+    test('standing in its city: takes guns up to its target, leaves extra', () {
+      var state = setArmyGunTarget(gunsInA(game(), 10), 'p1', 'army-1', 4);
+      state = advance(state, map, const Duration(minutes: 1));
+      expect(army1(state).guns, 4);
+      expect(state.provinces['A']!.guns, 6);
+      // Lowered: it leaves the ones above it.
+      state = setArmyGunTarget(state, 'p1', 'army-1', 1);
+      state = advance(state, map, const Duration(minutes: 1));
+      expect(army1(state).guns, 1);
+      expect(state.provinces['A']!.guns, 9);
+      // More than the city has: it takes what there is.
+      state = setArmyGunTarget(state, 'p1', 'army-1', 50);
+      state = advance(state, map, const Duration(minutes: 1));
+      expect(army1(state).guns, 10);
+      expect(state.provinces['A']!.guns, 0);
+    });
+
+    test('passing through one of its cities, it resupplies there', () {
+      var state = game().copyWith(
+        provinces: {
+          ...game().provinces,
+          'B': game().provinces['B']!.copyWith(guns: 4),
+        },
+      );
+      state = setArmyGunTarget(state, 'p1', 'army-1', 4);
+      state = orderMove(state, map, 'p1', 'army-1', 'B');
+      state = orderAddStop(
+        state,
+        map,
+        'p1',
+        'army-1',
+        const Waypoint.city('E'),
+      );
+      // Through Northwood (21.2 km, 0.85 days), on toward Eastholm.
+      state = advance(state, map, const Duration(days: 1));
+      expect(army1(state).roadId, 'r6');
+      expect(army1(state).guns, 4);
+      expect(state.provinces['B']!.guns, 0);
+    });
+
+    test('no target, no change; only its owner sets it, 0 or more', () {
+      var state = setArmyGunTarget(gunsInA(game(), 10), 'p1', 'army-1', null);
+      state = advance(state, map, const Duration(minutes: 1));
+      expect(army1(state).guns, 0);
+      expect(
+        () => setArmyGunTarget(state, 'p2', 'army-1', 1),
+        throwsStateError,
+      );
+      expect(
+        () => setArmyGunTarget(state, 'p1', 'army-1', -1),
+        throwsArgumentError,
+      );
+    });
+
     test('disbanding an army leaves its guns in the city', () {
       final state = takeGuns(gunsInA(game(), 5), 'p1', 'army-1', 3);
       final men = troopCount(army1(state).units);
