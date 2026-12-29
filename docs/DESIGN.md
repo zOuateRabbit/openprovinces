@@ -890,7 +890,9 @@ Orders:
   program loads each match every minute, runs the same engine, writes the
   changes back; Supabase Realtime pushes them to players. Orders go to
   Supabase and are checked by the server program.
-  - **Steps**: 1. the tick, on files (built); 2. the Supabase tables;
+  - **Steps**: 1. the tick, on files (built); 2. the Supabase tables
+    and the tick on them (built, running on the VPS since 2026-12-29: a
+    save imported there advances 24 story minutes a real minute);
     3. orders; 4. the app online (a backend interface, each player's
     view, Realtime); 5. accounts and matches.
   - **The tick** (step 1, built): `server/bin/tick.dart <matches folder>
@@ -921,7 +923,9 @@ Orders:
     `openprovinces_server` role, which reads and writes only that schema
     (direct Postgres, the `postgres` Dart package, so a tick can lock a
     match's row). Row-level security is on, open to the server only.
-  - **The server on the database** (built, not yet run on the VPS):
+  - **The server on the database** (built, running on the VPS: the
+    infra repo builds its image from a pinned commit, applies the
+    migrations and runs one tick a minute with a systemd timer):
     `tick --db` ticks every `running` match of `openprovinces.matches`,
     each in its own transaction with its row locked (`for update skip
     locked`: a match another tick still holds is skipped and catches up
@@ -931,7 +935,7 @@ Orders:
     (never in git). `server/Dockerfile` (built from the repo's root)
     makes a small image of both commands, compiled, with the maps; its
     default command is one tick.
-  - **Tables** (built in SQL): the same JSON as a local save, one row
+  - **Tables** (built, in use): the same JSON as a local save, one row
     per match.
     - `matches`: `id`, `state` (`jsonb`, the whole `gameStateToJson`),
       `format_version` (its `saveFormatVersion`), `map_id`, `status`
