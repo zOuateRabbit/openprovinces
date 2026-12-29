@@ -875,11 +875,36 @@ Orders:
   (every frame, real time × speed) or the server job (every minute). The
   night pause is handled there too: during it, no story time is passed.
 - **Local backend**: the state lives in memory; the app saves it to a file
-  (JSON) on pause, on quit and every few minutes. Bots run in the app.
+  (JSON): Save, and an autosave at every story midnight (§12, Storage). Bots
+  run in the app.
 - **Online backend**: the state lives in Supabase Postgres. A Dart server
   program loads each match every minute, runs the same engine, writes the
   changes back; Supabase Realtime pushes them to players. Orders go to
   Supabase and are checked by the server program.
+  - **Tables** (plan): the same JSON as a local save, one row per match.
+    - `matches`: `id`, `state` (`jsonb`, the whole `gameStateToJson`),
+      `format_version` (its `saveFormatVersion`), `map_id`, `status`
+      (waiting for players, running, finished), `story_time`,
+      `updated_at`. All columns but `state` copy what's in the JSON, so
+      matches can be listed and sorted without reading it.
+    - `match_players`: `match_id`, the Supabase user id, the nation they
+      play. Gives "my matches", and row-level security refuses anyone
+      who isn't in a match.
+    - `orders` (later, optional): `match_id`, the player, the time, the
+      order as JSON. Orders are applied to the latest saved state, so a
+      crash loses nothing. Also useful for replays, debugging and spotting
+      cheats.
+  - Players **never read `state`**: it holds everything the fog of war
+    hides. The server gives each player only their own view. Open: how
+    (a view per player written by the server, or the server answering
+    requests).
+  - Watch the size: events and the daily history grow over a match
+    (maybe a few MB), and Postgres rewrites the whole `jsonb` on every
+    update. That's fine for one write per match per minute. A running
+    match's JSON must still load after the game changes, so a newer
+    server converts old `format_version`s.
+  - Split parts of the JSON into their own tables (e.g. battles) only if
+    statistics across matches are wanted one day.
 - **The client**: Flutter, for Windows, Linux, the web and Android. It talks
   to one backend interface and doesn't know which backend it's using.
 - Bots are code that reads the state and sends orders, so they can also fill
@@ -1064,7 +1089,8 @@ Not decided: ideas to discuss before building them.
   **saving** the game writes the whole state as **JSON**: one file per
   match, enough while the game runs on one machine. A **SQL database**
   (e.g. Postgres) comes only later, with a multiplayer **server**, to
-  keep matches and query them; where it is hosted is still open. Open:
+  keep matches and query them (tables planned in §9, Online backend);
+  where it is hosted is still open. Open:
   whether old rows are thinned out in long matches.
   **Saving** (built): `gameStateToJson` /
   `gameStateFromJson` (`model/save.dart`), hand-written, the whole state
