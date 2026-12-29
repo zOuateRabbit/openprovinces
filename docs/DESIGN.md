@@ -30,8 +30,9 @@ be balanced by playtesting.
   hidden later. Whether offline games against bots allow any speed is
   decided when bots exist.
 - **Online**, a server job runs every real minute and advances each running
-  match by `speed × 24` story minutes. **Locally**, a timer in the app does
-  the same.
+  match by the real time since its last run × `speed × 24` (story minutes
+  per real minute): a late or missed run catches up. **Locally**, a timer
+  in the app does the same.
 - Within one advance, the engine processes **events in time order**: an
   arrival at 03:12, a battle round at 06:00, another arrival at 14:45. So a
   high speed means more events per run, never more runs, and the result
@@ -864,7 +865,8 @@ Orders:
 ## 9. Architecture
 
 - **Repo layout**: `engine/` (pure Dart package `engine`, the rules),
-  `app/` (Flutter, depends on `engine` by path), later `server/`; a root
+  `app/` (Flutter, depends on `engine` by path), `server/` (pure Dart,
+  depends on `engine`); a root
   `pubspec.yaml` makes them one pub workspace. Flutter pinned with FVM
   (`.fvmrc`).
 - **Why Dart for the engine** (not Rust or C): one language shared directly
@@ -888,6 +890,20 @@ Orders:
   program loads each match every minute, runs the same engine, writes the
   changes back; Supabase Realtime pushes them to players. Orders go to
   Supabase and are checked by the server program.
+  - **Steps**: 1. the tick, on files (built); 2. the Supabase tables;
+    3. orders; 4. the app online (a backend interface, each player's
+    view, Realtime); 5. accounts and matches.
+  - **The tick** (step 1, built): `server/bin/tick.dart <matches folder>
+    [--maps <folder>]` (maps by default the app's `assets/maps`) runs
+    once and exits; cron or a timer runs it every minute. A match is a
+    JSON file: `{map, updatedAt, game}`. Each is advanced by the real
+    time since `updatedAt` × its speed (`settings.speed`), with
+    `advanceWithBots`: every player marked `isBot` plays. A save copied
+    from the app (no `updatedAt`) is only stamped at its first tick and
+    starts from then. A clock gone back moves nothing. Each file is
+    written whole (a new file renamed over it), and one that fails
+    doesn't stop the others; the command prints each match's story time
+    before and after, and exits with 1 if one failed.
   - **Tables** (plan): the same JSON as a local save, one row per match.
     - `matches`: `id`, `state` (`jsonb`, the whole `gameStateToJson`),
       `format_version` (its `saveFormatVersion`), `map_id`, `status`

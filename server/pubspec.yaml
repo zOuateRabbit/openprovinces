@@ -1,0 +1,17 @@
+name: server
+description: The OpenProvinces server, in pure Dart, running the engine.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.4
+
+resolution: workspace
+
+dependencies:
+  engine:
+    path: ../engine
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
