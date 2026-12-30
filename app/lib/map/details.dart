@@ -2,22 +2,27 @@ import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/building_status.dart' show buildingWithLevel;
-import '../game/clock_bar.dart';
+import 'army_details.dart';
 import 'player_colors.dart' show playerName;
 
 /// The details of an army, a province or a road: a bold title, then one
-/// line per fact. Used by the hover card and the side panel.
+/// line per fact (an army's first ones with icons: [ArmyDetails]). Used by
+/// the hover card and the side panel.
 class DetailLines extends StatelessWidget {
   const DetailLines({
     super.key,
     required this.map,
     required this.state,
     required this.item,
+    this.speed = 1,
   });
 
   final GameMap map;
   final GameState state;
   final Object item;
+
+  /// How fast the match runs, for an army's real time left.
+  final double speed;
 
   String _playerName(String id) => playerName(state, id);
 
@@ -136,36 +141,11 @@ class DetailLines extends StatelessWidget {
     return "${_playerName(b.ownerId)}'s ${name ?? 'army'}";
   }
 
-  /// Story time when [a] reaches its last stop: now + plannedDaysToArrive.
-  DateTime _arrival(Army a) => state.gameTime.add(
-    Duration(
-      microseconds: (plannedDaysToArrive(a, map) * Duration.microsecondsPerDay)
-          .round(),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
-    // First line = title (bold), then the details.
+    // First line = title (bold), then the details; an army has its own top.
     final lines = switch (item) {
       Army a => [
-        a.name,
-        'Owner: ${_playerName(a.ownerId)}',
-        for (final MapEntry(key: type, value: n) in a.units.entries)
-          '${formatMenExact(n)} $type', // exact: the army's own count
-        if (a.guns > 0) '${a.guns} gun${a.guns == 1 ? '' : 's'}',
-        if (a.targetMen case final target? when troopCount(a.units) < target)
-          'Refills to ${formatMenExact(target)}',
-        if (a.targetGuns case final target? when a.guns != target)
-          'Resupplies to $target gun${target == 1 ? '' : 's'}',
-        a.forcedMarch
-            ? 'Morale: ${a.morale.round()}, forced march'
-            : 'Morale: ${a.morale.round()}',
-        if (a.moving)
-          'To ${destinationName(a, map)}${_stopsNote(a)}, '
-              'arrives ${formatStoryTime(_arrival(a))}'
-        else
-          armyStatus(state, map, a),
         if (a.dugIn > 0) dugInLine(a),
         if (!a.moving) ..._battleLines(battleOf(state, a)),
         ..._firingLines(a),
@@ -215,19 +195,18 @@ class DetailLines extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(lines.first, style: const TextStyle(fontWeight: FontWeight.bold)),
-        for (final line in lines.skip(1)) Text(line),
+        if (item case final Army army) ...[
+          ArmyDetails(map: map, state: state, army: army, speed: speed),
+          if (lines.isNotEmpty) const SizedBox(height: 4),
+        ] else
+          Text(
+            lines.first,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        for (final line in item is Army ? lines : lines.skip(1)) Text(line),
       ],
     );
   }
-
-  /// " via 2 stops": the stops before its last one (the end of its current
-  /// route among them); "" with none.
-  String _stopsNote(Army a) => switch (a.waypoints.length) {
-    0 => '',
-    1 => ' via 1 stop',
-    final n => ' via $n stops',
-  };
 
   /// 4.0 -> "4", 2.5 -> "2.5": no ".0" on whole numbers.
   String _number(double n) => n.toStringAsFixed(n % 1 == 0 ? 0 : 1);

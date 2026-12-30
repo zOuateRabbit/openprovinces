@@ -283,7 +283,7 @@ void main() {
     expect(find.textContaining(', morale '), findsNWidgets(2));
   });
 
-  testWidgets('an army short of its gun target says what it resupplies to', (
+  testWidgets('an army short of its gun target shows both numbers', (
     tester,
   ) async {
     final state = battleInMidvale();
@@ -295,7 +295,10 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Resupplies to 4 guns'), findsOneWidget);
+    final guns = find.byTooltip('Guns: resupplies to 4 in its own cities');
+    for (final n in ['0', '4']) {
+      expect(find.descendant(of: guns, matching: find.text(n)), findsOneWidget);
+    }
   });
 
   group('range fire', () {

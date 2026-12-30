@@ -33,6 +33,10 @@ void main() {
     );
   }
 
+  /// The army's gun count in its details, reading [text].
+  Finder gunsShown(String text) =>
+      find.descendant(of: find.byTooltip('Guns'), matching: find.text(text));
+
   /// The side panel, with army-1 selected.
   Future<GameController> openArmy(WidgetTester tester, GameState state) async {
     final game = GameController(
@@ -70,14 +74,14 @@ void main() {
     await tester.pump();
     expect(game.selectedArmy!.guns, 2);
     expect(game.state.provinces['A']!.guns, 1);
-    expect(find.text('2 guns'), findsOneWidget); // in its details
+    expect(gunsShown('2'), findsOneWidget); // in its details
 
     // Two guns: the picker starts at 1.
     await tester.ensureVisible(find.text('Leave 1 gun'));
     await tester.tap(find.text('Leave 1 gun'));
     await tester.pump();
     expect(game.selectedArmy!.guns, 1);
-    expect(find.text('1 gun'), findsOneWidget);
+    expect(gunsShown('1'), findsOneWidget);
   });
 
   testWidgets('no gun pickers without guns', (tester) async {

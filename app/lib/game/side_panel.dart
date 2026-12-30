@@ -241,7 +241,12 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
         else ...[
           Text('SELECTED', style: heading),
           const SizedBox(height: 8),
-          DetailLines(map: game.map, state: game.state, item: item),
+          DetailLines(
+            map: game.map,
+            state: game.state,
+            item: item,
+            speed: game.speed,
+          ),
           if (_battleOfSelection() case final battle?) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(

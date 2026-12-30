@@ -96,7 +96,12 @@ class HoverCard extends StatelessWidget {
                 ),
             ],
           ),
-          _ => DetailLines(map: game.map, state: game.state, item: hovered),
+          _ => DetailLines(
+            map: game.map,
+            state: game.state,
+            item: hovered,
+            speed: game.speed,
+          ),
         },
       ),
     ),

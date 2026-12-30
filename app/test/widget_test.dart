@@ -84,7 +84,7 @@ void main() {
     ).firstWhere((l) => l.armies.first.id == game.state.armies[0].id).box;
     await tester.tapAt(topLeft + box.center);
     await tester.pump();
-    expect(find.text('Owner: Westmark'), findsOneWidget); // the details
+    expect(find.byTooltip('Owner: Westmark'), findsOneWidget); // the details
     expect(
       find.text(
         'Move to (M), then click a city or a road; or drag it. '
@@ -106,7 +106,7 @@ void main() {
     await tester.tapAt(topLeft + layout.toScreen(eastholm));
     await tester.pump();
     expect(game.state.armies[0].moving, isTrue);
-    expect(find.text('Owner: Westmark'), findsOneWidget); // still selected
+    expect(find.byTooltip('Owner: Westmark'), findsOneWidget); // still selected
     expect(find.textContaining('Click where'), findsNothing); // mode over
     expect(find.text('Stop (S)'), findsOneWidget);
 

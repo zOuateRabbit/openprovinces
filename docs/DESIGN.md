@@ -173,7 +173,7 @@ be balanced by playtesting.
     stop** button: while on ("Done adding stops" ends it), plain clicks
     add stops; it ends when the army is no longer selected. The route line
     runs through every stop, with a dot on each one before the last; the
-    panel says "To Eastholm via 1 stop, arrives …", timed to the last stop.
+    panel says "To Eastholm via 1 stop", timed to the last stop.
 - An army moves at the **speed of its slowest unit type**. Each unit type has
   a speed in km/day (MVP: infantry 25 km/day *(placeholder)*; later in the
   era file).
@@ -388,8 +388,8 @@ economy (see Open questions).
   leaves guns. The army panel, under the troop target: a switch
   "Resupply guns in its cities" (on: at the guns it has), "Keep 4 guns −
   +", and "Short of 2: it takes them in its own cities" or "1 above: it
-  leaves them in its next own city". The details add "Resupplies to 4
-  guns" while its guns differ.
+  leaves them in its next own city". The details show "2 → 4" by the
+  gun icon while its guns differ.
 - **Guns in armies** (step 2, built): an army standing in one of its
   owner's cities **takes** guns from it, or **leaves** them there (side
   panel pickers); a disbanded army leaves its guns in the city. They are
@@ -808,8 +808,17 @@ side panel becomes a bottom sheet):
   event in the Events list (marked with a chart icon), and from a
   **Battle report** button when the selection is in a battle (the
   battle, an army in it, or its city).
-- **Exact troops**: an army's details give its exact men ("10,000
-  infantry", "Refills to 9,612"); lists, groups, charts and the battle
+- **An army's details** (built; side panel and hover card): its name and
+  its owner with a dot of the colour, then an icon and a figure for its
+  men, its guns ("28 → 50" while it refills or resupplies) and its
+  morale, each named by a tooltip. On its way: "To the Westmark–Midvale
+  road", then the **real time left**, ticking each second, and the story
+  date: "in 36:48 · 24 June 1914, 07:08" ("1:12:05" over an hour,
+  "2 d 4 h" over a day). It follows the speed (a local game's, or the
+  match's) and stands still while paused. The soldier and the field gun
+  are drawn by us (`unit_icons.dart`), no outside art.
+- **Exact troops**: an army's details give its exact men ("10,000",
+  "9,000 → 9,612" while refilling); lists, groups, charts and the battle
   report round them ("10k").
 - **Battle records** (engine, built): each battle has a **number**, unique
   in the match (the counter `nextBattleNumber`), carried by its events
