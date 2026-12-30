@@ -602,11 +602,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Guns fire (range 12 km):'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('At will'));
-    await tester.tap(find.text('At will'));
+    await tester.ensureVisible(
+      find.byTooltip('At will: at any enemy within range'),
+    );
+    await tester.tap(find.byTooltip('At will: at any enemy within range'));
     await tester.pump();
     expect(game.selectedArmy!.fireMode, FireMode.atWill);
-    await tester.tap(find.text('Hold'));
+    await tester.tap(find.byTooltip('Hold fire: never'));
     await tester.pump();
     expect(game.selectedArmy!.fireMode, FireMode.hold);
   });

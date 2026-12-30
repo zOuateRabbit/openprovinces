@@ -450,8 +450,9 @@ economy (see Open questions).
   - **Fire modes**, per army: **Fire at will** (any enemy within range),
     **Return fire** (the default: only at armies whose guns fire at it),
     **Hold fire** (never). Set in the army's panel, for an army or a
-    group with guns: a 3-way switch, "Guns fire (range 12 km)" (none lit
-    for a group whose armies differ); no key for now. A new mode stops
+    group with guns: "Guns fire (range 12 km)", a 3-way switch of icons,
+    each named by its tooltip (none lit for a group whose armies differ);
+    no key for now. A new mode stops
     the barrage at once, and the next advance fires again if it allows.
   - **Bombard**, an order for an army or a group with guns: the
     **Bombard** button, under the march orders, then a click on the

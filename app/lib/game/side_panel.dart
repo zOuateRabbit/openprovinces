@@ -137,6 +137,8 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
           children: [
             TabBar(
               controller: _tabs,
+              // Thin, so that "Armies (12)" fits in a third of the panel.
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
               tabs: [
                 if (_showsSelected) const Tab(text: 'Selected'),
                 Tab(text: 'Armies (${ourArmies.length})'),
@@ -471,20 +473,17 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             ButtonSegment(
               value: FireMode.atWill,
               icon: Icon(Icons.gps_fixed),
-              label: Text('At will'),
-              tooltip: 'At any enemy within range',
+              tooltip: 'At will: at any enemy within range',
             ),
             ButtonSegment(
               value: FireMode.returnFire,
               icon: Icon(Icons.reply),
-              label: Text('Return'),
-              tooltip: 'Only at armies whose guns fire at it',
+              tooltip: 'Return fire: only at armies whose guns fire at it',
             ),
             ButtonSegment(
               value: FireMode.hold,
               icon: Icon(Icons.block),
-              label: Text('Hold'),
-              tooltip: 'Never',
+              tooltip: 'Hold fire: never',
             ),
           ],
           selected: {?mode},
