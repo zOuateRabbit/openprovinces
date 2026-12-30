@@ -1,4 +1,5 @@
 import 'package:engine/engine.dart';
+import 'package:flutter/foundation.dart' show kIsWeb; // not in material_ui
 
 /// Where a game's truth lives. The controller runs the engine on its own
 /// copy of the state either way (so the map moves smoothly); the backend
@@ -30,16 +31,17 @@ abstract class GameBackend {
 }
 
 /// A game played in this app alone: its state is the controller's, the
-/// bots play here, the player has the clock, and it saves to files.
+/// bots play here, the player has the clock, and it saves to files (not in
+/// a browser, which has none: [canSave]).
 class LocalBackend implements GameBackend {
-  const LocalBackend();
+  const LocalBackend({this.canSave = !kIsWeb});
 
   @override
   bool get runsBots => true;
   @override
   bool get controlsTime => true;
   @override
-  bool get canSave => true;
+  final bool canSave;
 
   @override
   void start({

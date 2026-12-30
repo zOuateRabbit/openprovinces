@@ -1,12 +1,12 @@
 {
-    "name": "openprovinces",
-    "short_name": "openprovinces",
+    "name": "OpenProvinces",
+    "short_name": "OpenProvinces",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#5D6B3A",
+    "theme_color": "#5D6B3A",
+    "description": "A free, open-source grand strategy game.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

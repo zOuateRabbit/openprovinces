@@ -1,10 +1,13 @@
 import 'dart:async' show StreamSubscription;
 
 import 'package:engine/engine.dart';
+import 'package:flutter/foundation.dart' show kIsWeb; // not in material_ui
 import 'package:flutter/services.dart' // not in material_ui
     show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
+import '../about.dart';
+import '../game/backend.dart';
 import '../game/bombard_dialog.dart';
 import '../game/clock_bar.dart';
 import '../game/load_dialog.dart';
@@ -28,7 +31,10 @@ import 'map_view.dart';
 /// The game screen: for now, loads the test map, starts a test game on it
 /// and runs it.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.files = !kIsWeb});
+
+  /// Whether games can be saved to files, and loaded: not in a browser.
+  final bool files;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -48,16 +54,19 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
-    _startTestGame().then(
-      (game) {
-        if (!mounted) return game.dispose();
-        _attach(game, _mapAsset);
-      },
-      onError: (Object e) {
-        if (mounted) setState(() => _error = e);
-      },
-    );
+    _playTestGame();
   }
+
+  /// Starts a new test game, in place of the game shown (if any).
+  Future<void> _playTestGame() => _startTestGame().then(
+    (game) {
+      if (!mounted) return game.dispose();
+      _attach(game, _mapAsset);
+    },
+    onError: (Object e) {
+      if (mounted) setState(() => _error = e);
+    },
+  );
 
   /// [game], on the map [asset], becomes the one shown, in place of the
   /// one before (if any), which stops.
@@ -163,7 +172,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   /// Asks which save to load, then plays it (paused) in place of the
   /// running game.
   Future<void> _load() async {
-    if (_game == null || ModalRoute.of(context)?.isCurrent != true) return;
+    if (!widget.files || _game == null) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     try {
       final store = await (_store ??= SaveStore.standard());
       if (!mounted) return;
@@ -179,6 +189,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           state: saved.state,
           vsync: this,
           paused: true,
+          backend: LocalBackend(canSave: widget.files),
         ),
         saved.mapAsset,
       );
@@ -214,6 +225,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       state: state,
       vsync: this,
       paused: true, // the player looks first, then presses play (Space)
+      backend: LocalBackend(canSave: widget.files),
     );
   }
 
@@ -273,12 +285,15 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   /// plays, 1 to 4 pick a speed, S stops the selected army, M chooses
   /// where it goes (Move to), F forces its march (or not), Escape ends that (or Add stop), else clears
   /// the selection, P hides or shows the panel, H opens the History,
-  /// Ctrl+S saves, Ctrl+O loads. (Home, for the camera, is in MapView.)
+  /// Ctrl+S saves, Ctrl+O loads (where there are files; a browser keeps
+  /// its own). While typing in a text field, keys are only text. (Home,
+  /// for the camera, is in MapView.)
   bool _onKey(KeyEvent e) {
     final game = _game;
-    if (game == null || e is! KeyDownEvent) return false;
+    if (game == null || e is! KeyDownEvent || _typing) return false;
     final key = e.logicalKey;
     if (HardwareKeyboard.instance.isControlPressed) {
+      if (!widget.files) return false;
       if (key == LogicalKeyboardKey.keyS) {
         _save();
       } else if (key == LogicalKeyboardKey.keyO) {
@@ -316,6 +331,12 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     return true;
   }
 
+  /// Whether the keyboard focus is in a text field (e.g. to sign in).
+  bool get _typing =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>() !=
+      null;
+
   @override
   Widget build(BuildContext context) {
     final game = _game;
@@ -336,7 +357,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               tooltip: 'Save (Ctrl+S)',
               onPressed: _save,
             ),
-          if (game != null)
+          if (game != null && widget.files)
             IconButton(
               icon: const Icon(Icons.folder_open_outlined),
               tooltip: 'Load (Ctrl+O)',
@@ -347,6 +368,13 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               icon: const Icon(Icons.cloud_outlined),
               tooltip: 'Play online',
               onPressed: _playOnline,
+            ),
+          // Without files, there is no Load to leave an online match.
+          if (game != null && !widget.files && game.backend is OnlineBackend)
+            IconButton(
+              icon: const Icon(Icons.home_outlined),
+              tooltip: 'New local game',
+              onPressed: _playTestGame,
             ),
           // How army boxes show what armies are made of.
           ValueListenableBuilder(
@@ -382,6 +410,11 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               },
               onPressed: () => themeMode.value = nextThemeMode(mode),
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'About, source code',
+            onPressed: () => showAbout(context),
           ),
           const SizedBox(width: 8),
         ],

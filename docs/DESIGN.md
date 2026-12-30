@@ -934,6 +934,23 @@ Orders:
     - While developing, the app reaches the Supabase through an SSH
       tunnel (`ssh -L 8001:127.0.0.1:8001` to the VPS, then
       `http://localhost:8001`): nothing public until the app is ready.
+  - **The website** (the app in a browser), in pieces:
+    - W1 (built): the app runs in a browser. Without an account, the
+      test game against the bot; there are no files there, so no Save,
+      Load or autosave (`LocalBackend.canSave`, `MapScreen.files`), and
+      Ctrl+S and Ctrl+O stay the browser's; a button leaves an online
+      match for a new local game. About shows the licence and links the
+      source code (the AGPL asks for it). The browser must compute the
+      same game as the server: the engine's tests also run as JavaScript
+      (`dart test -p node`).
+    - W2 (planned): the VPS's Caddy serves the page and, at the same
+      address, only the Supabase's `/auth/v1` and `/rest/v1`, over
+      HTTPS. For now `https://51-91-109-122.sslip.io` (the VPS's IP as a
+      name); a domain later. The page is built on the PC and sent over
+      SSH.
+    - W3 (planned): security checks before opening it (sign-in attempts
+      limited, the auth admin API closed); sign-up stays off.
+    - W4 (planned): deploy, then a real sign-in, order and tick.
   - **Orders** (step 3, built, runs on the VPS): an order is data, `sealed class
     Order` (`rules/order.dart`), one class per kind (19: march, march to
     a spot, add a stop, stop, bombard, fire mode, forced march, raise an
