@@ -13,6 +13,8 @@ import 'package:openprovinces/online/match_server.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthException, PostgrestException;
 
+import 'fake_forum.dart';
+
 /// The home screen: this device's games, the matches online, and going
 /// into a game and back.
 void main() {
@@ -345,6 +347,8 @@ class _FakeAccount implements OnlineAccount {
   String? email;
   @override
   final _FakeServer server = _FakeServer();
+  @override
+  final FakeForum forum = FakeForum();
 
   @override
   Future<void> signIn(String email, String password) async =>

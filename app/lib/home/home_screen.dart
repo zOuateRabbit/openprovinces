@@ -1,7 +1,6 @@
 import 'package:engine/engine.dart' show GameMap;
 import 'package:flutter/foundation.dart' show kIsWeb; // not in material_ui
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../app_bar_buttons.dart';
 import '../game/load_dialog.dart';
@@ -10,30 +9,47 @@ import '../game/open_game.dart';
 import '../game/save_files.dart';
 import '../game/clock_bar.dart' show formatStoryTime;
 import '../map/map_loader.dart';
-import '../map/map_screen.dart';
 import '../map/player_colors.dart' show playerName;
 import '../online/account.dart';
 import '../online/account_screen.dart';
 import '../online/match_server.dart';
 import '../online/open_match.dart';
+import '../settings_screen.dart';
 import 'game_card.dart';
+import 'play_game.dart';
 
 /// Where this device keeps its games: files, or in a browser (which has
 /// none) the memory.
 Future<LocalGames> standardGames() async =>
     kIsWeb ? MemoryGames() : await SaveStore.standard();
 
-/// The first screen: the player's games, online and on this device, one
+/// Why [games] won't outlive the app, for the player; null if they are
+/// kept. [problem]: what is wrong with the saves folder, if anything.
+String? notKeptNote(LocalGames games, String? problem) => switch (games) {
+  MemoryGames() when kIsWeb =>
+    "Games in this browser aren't saved: closing or reloading the page "
+        'loses them.',
+  MemoryGames() =>
+    "Games on this device can't be saved: closing the app loses them"
+        '${problem == null ? '' : ' ($problem)'}.',
+  _ => null,
+};
+
+/// The games page: the player's games, online and on this device, one
 /// card each, to open one; and a new game. Leaving a game comes back here.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     this.openGames = standardGames,
     this.openAccount = standardAccount,
+    this.noFiles,
   });
 
   final Future<LocalGames> Function() openGames;
   final OnlineAccount? Function() openAccount;
+
+  /// What is wrong with the saves folder, if the welcome page found out.
+  final String? noFiles;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -61,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _findGames() async {
     LocalGames games;
-    String? problem;
+    var problem = widget.noFiles;
     try {
       games = await widget.openGames();
     } on Object catch (e) {
@@ -90,19 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final games = _games;
     if (games == null || _opening) return;
     setState(() => _opening = true);
-    try {
-      final game = await prepare(games);
-      if (!mounted) return game.backend.dispose();
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => MapScreen(open: game, games: games),
-        ),
-      );
-    } on PostgrestException catch (e) {
-      _note(e.message); // the server's answer, e.g. a nation just taken
-    } on Object catch (e) {
-      _note("Couldn't open the game: $e");
-    }
+    await playGame(context, games, prepare);
     if (!mounted) return;
     setState(() {
       _opening = false;
@@ -191,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final account = _account;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('OpenProvinces'),
+        title: const Text('My games'),
         actions: [
           if (account != null)
             if (account.email case final email?)
@@ -206,6 +210,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
+          SettingsButton(
+            onPressed: () async {
+              await showSettings(context, account: account);
+              if (mounted) setState(_askMatches); // signed in or out there
+            },
+          ),
           const ThemeButton(),
           const AboutButton(),
           const SizedBox(width: 8),
@@ -304,17 +314,12 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             : null,
       ),
-      if (games is MemoryGames)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(
-            kIsWeb
-                ? "These games aren't saved: closing or reloading the page "
-                      'loses them.'
-                : "These games aren't saved: closing the app loses them"
-                      '${_noFiles == null ? '' : ' ($_noFiles)'}.',
+      if (games != null)
+        if (notKeptNote(games, _noFiles) case final note?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(note),
           ),
-        ),
       _Cards(
         list: _local,
         problem: "Can't read the games on this device",

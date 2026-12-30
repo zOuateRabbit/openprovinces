@@ -857,7 +857,8 @@ side panel becomes a bottom sheet):
   not free.
 - **Theme**: an olive seed colour; light, dark or as the system, with the
   AppBar button, kept between runs (shared_preferences, settings.dart).
-  The unit symbols style is kept the same way.
+  The unit symbols style, and every other setting, is kept the same way;
+  they are all on the settings page (§9).
 - **Refresh**: the map moves every frame; the panel, stocks and clock
   refresh once a real second (at once on actions), the stocks counting
   smoothly between.
@@ -942,8 +943,37 @@ Orders:
       only.
     - The app reaches the Supabase at the website's address (below), set
       in `app/online.json`; an SSH tunnel is no longer needed.
-  - **The home screen** (`app/lib/home/`, built): the app opens on it,
-    not on a map. One card per game: a small map with the cities in their
+  - **The welcome page** (`app/lib/welcome/`, built): the app opens on it.
+    The game's name over a **staff map** drawn by us (contour lines, and on
+    them only what the game has: cities, roads, armies marching, battles
+    on the road; only a picture, no game runs behind),
+    then **Continue** (the game played last on this device, if any), **New
+    game**, **My games**, and How to play, Wiki, Forum (only in a build
+    that plays online) and Settings. The mark by the name is a simple one
+    until the game has a logo. In a browser, a loading screen in the same
+    colours shows first (`web/index.html`, `web/loading.js`: the website
+    allows no script in the page itself).
+  - **The settings page** (`settings_screen.dart`, built), from the welcome
+    page, My games and a game (a local one waits meanwhile): theme, moving
+    welcome map, unit symbols, news on the map, side panel, the speed local
+    games start at, the Bombard distance, the account, and Reset.
+  - **The wiki** (`app/lib/wiki/`, built): articles on the rules inside the
+    app, with a search; the first is How to play. Its figures are read from
+    the engine's constants, so tuning the rules updates it; its words are
+    ours to keep right when a rule changes.
+  - **The forum** (`app/lib/forum/`, `supabase/migrations/…_forum.sql`;
+    built): topics in four categories (Help,
+    Ideas, Bugs, Talk) and their replies, plain text. **Everyone reads it**,
+    visitors without an account too; writing needs an account. Players
+    write under a **name** they choose once, unique; emails
+    and account ids are never given out. One can take back one's own posts;
+    at most 10 posts in 10 minutes. The app only calls database functions;
+    the tables are closed to players. The server's role can pin, close,
+    delete, and block a member, by hand in SQL for now.
+    - Open: who moderates and with what tool, changing one's name, editing
+      a post, notifications.
+  - **My games** (`app/lib/home/`, built): all the player's games, from the
+    welcome page. One card per game: a small map with the cities in their
     nations' colours, who I play, the story date, and a button to open it.
     - **Online**: my matches (only a running one opens), the matches to
       join, Refresh; signed out, only Sign in and Create an account. A
@@ -1316,3 +1346,5 @@ Not decided: ideas to discuss before building them.
   factory choose what it makes, does each type have its own target?
 - ~~Factories shouldn't produce a gun at fixed time, but give the right to build some, so then you need to produce your own guns. Also an army should also have it's targeted number of guns, so when passing through a city with guns, it should resupply. And then also cities could have its own targeted number of guns~~: built, see §5b Guns.
 - ~~guns should have a daily cost of resources and also more when they are firing ? Building too~~: built, see Upkeep (Economy).
+
+Railways like supremacy

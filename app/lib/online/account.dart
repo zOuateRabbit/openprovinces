@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../forum/forum.dart';
 import 'match_server.dart';
 import 'online_config.dart';
 
@@ -19,16 +20,23 @@ abstract class OnlineAccount {
   Future<void> signOut();
 
   MatchServer get server;
+
+  Forum get forum;
 }
 
 /// The [OnlineAccount] of a Supabase (its session is kept between runs).
 class SupabaseAccount implements OnlineAccount {
-  SupabaseAccount(this.client) : server = SupabaseMatchServer(client);
+  SupabaseAccount(this.client)
+    : server = SupabaseMatchServer(client),
+      forum = SupabaseForum(client);
 
   final SupabaseClient client;
 
   @override
   final MatchServer server;
+
+  @override
+  final Forum forum;
 
   @override
   String? get email => switch (client.auth.currentUser) {

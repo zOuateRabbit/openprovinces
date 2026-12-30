@@ -61,6 +61,37 @@ void paintUnitSymbol(
   }
 }
 
+/// Draws a battle's two crossed swords, red with a white outline, centred
+/// on [c], at symbol scale [s].
+void paintSwords(Canvas canvas, Offset c, double s) {
+  final h = 6 * s; // half the symbol's size
+  final outline = Paint()
+    ..color = Colors.white
+    ..strokeWidth = 4 * s
+    ..strokeCap = StrokeCap.round;
+  final blade = Paint()
+    ..color = Colors.red.shade700
+    ..strokeWidth = 2 * s
+    ..strokeCap = StrokeCap.round;
+  for (final paint in [outline, blade]) {
+    // The outline first, under the blades.
+    // Blades: hilt at a bottom corner, tip at the opposite top corner.
+    canvas.drawLine(c + Offset(-h, h), c + Offset(h, -h), paint);
+    canvas.drawLine(c + Offset(h, h), c + Offset(-h, -h), paint);
+    // Crossguards near the hilts, across each blade.
+    canvas.drawLine(
+      c + Offset(-0.9 * h, 0.3 * h),
+      c + Offset(-0.3 * h, 0.9 * h),
+      paint,
+    );
+    canvas.drawLine(
+      c + Offset(0.3 * h, 0.9 * h),
+      c + Offset(0.9 * h, 0.3 * h),
+      paint,
+    );
+  }
+}
+
 /// A 12 × 8 frame with a cross corner to corner; with guns, a dot at its
 /// centre.
 void _paintMilitary(

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'home/home_screen.dart';
 import 'online/online_config.dart';
 import 'settings.dart';
+import 'welcome/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized(); // plugins need it before runApp
@@ -16,7 +16,7 @@ Future<void> main() async {
 const seedColor = Color(0xFF5D6B3A);
 
 class OpenProvincesApp extends StatelessWidget {
-  const OpenProvincesApp({super.key, this.home = const HomeScreen()});
+  const OpenProvincesApp({super.key, this.home = const WelcomeScreen()});
 
   /// The first screen (a test gives one that keeps no files).
   final Widget home;

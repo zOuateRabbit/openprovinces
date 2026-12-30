@@ -18,7 +18,9 @@ import '../game/history_sheet.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
 import 'unit_symbols.dart' show UnitSymbolStyle;
-import '../settings.dart' show bombardKm, panelOpen, unitSymbols;
+import '../settings.dart'
+    show bombardKm, newsOnMap, panelOpen, startSpeed, unitSymbols;
+import '../settings_screen.dart';
 import 'map_view.dart';
 
 /// The game screen: shows and runs the game [open] (a local one paused:
@@ -66,6 +68,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       paused: true, // online, the server has the clock: never paused
       backend: open.backend,
     );
+    // Before anyone listens. (Online, it has no effect.)
+    game.speed = startSpeed.value;
     _notices?.cancel();
     _notices = game.notices.listen(_note); // e.g. an order refused online
     game.addListener(_askBombardDistance);
@@ -238,6 +242,23 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   /// Hides or shows the side panel (kept between runs: see settings).
   void _togglePanel() => setState(() => panelOpen.value = !panelOpen.value);
 
+  bool _inSettings = false;
+
+  /// Opens the settings over the game: a local one waits meanwhile, and the
+  /// game's keys do nothing.
+  Future<void> _openSettings() async {
+    if (_inSettings || _leaving) return;
+    final game = _game;
+    final wasRunning = _isLocal && !game.paused;
+    if (wasRunning) game.togglePause();
+    _inSettings = true;
+    await showSettings(context);
+    _inSettings = false;
+    if (!mounted) return;
+    if (wasRunning && game.paused) game.togglePause();
+    setState(() {}); // e.g. the panel shown or hidden there
+  }
+
   /// Opens the History (unless a sheet is already open over the map).
   void _openHistory() {
     if (ModalRoute.of(context)?.isCurrent != true) return;
@@ -253,7 +274,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   /// for the camera, is in MapView.)
   bool _onKey(KeyEvent e) {
     final game = _game;
-    if (e is! KeyDownEvent || _typing || _leaving) return false;
+    if (e is! KeyDownEvent || _typing || _leaving || _inSettings) return false;
     final key = e.logicalKey;
     if (HardwareKeyboard.instance.isControlPressed) {
       if (_files == null) return false;
@@ -348,6 +369,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               ],
             ),
           ),
+          SettingsButton(onPressed: _openSettings),
           const ThemeButton(),
           const AboutButton(),
           const SizedBox(width: 8),
@@ -373,7 +395,14 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         top: 8,
                         left: 56,
                         right: 56, // clear of the panel button
-                        child: Center(child: EventToasts(game: g)),
+                        child: Center(
+                          child: ValueListenableBuilder(
+                            valueListenable: newsOnMap,
+                            builder: (context, on, _) => on
+                                ? EventToasts(game: g)
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
                       ),
                       // While choosing where an army goes: what to do.
                       Positioned(
