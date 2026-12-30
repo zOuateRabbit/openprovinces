@@ -977,9 +977,9 @@ Orders:
       (`dart test -p node`).
     - W2 (built, online since 2026-12-30): the VPS's Caddy serves the
       page and, at the same address, only the Supabase's `/auth/v1` and
-      `/rest/v1`, over HTTPS. For now `https://51-91-109-122.sslip.io`
-      (the VPS's IP as a name); a domain later. The page is built on the
-      PC, only from the commit the server runs, and sent over SSH.
+      `/rest/v1`, over HTTPS. The address is only set when the app is
+      built; the game's own domain later. The page is built on the PC,
+      only from the commit the server runs, and sent over SSH.
     - W3 (built): sign-in attempts are limited and repeated failures
       banned, the auth admin API is closed; sign-up needs an invite code
       (step 5).
