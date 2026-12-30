@@ -12,6 +12,10 @@ abstract class OnlineAccount {
   /// Signs in; throws an [AuthException] if refused.
   Future<void> signIn(String email, String password);
 
+  /// Creates an account with an [inviteCode], and signs in to it; throws an
+  /// [AuthException] if refused.
+  Future<void> signUp(String email, String password, String inviteCode);
+
   Future<void> signOut();
 
   MatchServer get server;
@@ -35,6 +39,14 @@ class SupabaseAccount implements OnlineAccount {
   @override
   Future<void> signIn(String email, String password) =>
       client.auth.signInWithPassword(email: email, password: password);
+
+  @override
+  Future<void> signUp(String email, String password, String inviteCode) =>
+      client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'invite_code': inviteCode}, // the database checks it
+      );
 
   @override
   Future<void> signOut() => client.auth.signOut();

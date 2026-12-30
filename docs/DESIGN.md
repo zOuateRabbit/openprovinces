@@ -894,8 +894,8 @@ Orders:
     and the tick on them (built, running on the VPS since 2026-12-29: a
     save imported there advances 24 story minutes a real minute);
     3. orders (built, running on the VPS); 4. the app online (below);
-    5. accounts and matches.
-  - **The app online** (step 4, built, not deployed yet), in pieces:
+    5. accounts and matches (below; creating a match isn't built yet).
+  - **The app online** (step 4, built, online since 2026-12-30), in pieces:
     - 4a. this plan.
     - 4b. a **backend interface** in the app (`game/backend.dart`):
       `GameController` runs its copy of the state either way, and its
@@ -912,9 +912,8 @@ Orders:
       `body`) as its own nation in a running match. `server:player
       <match id> <player id> <email>` (password on stdin) makes the
       account through the auth admin API (or sets its password) and puts
-      it in the match as that nation (sign-up stays off until step 5).
-      The VPS's REST API serves the `openprovinces` schema, and email
-      logins are on for those accounts.
+      it in the match as that nation. The VPS's REST API serves the
+      `openprovinces` schema.
     - 4d. the **online backend** (`supabase_flutter`, `app/lib/online/`):
       the home screen (below) signs in (email + password), lists my
       matches and opens one. The app reads the whole state (the MVP shows
@@ -936,9 +935,9 @@ Orders:
   - **The home screen** (`app/lib/home/`, built): the app opens on it,
     not on a map. One card per game: a small map with the cities in their
     nations' colours, who I play, the story date, and a button to open it.
-    - **Online**: my matches (only a running one opens), Refresh, Sign
-      in; signed out, only the Sign in button. A match's card needs
-      only the players and provinces of its state.
+    - **Online**: my matches (only a running one opens), the matches to
+      join, Refresh; signed out, only Sign in and Create an account. A
+      match's card needs only the players and provinces of its state.
     - **On this device**: the local games, the last played first, New
       game (the test game for now) and Load a save. Each game has its
       own autosave (§12, Storage); Delete, in a card's menu, removes it
@@ -949,7 +948,25 @@ Orders:
       game: a local one stops and is kept as it is, and opens paused; if
       it can't be saved, a dialog asks first. A new game left untouched
       isn't kept. A match online goes on, on the server.
-    - Later: watch a finished match, create and join matches (step 5).
+    - Later: watch a finished match, create a match (step 5).
+  - **Accounts and matches** (step 5, begun;
+    `supabase/migrations/…_accounts.sql`):
+    - **An account** (`online/account_screen.dart`): one page, on the
+      website and in the app, to sign in or create an account: email,
+      password (8 characters at least) and, for now, an **invite code**.
+      Auth asks the database (`check_invite`, its "before user created"
+      hook) before it creates any account, so the code can't be skipped;
+      should the check fail, no account is created. A code works for any
+      number of accounts until it is turned off; `server:invite` makes
+      them.
+    - Emails aren't confirmed, so a lost password can't be reset by the
+      player: later, once the game can send emails.
+    - **Joining**: a card for each free nation of the running matches
+      I'm not in (`open_matches`): one nobody plays, not a bot's, not
+      eliminated. Join (`join_match`) takes it, one nation per player and
+      match, and opens the match. Players can't write to
+      `match_players` themselves.
+    - Later: create a match, leave one, take over a bot's nation.
   - **The website** (the app in a browser), in pieces:
     - W1 (built): the app runs in a browser. Without an account, the
       test game against the bot; there are no files there, so no Save,
@@ -964,7 +981,8 @@ Orders:
       (the VPS's IP as a name); a domain later. The page is built on the
       PC, only from the commit the server runs, and sent over SSH.
     - W3 (built): sign-in attempts are limited and repeated failures
-      banned, the auth admin API is closed; sign-up stays off.
+      banned, the auth admin API is closed; sign-up needs an invite code
+      (step 5).
     - W4: deployed; a first real sign-in, order and tick still to try.
   - **Orders** (step 3, built, runs on the VPS): an order is data, `sealed class
     Order` (`rules/order.dart`), one class per kind (19: march, march to

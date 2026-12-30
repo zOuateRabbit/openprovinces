@@ -63,6 +63,20 @@ class GameCard extends StatelessWidget {
        onDelete = null,
        onOpen = match.status == 'running' ? onOpen : null;
 
+  /// A free nation in a match online, to join.
+  GameCard.toJoin(
+    MyMatch match, {
+    super.key,
+    required this.map,
+    required this.onOpen,
+  }) : nations = match.nations,
+       owners = match.owners,
+       playerId = match.playerId,
+       storyTime = match.storyTime,
+       note = 'Free nation',
+       action = 'Join',
+       onDelete = null;
+
   final Future<GameMap> map;
 
   /// The nations' names by player id, in the match's order (which gives

@@ -178,6 +178,12 @@ class _FakeServer implements MatchServer {
   Future<List<MyMatch>> myMatches() async => const [];
 
   @override
+  Future<List<MyMatch>> openMatches() async => const [];
+
+  @override
+  Future<void> join(String matchId, String playerId) async {}
+
+  @override
   Future<DateTime?> updatedAt(String matchId) async {
     _reach();
     return snapshot.updatedAt;

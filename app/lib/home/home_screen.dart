@@ -1,6 +1,7 @@
 import 'package:engine/engine.dart' show GameMap;
 import 'package:flutter/foundation.dart' show kIsWeb; // not in material_ui
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../app_bar_buttons.dart';
 import '../game/load_dialog.dart';
@@ -12,9 +13,9 @@ import '../map/map_loader.dart';
 import '../map/map_screen.dart';
 import '../map/player_colors.dart' show playerName;
 import '../online/account.dart';
+import '../online/account_screen.dart';
 import '../online/match_server.dart';
 import '../online/open_match.dart';
-import '../online/sign_in_dialog.dart';
 import 'game_card.dart';
 
 /// Where this device keeps its games: files, or in a browser (which has
@@ -44,7 +45,8 @@ class _HomeScreenState extends State<HomeScreen> {
   LocalGames? _games; // null until found
   String? _noFiles; // why the saves folder can't be used, if so
   Future<List<LocalGame>>? _local;
-  Future<List<MyMatch>>? _matches; // null: signed out
+  Future<List<MyMatch>>? _matches; // ours; null: signed out
+  Future<List<MyMatch>>? _toJoin; // the free nations; null: signed out
   bool _opening = false; // a game is being opened, or open
 
   final _maps = <String, Future<GameMap>>{};
@@ -74,10 +76,11 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  /// Asks for our matches (again), if signed in: within a setState.
+  /// Asks for the matches (again), if signed in: within a setState.
   void _askMatches() {
-    final account = _account;
-    _matches = account?.email == null ? null : account!.server.myMatches();
+    final server = _account?.email == null ? null : _account!.server;
+    _matches = server?.myMatches();
+    _toJoin = server?.openMatches();
   }
 
   /// Opens the game [prepare] gives; once left, shows where things are.
@@ -95,6 +98,8 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (_) => MapScreen(open: game, games: games),
         ),
       );
+    } on PostgrestException catch (e) {
+      _note(e.message); // the server's answer, e.g. a nation just taken
     } on Object catch (e) {
       _note("Couldn't open the game: $e");
     }
@@ -154,11 +159,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _signIn(OnlineAccount account) async {
-    if (await showSignInDialog(context, account) && mounted) {
+  /// The account page, to sign in or to [create] an account.
+  Future<void> _signIn(OnlineAccount account, {required bool create}) async {
+    if (await showAccountScreen(context, account, create: create) && mounted) {
       setState(_askMatches);
     }
   }
+
+  /// Takes the free nation of [match], then opens it.
+  Future<void> _join(OnlineAccount account, MyMatch match) => _open((_) async {
+    await account.server.join(match.id, match.playerId);
+    return openMatch(account.server, match);
+  });
 
   Future<void> _signOut(OnlineAccount account) async {
     try {
@@ -241,12 +253,16 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           const Text('Sign in to see your matches.'),
           FilledButton(
-            onPressed: () => _signIn(account),
+            onPressed: () => _signIn(account, create: false),
             child: const Text('Sign in'),
+          ),
+          OutlinedButton(
+            onPressed: () => _signIn(account, create: true),
+            child: const Text('Create an account'),
           ),
         ],
       )
-    else
+    else ...[
       _Cards(
         list: _matches,
         problem: "Can't list your matches",
@@ -259,6 +275,19 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         empty: const Text('You play in no match yet.'),
       ),
+      const SizedBox(height: 16),
+      const _SectionTitle('Matches to join'),
+      _Cards(
+        list: _toJoin,
+        problem: "Can't list the matches to join",
+        card: (match) => GameCard.toJoin(
+          match,
+          map: _map(match.mapId),
+          onOpen: _opening ? null : () => _join(account, match),
+        ),
+        empty: const Text('No match has a free nation right now.'),
+      ),
+    ],
     const SizedBox(height: 24),
   ];
 

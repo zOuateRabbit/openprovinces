@@ -10,6 +10,8 @@ import 'package:openprovinces/map/map_loader.dart';
 import 'package:openprovinces/map/map_view.dart';
 import 'package:openprovinces/online/account.dart';
 import 'package:openprovinces/online/match_server.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthException, PostgrestException;
 
 /// The home screen: this device's games, the matches online, and going
 /// into a game and back.
@@ -185,6 +187,72 @@ void main() {
     expect(find.text('Sign in to see your matches.'), findsOneWidget);
   });
 
+  testWidgets('online: an account made with an invite code, then a free '
+      'nation joined', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final account = _FakeAccount()
+      ..server.mine = []
+      ..server.free = true;
+    await openHome(tester, account: account);
+    await tester.tap(find.text('Create an account'));
+    await settle(tester);
+
+    Future<void> send() async {
+      await tester.tap(find.text('Create my account'));
+      await settle(tester);
+    }
+
+    // What's missing is said before anything is sent.
+    await tester.enterText(find.byType(TextField).at(0), 'me');
+    await tester.enterText(find.byType(TextField).at(1), 'short');
+    await send();
+    expect(find.text('Type your email address'), findsOneWidget);
+    expect(find.text('At least 8 characters'), findsOneWidget);
+    expect(find.text('Type your invite code'), findsOneWidget);
+    expect(account.tries, 0);
+
+    // A wrong code: the server's words, and what was typed stays.
+    await tester.enterText(find.byType(TextField).at(0), 'me@example.org');
+    await tester.enterText(find.byType(TextField).at(1), 'long enough');
+    await tester.enterText(find.byType(TextField).at(2), 'NOPE-NOPE');
+    await send();
+    expect(find.text('This invite code is not valid.'), findsOneWidget);
+    expect(find.text('me@example.org'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(2), 'GOOD-CODE');
+    await send();
+    expect(account.email, 'me@example.org');
+    expect(find.text('You play in no match yet.'), findsOneWidget);
+    expect(find.text('Free nation'), findsOneWidget);
+
+    await tester.tap(find.text('Join'));
+    await settle(tester);
+    expect(find.byType(MapView), findsOneWidget);
+    await tester.tap(find.byTooltip('Home'));
+    await settle(tester);
+    expect(find.text('Running'), findsOneWidget); // ours now
+    expect(find.text('Free nation'), findsNothing);
+  });
+
+  testWidgets('online: a nation someone else just took: said, and the '
+      'list is asked again', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final account = _FakeAccount()
+      ..email = 'me@example.org'
+      ..server.mine = []
+      ..server.free = true;
+    await openHome(tester, account: account);
+    account.server.free = false;
+    await tester.tap(find.text('Join'));
+    await settle(tester);
+    expect(find.text('This nation is not free any more.'), findsOneWidget);
+    expect(find.byType(GameCard), findsNothing);
+  });
+
   testWidgets('online: opening a match, and back', (tester) async {
     final account = _FakeAccount()..email = 'me@example.org';
     await openHome(tester, account: account);
@@ -233,6 +301,25 @@ void main() {
     expect(match.storyTime, DateTime.utc(1914, 6, 20, 10));
   });
 
+  test('matches to join: one per free nation of a row', () {
+    final open = openMatchesFromRow({
+      'id': 'm1',
+      'map_id': 'test_map',
+      'status': 'running',
+      'story_time': '1914-06-20T10:00:00+00:00',
+      'players': [
+        {'id': 'p1', 'name': 'Westmark'},
+        {'id': 'p2', 'name': 'Eastholm'},
+      ],
+      'provinces': {
+        'A': {'ownerId': 'p1'},
+      },
+      'free': ['p1', 'p2'],
+    });
+    expect([for (final m in open) m.playerId], ['p1', 'p2']);
+    expect(open.first.nations.values, ['Westmark', 'Eastholm']);
+  });
+
   testWidgets('fits a phone', (tester) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -262,13 +349,45 @@ class _FakeAccount implements OnlineAccount {
   @override
   Future<void> signIn(String email, String password) async =>
       this.email = email;
+  int tries = 0; // at creating an account
+  @override
+  Future<void> signUp(String email, String password, String inviteCode) async {
+    tries++;
+    if (inviteCode != 'GOOD-CODE') {
+      throw const AuthException(
+        'This invite code is not valid.',
+        statusCode: '400',
+      );
+    }
+    this.email = email;
+  }
+
   @override
   Future<void> signOut() async => email = null;
 }
 
-/// Two matches as Eastholm: one runs, one is finished.
+/// Two matches as Eastholm: one runs, one is finished. If [free], one more
+/// to join.
 class _FakeServer implements MatchServer {
   bool down = false;
+  bool free = false;
+  late List<MyMatch> mine = [_match('m1', 'running'), _match('m2', 'finished')];
+
+  @override
+  Future<List<MyMatch>> openMatches() async => [
+    if (free) _match('m3', 'running'),
+  ];
+
+  @override
+  Future<void> join(String matchId, String playerId) async {
+    if (!free) {
+      throw const PostgrestException(
+        message: 'This nation is not free any more.',
+      );
+    }
+    free = false;
+    mine = [...mine, _match(matchId, 'running')];
+  }
 
   MyMatch _match(String id, String status) => (
     id: id,
@@ -281,9 +400,8 @@ class _FakeServer implements MatchServer {
   );
 
   @override
-  Future<List<MyMatch>> myMatches() async => down
-      ? throw StateError('down')
-      : [_match('m1', 'running'), _match('m2', 'finished')];
+  Future<List<MyMatch>> myMatches() async =>
+      down ? throw StateError('down') : mine;
 
   @override
   Future<MatchSnapshot> load(String matchId) async {

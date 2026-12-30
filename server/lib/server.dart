@@ -4,5 +4,6 @@ library;
 
 export 'src/accounts.dart';
 export 'src/database.dart';
+export 'src/invites.dart';
 export 'src/match_file.dart';
 export 'src/tick.dart';
