@@ -9,14 +9,45 @@ typedef MatchSnapshot = ({GameState state, DateTime? updatedAt});
 /// rejected (for [reason]).
 typedef OrderStatus = ({String status, DateTime? storyTime, String? reason});
 
-/// A match the signed-in player plays in: [playerId] is their nation.
+/// A match the signed-in player plays in: [playerId] is their nation. With
+/// what its card shows: the [nations] (id to name, in the match's order)
+/// and who has each province ([owners]; null: nobody).
 typedef MyMatch = ({
   String id,
   String mapId,
   String playerId,
   String status,
   DateTime storyTime,
+  Map<String, String> nations,
+  Map<String, String?> owners,
 });
+
+/// The match in a `match_players` [row] with its match (see [myMatchColumns]).
+MyMatch? myMatchFromRow(Map<String, dynamic> row) {
+  final m = row['matches'];
+  if (m is! Map<String, dynamic>) return null;
+  final provinces = m['provinces'] as Map<String, dynamic>;
+  return (
+    id: m['id'] as String,
+    mapId: m['map_id'] as String,
+    playerId: row['player_id'] as String,
+    status: m['status'] as String,
+    storyTime: DateTime.parse(m['story_time'] as String),
+    nations: {
+      for (final p in m['players'] as List<dynamic>)
+        (p as Map<String, dynamic>)['id'] as String: p['name'] as String,
+    },
+    owners: {
+      for (final MapEntry(:key, :value) in provinces.entries)
+        key: (value as Map<String, dynamic>)['ownerId'] as String?,
+    },
+  );
+}
+
+/// What to ask for: of the state, only its players and provinces.
+const myMatchColumns =
+    'player_id, matches(id, map_id, status, story_time, '
+    'players:state->players, provinces:state->provinces)';
 
 /// The online game's server, as the app sees it: the matches' and orders'
 /// tables. An interface, so the online backend can be tested without one.
@@ -50,19 +81,8 @@ class SupabaseMatchServer implements MatchServer {
 
   @override
   Future<List<MyMatch>> myMatches() async {
-    final rows = await _table('match_players')
-        .select('player_id, matches(id, map_id, status, story_time)');
-    final matches = [
-      for (final row in rows)
-        if (row['matches'] case final Map<String, dynamic> m)
-          (
-            id: m['id'] as String,
-            mapId: m['map_id'] as String,
-            playerId: row['player_id'] as String,
-            status: m['status'] as String,
-            storyTime: DateTime.parse(m['story_time'] as String),
-          ),
-    ];
+    final rows = await _table('match_players').select(myMatchColumns);
+    final matches = [for (final row in rows) ?myMatchFromRow(row)];
     return matches..sort((a, b) => b.storyTime.compareTo(a.storyTime));
   }
 

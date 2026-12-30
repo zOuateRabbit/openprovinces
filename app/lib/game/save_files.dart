@@ -4,9 +4,7 @@ import 'dart:io';
 import 'package:engine/engine.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// A saved game, as the app writes it: the engine's state (see
-/// gameStateToJson), who plays at this screen, and the map's asset.
-typedef SavedGame = ({GameState state, String playerId, String mapAsset});
+import 'local_games.dart';
 
 /// One save file in the folder, for the Load list.
 typedef SaveEntry = ({
@@ -16,9 +14,10 @@ typedef SaveEntry = ({
   DateTime savedAt,
 });
 
-/// The saves folder: one JSON file per save, and [autosaveName], the one
-/// autosave slot, overwritten at every story midnight.
-class SaveStore {
+/// The saves folder: one JSON file per save, and one autosave per game
+/// (see [autosaveName]), overwritten at every story midnight and when the
+/// game is left.
+class SaveStore implements LocalGames {
   SaveStore(this.folder);
 
   /// The folder in the player's Documents: Documents/OpenProvinces/saves.
@@ -34,39 +33,44 @@ class SaveStore {
 
   final Directory folder;
 
-  static const autosaveName = 'autosave.json';
-
   /// [game] written to a new file named after its story time and [now]
-  /// ("1914-06-03 08h - saved 2026-12-29 10-42.json"), or to the autosave
-  /// slot. Returns the file.
-  Future<File> save(
-    SavedGame game, {
-    DateTime? now,
-    bool autosave = false,
-  }) async {
-    await folder.create(recursive: true);
-    final name = autosave
-        ? autosaveName
-        : saveName(game.state.gameTime, now ?? DateTime.now());
-    final file = File('${folder.path}${Platform.pathSeparator}$name');
-    await file.writeAsString(
-      jsonEncode(toFileJson(game, now ?? DateTime.now())),
-    );
-    return file;
+  /// ("1914-06-03 08h - saved 2026-12-29 10-42.json"). Returns the file.
+  Future<File> save(SavedGame game, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return _write(saveName(game.state.gameTime, at), game, at);
+  }
+
+  /// [game] written to its autosave.
+  @override
+  Future<void> keep(SavedGame game, {DateTime? now}) =>
+      _write(autosaveName(game.gameId), game, now ?? DateTime.now());
+
+  Future<void> _last = Future.value(); // the last write: one at a time
+
+  /// Written beside, then put in place, so a crash halfway can't damage
+  /// the file that was there.
+  Future<File> _write(String name, SavedGame game, DateTime now) {
+    final text = jsonEncode(toFileJson(game, now));
+    final path = '${folder.path}${Platform.pathSeparator}$name';
+    final written = _last.then((_) async {
+      await folder.create(recursive: true);
+      final beside = await File('$path.tmp').writeAsString(text, flush: true);
+      return beside.rename(path);
+    });
+    _last = written.then((_) {}, onError: (_) {}); // its caller is told
+    return written;
   }
 
   /// The saves in the folder, newest first (by when they were saved).
   /// Files that can't be read are left out.
   Future<List<SaveEntry>> list() async {
-    if (!await folder.exists()) return const [];
     final entries = <SaveEntry>[];
-    await for (final f in folder.list()) {
-      if (f is! File || !f.path.endsWith('.json')) continue;
+    for (final f in await _files()) {
       try {
         final json = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
         entries.add((
           file: f,
-          autosave: f.uri.pathSegments.last == autosaveName,
+          autosave: _isAutosave(f),
           storyTime: DateTime.parse(json['storyTime'] as String),
           savedAt: DateTime.parse(json['savedAt'] as String),
         ));
@@ -77,10 +81,56 @@ class SaveStore {
     return entries..sort((a, b) => b.savedAt.compareTo(a.savedAt));
   }
 
+  /// The games' autosaves. Files that can't be read are left out.
+  @override
+  Future<List<LocalGame>> games() async {
+    final games = <LocalGame>[];
+    for (final f in await _files()) {
+      if (!_isAutosave(f)) continue;
+      try {
+        final json = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+        games.add((
+          game: fromFileJson(json, unnamed: _baseName(f)),
+          savedAt: DateTime.parse(json['savedAt'] as String),
+        ));
+      } on Object {
+        continue;
+      }
+    }
+    return lastPlayedFirst(games);
+  }
+
   /// The game saved in [file].
   Future<SavedGame> load(File file) async => fromFileJson(
     jsonDecode(await file.readAsString()) as Map<String, dynamic>,
+    unnamed: _baseName(file),
   );
+
+  Future<List<File>> _files() async => [
+    if (await folder.exists())
+      await for (final f in folder.list())
+        if (f is File && f.path.endsWith('.json')) f,
+  ];
+
+  static String _baseName(File f) =>
+      f.uri.pathSegments.last.replaceFirst(RegExp(r'\.json$'), '');
+
+  static bool _isAutosave(File f) {
+    final name = _baseName(f);
+    return name == _oldAutosave || name.startsWith('$_oldAutosave ');
+  }
+}
+
+/// The one autosave there was before each game had its own: still a game
+/// to go on with, whose id is this name.
+const _oldAutosave = 'autosave';
+
+/// The file name of game [gameId]'s autosave: "autosave", then the id.
+String autosaveName(String gameId) {
+  if (gameId == _oldAutosave) return '$_oldAutosave.json';
+  // The id may come from a file somebody sent: never a path.
+  final safe = gameId.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '_');
+  return '$_oldAutosave $safe.json';
 }
 
 /// A save's file name: "1914-06-03 08h - saved 2026-12-29 10-42.json".
@@ -92,19 +142,23 @@ String saveName(DateTime storyTime, DateTime now) {
 }
 
 /// [game] as a save file's JSON, saved at [now]: the story time and when
-/// it was saved first (for the Load list), then who plays, the map's
-/// asset, and the engine's state.
+/// it was saved first (for the Load list), then which game it is, who
+/// plays, the map's asset, and the engine's state.
 Map<String, dynamic> toFileJson(SavedGame game, DateTime now) => {
   'storyTime': game.state.gameTime.toIso8601String(),
   'savedAt': now.toIso8601String(),
+  'gameId': game.gameId,
   'playerId': game.playerId,
   'mapAsset': game.mapAsset,
   'game': gameStateToJson(game.state),
 };
 
-/// The game in a save file's [json] (see [toFileJson]).
-SavedGame fromFileJson(Map<String, dynamic> json) => (
-  state: gameStateFromJson(json['game'] as Map<String, dynamic>),
-  playerId: json['playerId'] as String,
-  mapAsset: json['mapAsset'] as String,
-);
+/// The game in a save file's [json] (see [toFileJson]). Older files don't
+/// say which game they are: [unnamed] is then its id.
+SavedGame fromFileJson(Map<String, dynamic> json, {required String unnamed}) =>
+    (
+      gameId: json['gameId'] as String? ?? unnamed,
+      state: gameStateFromJson(json['game'] as Map<String, dynamic>),
+      playerId: json['playerId'] as String,
+      mapAsset: json['mapAsset'] as String,
+    );

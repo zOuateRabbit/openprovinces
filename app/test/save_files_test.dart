@@ -5,6 +5,7 @@ import 'package:engine/engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openprovinces/game/load_dialog.dart';
+import 'package:openprovinces/game/local_games.dart';
 import 'package:openprovinces/game/save_files.dart';
 
 void main() {
@@ -20,7 +21,8 @@ void main() {
   tearDown(() => temp.deleteSync(recursive: true));
 
   /// The test game, [hours] story hours in.
-  SavedGame game(int hours) => (
+  SavedGame game(int hours, {String id = 'g1'}) => (
+    gameId: id,
     state: advance(
       newGame(
         map: map,
@@ -50,7 +52,9 @@ void main() {
     final read = fromFileJson(
       jsonDecode(jsonEncode(toFileJson(saved, DateTime(2026, 12, 29))))
           as Map<String, dynamic>,
+      unnamed: 'x',
     );
+    expect(read.gameId, 'g1');
     expect(read.playerId, 'p1');
     expect(read.mapAsset, 'test_map');
     expect(
@@ -59,14 +63,57 @@ void main() {
     );
   });
 
-  test('the store: saves, the autosave slot, newest first, load', () async {
+  test('one autosave per game, the last played first', () async {
+    final store = SaveStore(temp);
+    // Without waiting for each other: written one after the other.
+    await Future.wait([
+      store.keep(game(10, id: 'a'), now: DateTime(2026, 12, 30, 10)),
+      store.keep(game(20, id: 'b'), now: DateTime(2026, 12, 30, 11)),
+      store.keep(game(30, id: 'a'), now: DateTime(2026, 12, 30, 12)),
+    ]);
+    await store.save(game(5, id: 'a')); // a save isn't a game to go on with
+    final games = await store.games();
+    expect([for (final g in games) g.game.gameId], ['a', 'b']);
+    expect(games.first.game.state.gameTime, DateTime.utc(1914, 6, 2, 6));
+    expect(games.first.savedAt, DateTime(2026, 12, 30, 12));
+    // Nothing left beside.
+    expect(temp.listSync().where((f) => f.path.endsWith('.tmp')), isEmpty);
+  });
+
+  test('files from before games had ids', () async {
+    final store = SaveStore(temp);
+    void old(String name, int hours) => File('${temp.path}/$name.json')
+        .writeAsStringSync(
+          jsonEncode(
+            toFileJson(game(hours), DateTime(2026, 12, 29))..remove('gameId'),
+          ),
+        );
+    old('autosave', 40);
+    old('1914-06-03 08h - saved 2026-12-29 10-42', 56);
+
+    // The old autosave is a game, which goes on in the same file.
+    final before = (await store.games()).single.game;
+    expect(before.state.gameTime, DateTime.utc(1914, 6, 2, 16));
+    await store.keep(before);
+    expect(temp.listSync(), hasLength(2));
+
+    // An old save is always the same game.
+    final save = (await store.list()).singleWhere((s) => !s.autosave).file;
+    expect((await store.load(save)).gameId, (await store.load(save)).gameId);
+  });
+
+  test("a game's id never makes a path", () {
+    expect(autosaveName('../../x:y'), 'autosave ______x_y.json');
+  });
+
+  test('the store: saves, the autosave, newest first, load', () async {
     final store = SaveStore(Directory('${temp.path}/saves'));
     expect(await store.list(), isEmpty); // no folder yet
     await store.save(game(10), now: DateTime(2026, 12, 29, 10));
     await store.save(game(20), now: DateTime(2026, 12, 29, 11));
-    await store.save(game(30), now: DateTime(2026, 12, 29, 12), autosave: true);
-    // The autosave slot is overwritten, not added.
-    await store.save(game(40), now: DateTime(2026, 12, 29, 13), autosave: true);
+    await store.keep(game(30), now: DateTime(2026, 12, 29, 12));
+    // The autosave is overwritten, not added.
+    await store.keep(game(40), now: DateTime(2026, 12, 29, 13));
     // Not a save: left out.
     File('${store.folder.path}/notes.json').writeAsStringSync('{}');
 

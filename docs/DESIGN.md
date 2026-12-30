@@ -916,7 +916,7 @@ Orders:
       The VPS's REST API serves the `openprovinces` schema, and email
       logins are on for those accounts.
     - 4d. the **online backend** (`supabase_flutter`, `app/lib/online/`):
-      a "Play online" button signs in (email + password), lists my
+      the home screen (below) signs in (email + password), lists my
       matches and opens one. The app reads the whole state (the MVP shows
       everything; a per-player view comes with fog of war), caught up to
       now (the real time since its tick × its speed, 5 minutes at most),
@@ -926,19 +926,35 @@ Orders:
       caught up, with our orders the server hasn't applied yet applied
       again on top. An order is applied locally at once and sent to
       `orders`; a refused one, or one not sent, shows as a note. Online
-      there is no pause, speed picker, Save or autosave; Load goes back
-      to a local game. The Supabase's address and anon key are given at
-      build time (`--dart-define`, or `--dart-define-from-file` with
+      there is no pause, speed picker, Save, Load or autosave. The
+      Supabase's address and anon key are given at build time
+      (`--dart-define`, or `--dart-define-from-file` with
       `app/online.json`, never in git); without the key the app is local
       only.
     - The app reaches the Supabase at the website's address (below), set
       in `app/online.json`; an SSH tunnel is no longer needed.
+  - **The home screen** (`app/lib/home/`, built): the app opens on it,
+    not on a map. One card per game: a small map with the cities in their
+    nations' colours, who I play, the story date, and a button to open it.
+    - **Online**: my matches (only a running one opens), Refresh, Sign
+      in; signed out, only the Sign in button. A match's card needs
+      only the players and provinces of its state.
+    - **On this device**: the local games, the last played first, New
+      game (the test game for now) and Load a save. Each game has its
+      own autosave (§12, Storage). In a browser they are kept in memory
+      only (`LocalGames`: `SaveStore` or `MemoryGames`), and the page
+      says so.
+    - **Home** in the map's app bar (or a browser's back) leaves the
+      game: a local one stops and is kept as it is, and opens paused; if
+      it can't be saved, a dialog asks first. A new game left untouched
+      isn't kept. A match online goes on, on the server.
+    - Later: delete a local game, watch a finished match, create and join
+      matches (step 5).
   - **The website** (the app in a browser), in pieces:
     - W1 (built): the app runs in a browser. Without an account, the
       test game against the bot; there are no files there, so no Save,
-      Load or autosave (`LocalBackend.canSave`, `MapScreen.files`), and
-      Ctrl+S and Ctrl+O stay the browser's; a button leaves an online
-      match for a new local game. About shows the licence and links the
+      Load or autosave (`LocalBackend.canSave`), and Ctrl+S and Ctrl+O
+      stay the browser's. About shows the licence and links the
       source code (the AGPL asks for it). The browser must compute the
       same game as the server: the engine's tests also run as JavaScript
       (`dart test -p node`).
@@ -1239,13 +1255,17 @@ Not decided: ideas to discuss before building them.
   one would (tested). The app (`game/save_files.dart`): files in a
   **saves folder** (Documents/OpenProvinces/saves), named by story time
   and when saved ("1914-06-03 08h - saved 2026-12-29 10-42.json"); each
-  holds the story time and when it was saved (for the list), who plays
+  holds the story time and when it was saved (for the list), which game
+  it is (an id kept all along; in older files, their name), who plays
   at this screen, the map's asset (the map's id isn't its file name),
   and the engine's state. A **Save** button (Ctrl+S, a note says the
-  file) and an **autosave** slot ("autosave.json") overwritten at every
-  story midnight. **Load** (app bar, Ctrl+O) lists the saves, newest
-  first: story time, "Saved 29/12/2026 10:42" or "Autosave ..."; the one
-  picked replaces the running game, paused.
+  file) and one **autosave** per game ("autosave", then its id; the
+  "autosave.json" from before is a game too), overwritten at every story
+  midnight and when the game is left. **Load** (home screen, or app bar,
+  Ctrl+O) lists the saves, newest first: story time, "Saved 29/12/2026
+  10:42" or "Autosave ..."; the one picked opens paused, in place of the
+  game shown (kept first). A save is a moment of its game: going on from
+  it overwrites that game's autosave.
 - **Gun types** (later, once defences matter): today every gun is a
   field gun (12 km range). WWI artillery came in families, each with its
   own job:

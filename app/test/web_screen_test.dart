@@ -1,18 +1,26 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openprovinces/game/local_games.dart';
+import 'package:openprovinces/game/open_game.dart';
+import 'package:openprovinces/game/save_files.dart';
 import 'package:openprovinces/map/map_screen.dart';
 import 'package:openprovinces/map/map_view.dart';
 
 /// The game screen as in a browser (no files), and its keys while typing.
 void main() {
   Future<void> open(WidgetTester tester, {required bool files}) async {
+    // This folder is never made: these tests save nothing.
+    final games = files ? SaveStore(Directory('no saves')) : MemoryGames();
     // Real file reading (the map) never finishes on the tests' fake clock.
-    await tester.runAsync(() async {
-      await tester.pumpWidget(MaterialApp(home: MapScreen(files: files)));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump();
+    final game = await tester.runAsync(() => newTestGame(games));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(open: game!, games: games),
+      ),
+    );
   }
 
   testWidgets('with files: Save and Load', (tester) async {

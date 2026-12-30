@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'map/map_screen.dart';
+import 'home/home_screen.dart';
 import 'online/online_config.dart';
 import 'settings.dart';
 
@@ -16,7 +16,10 @@ Future<void> main() async {
 const seedColor = Color(0xFF5D6B3A);
 
 class OpenProvincesApp extends StatelessWidget {
-  const OpenProvincesApp({super.key});
+  const OpenProvincesApp({super.key, this.home = const HomeScreen()});
+
+  /// The first screen (a test gives one that keeps no files).
+  final Widget home;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -31,7 +34,7 @@ class OpenProvincesApp extends StatelessWidget {
         ),
       ),
       themeMode: mode,
-      home: const MapScreen(),
+      home: home,
     ),
   );
 }

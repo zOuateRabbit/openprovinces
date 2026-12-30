@@ -17,10 +17,12 @@ const neutralColor = Colors.grey;
 
 /// The colour of [playerId] in [state], or grey for null and for the
 /// neutral side (a neutral city's garrison in a battle).
-Color colorOf(GameState state, String? playerId) {
-  final i = state.players.indexWhere((p) => p.id == playerId);
-  return i < 0 ? neutralColor : playerColors[i % playerColors.length];
-}
+Color colorOf(GameState state, String? playerId) =>
+    playerColorAt(state.players.indexWhere((p) => p.id == playerId));
+
+/// The colour of a match's player number [i] (from 0); grey if below 0.
+Color playerColorAt(int i) =>
+    i < 0 ? neutralColor : playerColors[i % playerColors.length];
 
 /// The name of [playerId] in [state], or "Neutral" for the neutral side.
 String playerName(GameState state, String playerId) =>

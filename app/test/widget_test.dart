@@ -18,7 +18,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/main.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:openprovinces/game/local_games.dart';
 import 'package:openprovinces/game/side_panel.dart';
+import 'package:openprovinces/home/home_screen.dart';
 import 'package:openprovinces/settings.dart'
     show bombardKm, panelOpen, themeMode, unitSymbols;
 import 'package:openprovinces/map/army_labels.dart';
@@ -30,15 +32,26 @@ import 'package:openprovinces/map/map_view.dart';
 import 'package:openprovinces/map/unit_symbols.dart';
 
 void main() {
-  /// Starts the app and waits until the test map is loaded and drawn.
+  /// Starts the app, then a new game from the home screen, and waits until
+  /// its map is loaded and drawn.
   Future<void> startApp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      OpenProvincesApp(
+        home: HomeScreen(
+          openGames: () async => MemoryGames(), // never the real saves
+          openAccount: () => null,
+        ),
+      ),
+    );
+    await tester.pump();
     // Widget tests run on a fake clock, where real file reading never
     // finishes; runAsync lets the asset load for real.
     await tester.runAsync(() async {
-      await tester.pumpWidget(const OpenProvincesApp());
+      await tester.tap(find.text('New game'));
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pump(); // draw the frame with the loaded map
+    await tester.pump(); // the game screen starts to come in
+    await tester.pump(const Duration(seconds: 1)); // and is there
   }
 
   testWidgets('loads the test map and shows it', (tester) async {
