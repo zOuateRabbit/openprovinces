@@ -77,7 +77,7 @@ GameState driftMorale(GameState state, GameMap map, Duration elapsed) {
 
 /// How fast an army regains morale while it rests, per story day.
 /// (placeholder)
-const restMoralePerDay = 10.0;
+const restMoralePerDay = 25.0;
 
 /// [state] after [elapsed] story time of rest: every army standing in one
 /// of its owner's cities, not fighting, regains [restMoralePerDay], up to

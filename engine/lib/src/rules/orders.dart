@@ -6,6 +6,7 @@ import '../model/match_state.dart';
 import 'battle.dart';
 import 'movement.dart';
 import 'pathfinding.dart';
+import 'road_control.dart';
 
 /// [state] with army [armyId] sent to province [destination] along the
 /// fastest route. Only the army's owner, [playerId], may order it. If no
@@ -18,7 +19,12 @@ GameState orderMove(
   String destination,
 ) {
   final army = _ownArmy(state, playerId, armyId);
-  final routed = _route(army.copyWith(waypoints: const []), map, destination);
+  final routed = _route(
+    army.copyWith(waypoints: const []),
+    state,
+    map,
+    destination,
+  );
   if (routed == null) return state;
   return _replace(state, _pullOut(state, army, routed.withStop(null)));
 }
@@ -39,6 +45,7 @@ GameState orderMoveTo(
   final army = _ownArmy(state, playerId, armyId);
   final best = _routeToRoad(
     army.copyWith(waypoints: const []),
+    state,
     map,
     roadId,
     km,
@@ -84,11 +91,11 @@ GameState orderAddStop(
   // Is there a way there from where the route will end?
   var end = atRouteEnd(army, map);
   for (final w in army.waypoints) {
-    final leg = routeTo(end.copyWith(waypoints: const []), map, w);
+    final leg = routeTo(end.copyWith(waypoints: const []), state, map, w);
     if (leg == null) return state;
     end = atRouteEnd(leg, map);
   }
-  if (routeTo(end, map, stop) == null) return state;
+  if (routeTo(end, state, map, stop) == null) return state;
   return _replace(state, army.copyWith(waypoints: [...army.waypoints, stop]));
 }
 
@@ -124,23 +131,41 @@ Army atRouteEnd(Army army, GameMap map) {
       .withStop(null);
 }
 
-/// [army] on its way to [stop] by the fastest way, keeping its waypoints;
-/// null if there is no route.
-Army? routeTo(Army army, GameMap map, Waypoint stop) => switch (stop) {
-  Waypoint(:final provinceId?) => _route(army, map, provinceId)?.withStop(null),
-  Waypoint(:final roadId?, :final km?) => _routeToRoad(army, map, roadId, km),
-  _ => null,
-};
+/// [army] on its way to [stop] by the fastest way, with the roads held as
+/// they are in [state], keeping its waypoints; null if there is no route.
+Army? routeTo(Army army, GameState state, GameMap map, Waypoint stop) =>
+    switch (stop) {
+      Waypoint(:final provinceId?) => _route(
+        army,
+        state,
+        map,
+        provinceId,
+      )?.withStop(null),
+      Waypoint(:final roadId?, :final km?) => _routeToRoad(
+        army,
+        state,
+        map,
+        roadId,
+        km,
+      ),
+      _ => null,
+    };
 
 /// [army] on its way to [km] along road [roadId], where it stops, by the
 /// fastest way (see [orderMoveTo]); null if there is no route.
-Army? _routeToRoad(Army army, GameMap map, String roadId, double km) {
+Army? _routeToRoad(
+  Army army,
+  GameState state,
+  GameMap map,
+  String roadId,
+  double km,
+) {
   final road = map.road(roadId);
   final stopKm = km.clamp(0.0, road.length);
   Army? best;
   var bestDays = double.infinity;
   for (final end in [road.provinceA, road.provinceB]) {
-    final routed = _route(army, map, end);
+    final routed = _route(army, state, map, end);
     if (routed == null) continue;
     final Army candidate;
     if (routed.roadId == roadId && routed.path.isEmpty) {
@@ -155,7 +180,7 @@ Army? _routeToRoad(Army army, GameMap map, String roadId, double km) {
           .copyWith(path: [...routed.path, roadId])
           .withStop(stopKm);
     }
-    final days = daysToArrive(candidate, map);
+    final days = daysToArrive(candidate, state, map);
     if (days < bestDays) {
       best = candidate;
       bestDays = days;
@@ -190,12 +215,13 @@ GameState orderStop(GameState state, String playerId, String armyId) {
 }
 
 /// [army] on its way to [destination], or null if there is no route.
-Army? _route(Army army, GameMap map, String destination) {
+Army? _route(Army army, GameState state, GameMap map, String destination) {
   final roadId = army.roadId;
+  final owner = army.ownerId;
 
   // In a city: the fastest path from here.
   if (roadId == null) {
-    final path = findPath(map, army.provinceId, destination);
+    final path = findPath(state, map, owner, army.provinceId, destination);
     if (path == null) return null;
     if (path.isEmpty) return army; // already there
     return army.startRoad(path.first, path.sublist(1));
@@ -205,13 +231,17 @@ Army? _route(Army army, GameMap map, String destination) {
   final road = map.road(roadId);
   final ahead = road.otherEnd(army.provinceId);
   final behind = army.provinceId;
-  final pathAhead = findPath(map, ahead, destination);
-  final pathBack = findPath(map, behind, destination);
+  final pathAhead = findPath(state, map, owner, ahead, destination);
+  final pathBack = findPath(state, map, owner, behind, destination);
   if (pathAhead == null || pathBack == null) return null;
 
-  final roadCost = road.length / road.quality;
-  final costAhead = (1 - army.progress) * roadCost + pathCost(map, pathAhead);
-  final costBack = army.progress * roadCost + pathCost(map, pathBack);
+  final km = kmFromA(road, behind, army.progress);
+  final costAhead =
+      roadCost(state, road, owner, km, kmFromA(road, behind, 1)) +
+      pathCost(state, map, owner, pathAhead);
+  final costBack =
+      roadCost(state, road, owner, km, kmFromA(road, behind, 0)) +
+      pathCost(state, map, owner, pathBack);
 
   if (costAhead <= costBack) {
     return army.copyWith(moving: true, path: pathAhead);

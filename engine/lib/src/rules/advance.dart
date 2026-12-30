@@ -13,6 +13,7 @@ import 'morale.dart';
 import 'movement.dart';
 import 'range_fire.dart';
 import 'recruitment.dart';
+import 'road_control.dart';
 import 'road_meetings.dart';
 import 'trenches.dart';
 import 'upkeep.dart';
@@ -34,7 +35,7 @@ GameState advance(GameState state, GameMap map, Duration elapsed) {
   if (map.id != state.mapId) {
     throw ArgumentError('State is for map ${state.mapId}, not ${map.id}');
   }
-  var next = state;
+  var next = withRoadControl(state, map);
   var left = elapsed;
   // At least one slice, even for 0: it starts the battles due now.
   do {
@@ -52,7 +53,9 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   final before = meetOnRoads(state, map, elapsed);
 
   // 1. Every army marches.
-  final moves = [for (final a in before.armies) advanceArmy(a, map, elapsed)];
+  final moves = [
+    for (final a in before.armies) advanceArmy(a, before, map, elapsed),
+  ];
   var next = before.copyWith(
     gameTime: before.gameTime.add(elapsed),
     armies: [for (final m in moves) m.army],
@@ -61,23 +64,36 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   // 2. Cities entered, army by army in list order, each army's in the order
   //    it entered them: a defended city halts the army there (it keeps its
   //    route for after the battle); a free one is taken. (Within a slice,
-  //    army by army; between slices, in time order.)
+  //    army by army; between slices, in time order.) The road it walked is
+  //    its owner's from now on, right behind it.
+  final cornered = <String>{}; // broken armies an enemy city stopped
   for (final (i, m) in moves.indexed) {
-    for (final provinceId in m.entered) {
+    var walked = m.walked;
+    for (final (n, provinceId) in m.entered.indexed) {
       if (hasEnemiesIn(next, provinceId, m.army.ownerId)) {
         next = _halt(next, map, before.armies[i], provinceId);
+        if (isBroken(m.army)) cornered.add(m.army.id);
+        walked = walked.sublist(0, n + 1);
         break; // the cities after this one were never reached
       }
       next = captureIfFree(next, m.army, provinceId);
       // Passing through one of its owner's cities: it refills there.
       next = refillArmy(next, m.army.id, provinceId);
     }
+    for (final w in walked) {
+      next = takeRoad(next, w.road, m.army, w.fromKm, w.toKm);
+    }
   }
+
+  // 2b. The line of a road battle stays at its spot, and every city's owner
+  //     takes over a little more of its roads, where no enemy army stands.
+  next = spreadRoadControl(holdRoadBattles(next, map), map, elapsed);
 
   // 3. A battle starts wherever enemies now stand together, and every
   //    battle fights the hourly steps that are due (a new one: its first
-  //    at once).
-  next = fightBattles(startBattles(next), map);
+  //    at once). A broken army can't pass a defended city either: it fights
+  //    there to the end.
+  next = fightBattles(cornerArmies(startBattles(next), cornered), map);
 
   // 3b. Armies with guns, standing (not marching nor fighting), fire at the
   //     nearest enemy within range their fire mode allows (range_fire.dart).

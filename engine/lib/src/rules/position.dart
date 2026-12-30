@@ -1,4 +1,5 @@
 import '../model/game_map.dart';
+import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'movement.dart';
 import 'orders.dart';
@@ -77,8 +78,8 @@ List<Point> routeOf(Army army, GameMap map) {
 /// The points of [army]'s whole planned route, in km: [routeOf] its
 /// current route, then each leg on to its stops, in turn. Just its
 /// position when it is not moving.
-List<Point> plannedRouteOf(Army army, GameMap map) {
-  final [first, ...rest] = legsOf(army, map);
+List<Point> plannedRouteOf(Army army, GameState state, GameMap map) {
+  final [first, ...rest] = legsOf(army, state, map);
   return [
     ...routeOf(first, map),
     for (final leg in rest)
@@ -88,17 +89,21 @@ List<Point> plannedRouteOf(Army army, GameMap map) {
 
 /// Story days until [army] reaches the end of its whole planned route, its
 /// last stop: [daysToArrive] for each of its [legsOf].
-double plannedDaysToArrive(Army army, GameMap map) =>
-    legsOf(army, map).fold(0.0, (days, leg) => days + daysToArrive(leg, map));
+double plannedDaysToArrive(Army army, GameState state, GameMap map) => legsOf(
+  army,
+  state,
+  map,
+).fold(0.0, (days, leg) => days + daysToArrive(leg, state, map));
 
 /// [army] as it is, then, if it is marching, the army as it will set off
-/// on each leg to its stops, in turn (with no stops of its own).
-List<Army> legsOf(Army army, GameMap map) {
+/// on each leg to its stops, in turn (with no stops of its own), with the
+/// roads held as they are in [state].
+List<Army> legsOf(Army army, GameState state, GameMap map) {
   final legs = [army];
   if (!army.moving) return legs;
   for (final stop in army.waypoints) {
     final end = atRouteEnd(legs.last, map).copyWith(waypoints: const []);
-    final leg = routeTo(end, map, stop);
+    final leg = routeTo(end, state, map, stop);
     if (leg == null) break;
     legs.add(leg);
   }

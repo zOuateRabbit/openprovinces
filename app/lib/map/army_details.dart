@@ -130,7 +130,7 @@ class ArmyDetails extends StatelessWidget {
     }
     final left = Duration(
       microseconds:
-          (plannedDaysToArrive(army, map) * Duration.microsecondsPerDay)
+          (plannedDaysToArrive(army, state, map) * Duration.microsecondsPerDay)
               .round(),
     );
     return _Fact(

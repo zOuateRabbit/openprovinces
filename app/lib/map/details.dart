@@ -187,7 +187,9 @@ class DetailLines extends StatelessWidget {
         '${map.province(r.provinceA).name} – ${map.province(r.provinceB).name}',
         'Length: ${r.length.toStringAsFixed(0)} km',
         if (r.quality < 1) 'Slow track (×${r.quality})',
-        'Infantry: ${_infantryDays(r).toStringAsFixed(1)} days',
+        _heldLine(r),
+        'Infantry: ${_infantryDays(r).toStringAsFixed(1)} days if all theirs, '
+            '${(_infantryDays(r) / foreignRoadSpeed).toStringAsFixed(1)} if not',
       ],
       _ => <String>['?'],
     };
@@ -208,11 +210,28 @@ class DetailLines extends StatelessWidget {
     );
   }
 
+  /// Who holds [r]: "Held by Westmark", "Neutral", or, when shared,
+  /// "Held by: Westmark 10.5 km, Eastholm 4.5 km".
+  String _heldLine(Road r) {
+    final held = <String?, double>{};
+    var from = 0.0;
+    for (final s in stretchesOf(state, r)) {
+      held[s.ownerId] = (held[s.ownerId] ?? 0) + s.toKm - from;
+      from = s.toKm;
+    }
+    String name(String? id) => id == null ? 'neutral' : _playerName(id);
+    if (held.length == 1) {
+      final only = held.keys.single;
+      return only == null ? 'Neutral' : 'Held by ${name(only)}';
+    }
+    return 'Held by: ${[for (final MapEntry(:key, :value) in held.entries) '${name(key)} ${value.toStringAsFixed(1)} km'].join(', ')}';
+  }
+
   /// 4.0 -> "4", 2.5 -> "2.5": no ".0" on whole numbers.
   String _number(double n) => n.toStringAsFixed(n % 1 == 0 ? 0 : 1);
 
-  /// Days for infantry to march the whole road, with the same formula as
-  /// the engine's movement: km/day × road quality.
+  /// Days for infantry to march the whole road if its owner holds it all,
+  /// with the same formula as the engine's movement: km/day × road quality.
   double _infantryDays(Road r) =>
       r.length / (unitSpeedsKmPerDay['infantry']! * r.quality);
 }
@@ -228,9 +247,12 @@ String armyStatus(GameState state, GameMap map, Army a) {
         : 'Stopped on the road';
   }
   final city = map.province(battle.provinceId).name;
+  final doing = battle.corneredIds.contains(a.id)
+      ? 'Cornered, fighting to the end'
+      : 'Fighting';
   final where = battle.roadId == null
-      ? 'Fighting at $city'
-      : 'Fighting on the road near $city';
+      ? '$doing at $city'
+      : '$doing on the road near $city';
   final onItsWay = battle.roadId == null
       ? a.path.isNotEmpty
       : battle.haltedIds.contains(a.id);

@@ -295,6 +295,7 @@ GameState _toSoonestSpot(
       if (identical(sent, state)) continue; // no route
       final days = daysToArrive(
         sent.armies.firstWhere((a) => a.id == armyId),
+        state,
         map,
       );
       if (days < bestDays) {

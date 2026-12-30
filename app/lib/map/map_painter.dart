@@ -96,27 +96,39 @@ class MapPainter extends CustomPainter {
     final toScreen = layout.toScreen;
     final s = layout.symbolScale;
 
-    // 2. Roads first, so the cities are drawn on top of them.
+    // 2. Roads first, so the cities are drawn on top of them: each stretch
+    //    in the colour of who holds it.
     for (final road in map.roads) {
       // A slow road (quality < 1) is drawn lighter and thinner than a normal
       // one.
       final slow = road.quality < 1;
-      final paint = Paint()
-        ..color = switch ((slow, dark)) {
-          (false, false) => Colors.grey.shade700,
-          (true, false) => Colors.grey.shade400,
-          (false, true) => Colors.grey.shade400,
-          (true, true) => Colors.grey.shade700,
-        }
-        ..strokeWidth = (slow ? 1.5 : 3) * s
-        ..style = PaintingStyle.stroke;
+      final neutral = switch ((slow, dark)) {
+        (false, false) => Colors.grey.shade700,
+        (true, false) => Colors.grey.shade400,
+        (false, true) => Colors.grey.shade400,
+        (true, true) => Colors.grey.shade700,
+      };
       final start = toScreen(road.points.first);
       final path = Path()..moveTo(start.dx, start.dy);
       for (final p in road.points.skip(1)) {
         final o = toScreen(p);
         path.lineTo(o.dx, o.dy);
       }
-      canvas.drawPath(path, paint);
+      final line = path.computeMetrics().firstOrNull;
+      if (line == null) continue; // no length: nothing to draw
+      final pxPerKm = line.length / road.length;
+      var from = 0.0;
+      for (final stretch in stretchesOf(state, road)) {
+        final to = stretch.toKm * pxPerKm;
+        canvas.drawPath(
+          line.extractPath(from, to),
+          Paint()
+            ..color = roadColor(state, stretch.ownerId, neutral)
+            ..strokeWidth = (slow ? 1.5 : 3) * s
+            ..style = PaintingStyle.stroke,
+        );
+        from = to;
+      }
     }
 
     // 2b. After the roads, under the cities: routes, a wide line in the
@@ -179,7 +191,7 @@ class MapPainter extends CustomPainter {
     final spots = <(double, double)>{};
     for (final moving in drag?.armies ?? const <Army>[]) {
       if (moving.guns == 0) continue;
-      final end = plannedRouteOf(moving, map).last;
+      final end = plannedRouteOf(moving, state, map).last;
       if (!spots.add((end.x, end.y))) continue;
       _drawRange(
         canvas,
@@ -598,7 +610,7 @@ class MapPainter extends CustomPainter {
     if (!army.moving) return;
     _drawRouteLine(canvas, army, toScreen, s, alpha: alpha, width: width);
     if (!stops) return;
-    final legs = legsOf(army, map);
+    final legs = legsOf(army, state, map);
     final color = colorOf(state, army.ownerId);
     for (final leg in legs.take(legs.length - 1)) {
       final c = toScreen(positionOf(atRouteEnd(leg, map), map));
@@ -622,7 +634,7 @@ class MapPainter extends CustomPainter {
     required double alpha,
     required double width,
   }) {
-    final points = plannedRouteOf(army, map).map(toScreen).toList();
+    final points = plannedRouteOf(army, state, map).map(toScreen).toList();
     final route = Path()..moveTo(points.first.dx, points.first.dy);
     for (final p in points.skip(1)) {
       route.lineTo(p.dx, p.dy);

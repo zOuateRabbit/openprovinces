@@ -76,6 +76,34 @@ void main() {
     expect(formatDuration(const Duration(days: 2)), '2d 0h');
   });
 
+  testWidgets('a road says who holds it', (tester) async {
+    final start = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+      extraOwners: {'B': 'p1'},
+    );
+    Future<void> show(GameState state, String road) => tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailLines(map: map, state: state, item: map.road(road)),
+        ),
+      ),
+    );
+    await show(start, 'r1'); // Westmark to Northwood, both Westmark's
+    expect(find.text('Held by Westmark'), findsOneWidget);
+    await show(start, 'r2'); // to Midvale, neutral
+    expect(
+      find.text('Held by: Westmark 7.5 km, neutral 7.5 km'),
+      findsOneWidget,
+    );
+    await show(start, 'r5'); // Midvale to Southfen, both neutral
+    expect(find.text('Neutral'), findsOneWidget);
+  });
+
   test('armyStatus: in a city, fighting, fighting on its way', () {
     final state = battleInMidvale();
     expect(
@@ -118,6 +146,16 @@ void main() {
     expect(
       armyStatus(state, map, state.armies[0]),
       'Fighting on the road near Midvale, then to Eastholm',
+    );
+    final cornered = state.copyWith(
+      battles: [
+        state.battles.single.copyWith(corneredIds: [state.armies[0].id]),
+      ],
+    );
+    expect(
+      armyStatus(cornered, map, state.armies[0]),
+      'Cornered, fighting to the end on the road near Midvale, '
+      'then to Eastholm',
     );
     final stopped = state.copyWith(battles: const []);
     expect(armyStatus(stopped, map, state.armies[0]), 'Stopped on the road');

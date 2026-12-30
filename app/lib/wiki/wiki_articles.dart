@@ -182,9 +182,22 @@ final List<WikiArticle> wikiArticles = [
           ['With guns', '${_num(gunSpeedKmPerDay)} km a story day'],
         ],
       ),
+      const WikiText('A poor road slows everyone down.'),
+      const WikiTitle('Whose road it is'),
+      WikiText(
+        'That is the speed on your own roads. On the map, each stretch of a '
+        'road has the colour of who holds it. On the stretches '
+        'held by someone else, or by nobody, armies march at '
+        '${(foreignRoadSpeed * 100).round()} % of it. A road between two of '
+        'your cities is all yours; between yours and another\'s, half is. '
+        'When a city changes hands, its new owner takes over its roads '
+        'little by little, ${_num(roadControlKmPerDay)} km a story day.',
+      ),
       const WikiText(
-        'A poor road slows everyone down, and so does size: a very big army '
-        'marches at down to half the speed.',
+        'An army takes the road it marches along, right behind it: those '
+        'that follow go at full speed. Where it stands, the enemy can\'t '
+        'take the road back; once it leaves, the line drifts back to the '
+        'middle. A broken army holds nothing.',
       ),
       const WikiTitle('Orders'),
       const WikiList([
@@ -255,6 +268,9 @@ final List<WikiArticle> wikiArticles = [
             '${_num(10 * moraleLossFactor)} morale.',
         'Below ${_num(breakMorale)} morale it breaks and flees to your '
             'nearest city. With no city left, it surrenders.',
+        'A fleeing army can\'t pass through an enemy. Blocked or caught up, '
+            'it is cornered: it fights to the end, and marches on if it '
+            'wins.',
         'You can order an army out of a battle, for '
             '${_num(pullOutMorale)} morale.',
         'A garrison never leaves: it fights to the last man.',

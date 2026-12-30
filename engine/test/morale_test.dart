@@ -128,10 +128,10 @@ void main() {
           ],
         );
 
-    test('in an own city: +10 a day', () {
+    test('in an own city: +25 a day', () {
       final state = tired(game(), 'B', 50);
       final after = restArmies(state, const Duration(hours: 12));
-      expect(after.armies[0].morale, closeTo(55, 1e-9));
+      expect(after.armies[0].morale, closeTo(62.5, 1e-9));
     });
 
     test('up to 100', () {

@@ -389,7 +389,7 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
       return (armies: const [], pointer: pointer, note: null);
     }
     final days = planned
-        .map((a) => plannedDaysToArrive(a, game.map))
+        .map((a) => plannedDaysToArrive(a, game.state, game.map))
         .reduce((a, b) => a > b ? a : b);
     final time = Duration(
       microseconds: (days * Duration.microsecondsPerDay).round(),
@@ -426,7 +426,7 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
       return 'Guns: holding fire';
     }
     final first = gunners.any((a) => a.fireMode == FireMode.atWill);
-    final at = plannedRouteOf(gunners.first, game.map).last;
+    final at = plannedRouteOf(gunners.first, game.state, game.map).last;
     final target = targetsFrom(
       game.state,
       game.map,

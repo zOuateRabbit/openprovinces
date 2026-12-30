@@ -30,6 +30,12 @@ Map<String, dynamic> gameStateToJson(GameState state) => {
     for (final MapEntry(:key, :value) in state.provinces.entries)
       key: _provinceToJson(value),
   },
+  'roads': {
+    for (final MapEntry(:key, :value) in state.roads.entries)
+      key: [
+        for (final s in value) {'ownerId': s.ownerId, 'toKm': s.toKm},
+      ],
+  },
   'armies': [for (final a in state.armies) _armyToJson(a)],
   'battles': [for (final b in state.battles) _battleToJson(b)],
   'barrages': [for (final b in state.barrages) _barrageToJson(b)],
@@ -67,6 +73,15 @@ GameState gameStateFromJson(Map<String, dynamic> json) {
     provinces: {
       for (final MapEntry(:key, :value) in (json['provinces'] as _Json).entries)
         key: _provinceFromJson(value as _Json),
+    },
+    // Missing in saves from before road control: then as at a match's start.
+    roads: {
+      for (final MapEntry(:key, :value)
+          in (json['roads'] as _Json? ?? const {}).entries)
+        key: [
+          for (final s in _list(value))
+            RoadStretch(s['ownerId'] as String?, _double(s['toKm'])),
+        ],
     },
     armies: [for (final a in _list(json['armies'])) _armyFromJson(a)],
     battles: [for (final b in _list(json['battles'])) _battleFromJson(b)],
@@ -316,6 +331,7 @@ _Json _battleToJson(Battle b) => {
   'atKm': b.atKm,
   'armyIds': b.armyIds,
   'haltedIds': b.haltedIds,
+  'corneredIds': b.corneredIds,
   'startedAt': _time(b.startedAt),
   'nextStepAt': _time(b.nextStepAt),
   'stepStartedAt': b.stepStartedAt == null ? null : _time(b.stepStartedAt!),
@@ -358,6 +374,7 @@ Battle _battleFromJson(_Json json) => Battle(
   atKm: _double(json['atKm']),
   armyIds: _strings(json['armyIds']),
   haltedIds: _strings(json['haltedIds']),
+  corneredIds: _strings(json['corneredIds'] ?? const []), // new: may miss
   startedAt: _parseTime(json['startedAt']),
   nextStepAt: _parseTime(json['nextStepAt']),
   stepStartedAt: _parseTimeOrNull(json['stepStartedAt']),

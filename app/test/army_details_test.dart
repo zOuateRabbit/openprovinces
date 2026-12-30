@@ -90,7 +90,7 @@ void main() {
   ) async {
     final state = const MarchOrder('army-1', 'E').apply(start(), map, 'p1');
     final army = state.armies[0];
-    final days = plannedDaysToArrive(army, map);
+    final days = plannedDaysToArrive(army, state, map);
     final story = Duration(
       microseconds: (days * Duration.microsecondsPerDay).round(),
     );

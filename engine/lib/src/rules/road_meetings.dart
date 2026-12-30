@@ -6,12 +6,18 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
 import 'movement.dart';
+import 'road_control.dart';
 
 /// How far an army of [men] reaches along a road, in km: two enemy armies
 /// on the same road meet when they are no further apart than their reaches
 /// added up. Grows slowly with size: 1k men 0.8 km, 10k 1.5 km, 100k
 /// 2.5 km. *(placeholder)*
 double roadReachKm(int men) => 0.5 + log(1 + men / 1000) / ln10;
+
+/// How close an enemy coming up behind a broken army must get to catch it,
+/// in km. (Not its reach: the winner of a battle starts within reach of the
+/// army it broke, and would never let it go.)
+const catchUpKm = 0.1;
 
 /// [state] with the road battles that start or grow within the next
 /// [elapsed] story time, each at the exact moment it happens, in time order:
@@ -22,9 +28,15 @@ double roadReachKm(int men) => 0.5 + log(1 + men / 1000) / ln10;
 ///   battle's spot comes within its own reach: it stops there and fights.
 ///
 /// Run before the armies march: an army entering a road during [elapsed] is
-/// only seen at the next run. Armies already in a battle, or broken (morale
-/// under [breakMorale]), meet and join no one. Armies already within reach
-/// meet or join at once, unless moving apart (pulled out, or turned back).
+/// only seen at the next run. Armies already in a battle meet and join no
+/// one. Armies already within reach meet or join at once, unless moving
+/// apart (pulled out, or turned back).
+///
+/// A broken army (see [isBroken]) looks for no fight, but can't pass through
+/// an enemy: it meets one in its way like any other army, and one behind it
+/// that catches up ([catchUpKm]); it joins a battle only if an enemy in it
+/// is in its way. It is then cornered: it fights to the end. Two broken
+/// enemies avoid each other.
 GameState meetOnRoads(GameState state, GameMap map, Duration elapsed) {
   final days = elapsed.inMicroseconds / Duration.microsecondsPerDay;
   var next = state;
@@ -32,7 +44,6 @@ GameState meetOnRoads(GameState state, GameMap map, Duration elapsed) {
     final free = [
       for (final a in next.armies)
         if (a.roadId != null &&
-            a.morale >= breakMorale &&
             troopCount(a.units) > 0 &&
             battleOf(next, a) == null)
           a,
@@ -48,14 +59,14 @@ GameState meetOnRoads(GameState state, GameMap map, Duration elapsed) {
     for (final (i, a) in free.indexed) {
       for (final b in free.skip(i + 1)) {
         if (a.roadId != b.roadId || a.ownerId == b.ownerId) continue;
-        consider(a, b, null, _meetingIn(a, b, map, days));
+        consider(a, b, null, _meetingIn(next, a, b, map, days));
       }
     }
     for (final battle in next.battles) {
       if (battle.roadId == null) continue;
       for (final a in free) {
         if (a.roadId != battle.roadId) continue;
-        consider(a, null, battle, _joiningIn(a, battle, map, days));
+        consider(a, null, battle, _joiningIn(next, a, battle, map, days));
       }
     }
     final found = first;
@@ -67,27 +78,132 @@ GameState meetOnRoads(GameState state, GameMap map, Duration elapsed) {
 }
 
 /// In how many story days enemies [a] and [b] come within reach of each
-/// other on their road, if it is within [days]; null if they don't. Each
-/// marches at a steady speed until it leaves the road or stops.
-double? _meetingIn(Army a, Army b, GameMap map, double days) {
+/// other on their road, if it is within [days]; null if they don't.
+double? _meetingIn(GameState state, Army a, Army b, GameMap map, double days) {
+  if (isBroken(a) && isBroken(b)) return null; // they avoid each other
   final road = map.road(a.roadId!);
-  return _withinIn(
-    gap: _kmFromA(b, road) - _kmFromA(a, road),
-    closing: _kmPerDay(b, road) - _kmPerDay(a, road),
-    reach: roadReachKm(troopCount(a.units)) + roadReachKm(troopCount(b.units)),
-    limit: [days, daysOnRoad(a, map), daysOnRoad(b, map)].reduce(min),
+  final chased =
+      _runsFrom(a, _kmFromA(b, road), road) ||
+      _runsFrom(b, _kmFromA(a, road), road);
+  return _reachedIn(
+    state,
+    road,
+    a,
+    b,
+    _kmFromA(b, road),
+    reach: chased
+        ? catchUpKm
+        : roadReachKm(troopCount(a.units)) + roadReachKm(troopCount(b.units)),
+    limit: [
+      days,
+      daysOnRoad(a, state, map),
+      daysOnRoad(b, state, map),
+    ].reduce(min),
   );
 }
 
-/// In how many story days road [battle]'s spot comes within [army]'s
-/// reach, if it is within [days]; null if it doesn't.
-double? _joiningIn(Army army, Battle battle, GameMap map, double days) {
+/// Whether [army] is broken and on the march, with [km] (from [road]'s
+/// provinceA end) behind it.
+bool _runsFrom(Army army, double km, Road road) =>
+    isBroken(army) && army.moving && !_isAhead(army, km, road);
+
+/// Whether [km] (from [road]'s provinceA end) is ahead of [army] on its way
+/// along [road].
+bool _isAhead(Army army, double km, Road road) =>
+    army.provinceId == road.provinceA
+    ? km > _kmFromA(army, road)
+    : km < _kmFromA(army, road);
+
+/// Where the first enemy in broken [army]'s way among those fighting in road
+/// [battle] stands, in km from [road]'s provinceA end; null if there is none.
+double? _enemyInWay(GameState state, Army army, Battle battle, Road road) {
+  if (!army.moving) return null;
+  final ahead = [
+    for (final e in state.armies)
+      if (e.ownerId != army.ownerId && battleOf(state, e)?.id == battle.id)
+        if (_isAhead(army, _kmFromA(e, road), road)) _kmFromA(e, road),
+  ];
+  if (ahead.isEmpty) return null;
+  return ahead.reduce(army.provinceId == road.provinceA ? min : max);
+}
+
+/// In how many story days road [battle]'s spot (for a broken army: the first
+/// enemy in its way there) comes within [army]'s reach, if it is within
+/// [days]; null if it doesn't.
+double? _joiningIn(
+  GameState state,
+  Army army,
+  Battle battle,
+  GameMap map,
+  double days,
+) {
   final road = map.road(army.roadId!);
-  return _withinIn(
-    gap: battle.atKm - _kmFromA(army, road),
-    closing: -_kmPerDay(army, road), // the spot doesn't move
+  final km = isBroken(army)
+      ? _enemyInWay(state, army, battle, road)
+      : battle.atKm;
+  if (km == null) return null;
+  return _reachedIn(
+    state,
+    road,
+    army,
+    null, // the armies fighting there don't move
+    km,
     reach: roadReachKm(troopCount(army.units)),
-    limit: min(days, daysOnRoad(army, map)),
+    limit: min(days, daysOnRoad(army, state, map)),
+  );
+}
+
+/// In how many story days [army] and [other], which is at [otherKm] on the
+/// same [road] (null: a spot there), are [reach] km apart or less, if
+/// within [limit] days; null if not. Their speeds change where the road's
+/// stretches do, so it is looked for from one change to the next.
+double? _reachedIn(
+  GameState state,
+  Road road,
+  Army army,
+  Army? other,
+  double otherKm, {
+  required double reach,
+  required double limit,
+}) {
+  var km = _kmFromA(army, road);
+  var at = 0.0;
+  while (true) {
+    final a = _steady(state, army, road, km);
+    final b = _steady(state, other, road, otherKm);
+    final days = [limit - at, a.days, b.days].reduce(min);
+    final t = _withinIn(
+      gap: otherKm - km,
+      closing: b.kmPerDay - a.kmPerDay,
+      reach: reach,
+      limit: days,
+    );
+    if (t != null) return at + t;
+    at += days;
+    // (0 days: at the road's end, a rounding hair before the limit.)
+    if (at >= limit || days <= 0) return null;
+    km += a.kmPerDay * days;
+    otherKm += b.kmPerDay * days;
+  }
+}
+
+/// [army]'s speed on [road] at [km] (from its provinceA end), in km per
+/// story day toward its provinceB end (negative toward provinceA), and how
+/// many days it keeps it: until the stretch it is on ends. Not moving, or
+/// no army: 0, forever.
+({double kmPerDay, double days}) _steady(
+  GameState state,
+  Army? army,
+  Road road,
+  double km,
+) {
+  if (army == null || !army.moving) return (kmPerDay: 0, days: double.infinity);
+  final towardB = army.provinceId == road.provinceA;
+  final ahead = paceAhead(state, road, army.ownerId, km, towardB: towardB);
+  final speed = armySpeed(army) * ahead.pace;
+  return (
+    kmPerDay: towardB ? speed : -speed,
+    days: (ahead.untilKm - km).abs() / speed,
   );
 }
 
@@ -110,24 +226,25 @@ double? _withinIn({
 }
 
 /// Where [army] is on [road], in km from its provinceA end.
-double _kmFromA(Army army, Road road) => army.provinceId == road.provinceA
-    ? army.progress * road.length
-    : (1 - army.progress) * road.length;
+double _kmFromA(Army army, Road road) =>
+    kmFromA(road, army.provinceId, army.progress);
 
-/// [army]'s speed along [road], in km per story day toward its provinceB
-/// end (negative toward provinceA); 0 if it isn't moving.
-double _kmPerDay(Army army, Road road) {
-  if (!army.moving) return 0;
-  final speed = armySpeed(army) * road.quality;
-  return army.provinceId == road.provinceA ? speed : -speed;
-}
+/// [x] moved on along its road for [inDays] story days (if it was
+/// marching), and stopped there.
+Army _stopped(GameState state, GameMap map, Army x, double inDays) => x.moving
+    ? marchedOn(x, state, map, inDays * armySpeed(x)).copyWith(moving: false)
+    : x;
 
-/// [x] moved on along its road for [inDays] story days, and stopped there.
-Army _stopped(Army x, Road road, double inDays) {
-  final km = inDays * _kmPerDay(x, road).abs();
-  return x.copyWith(
-    progress: min(1.0, x.progress + km / road.length),
-    moving: false,
+/// [state] with the road between where an army was ([before]) and where it
+/// has stopped ([after]) its owner's (see [takeRoad]).
+GameState _walked(GameState state, GameMap map, Army before, Army after) {
+  final road = map.road(before.roadId!);
+  return takeRoad(
+    state,
+    road,
+    before,
+    _kmFromA(before, road),
+    _kmFromA(after, road),
   );
 }
 
@@ -151,10 +268,11 @@ GameState _join(
   final joined = battle.copyWith(
     armyIds: [...battle.armyIds, army.id],
     haltedIds: [...battle.haltedIds, if (army.moving) army.id],
+    corneredIds: [...battle.corneredIds, if (isBroken(army)) army.id],
     nextStepAt: at.isBefore(battle.nextStepAt) ? at : battle.nextStepAt,
   );
-  final stopped = _stopped(army, map.road(army.roadId!), inDays);
-  return state.copyWith(
+  final stopped = _stopped(state, map, army, inDays);
+  return _walked(state, map, army, stopped).copyWith(
     armies: [for (final x in state.armies) x.id == army.id ? stopped : x],
     battles: [for (final b in state.battles) b.id == battle.id ? joined : b],
   );
@@ -165,8 +283,8 @@ GameState _join(
 GameState _meet(GameState state, GameMap map, Army a, Army b, double inDays) {
   final road = map.road(a.roadId!);
   final at = _timeIn(state, inDays);
-  final sa = _stopped(a, road, inDays);
-  final sb = _stopped(b, road, inDays);
+  final sa = _stopped(state, map, a, inDays);
+  final sb = _stopped(state, map, b, inDays);
   final atKm = (_kmFromA(sa, road) + _kmFromA(sb, road)) / 2;
   final battle = Battle(
     id: 'road:${a.id}:${b.id}',
@@ -179,11 +297,15 @@ GameState _meet(GameState state, GameMap map, Army a, Army b, double inDays) {
       for (final x in [a, b])
         if (x.moving) x.id,
     ],
+    corneredIds: [
+      for (final x in [a, b])
+        if (isBroken(x)) x.id,
+    ],
     startedAt: at,
     nextStepAt: at,
     dayEndsAt: nextMidnight(at),
   );
-  return state
+  return _walked(_walked(state, map, a, sa), map, b, sb)
       .copyWith(
         armies: [
           for (final x in state.armies)

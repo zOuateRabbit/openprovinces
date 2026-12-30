@@ -1,9 +1,18 @@
 import '../model/game_map.dart';
+import '../model/game_state.dart';
+import 'road_control.dart';
 
-/// The fastest roads from [from] to [to], or null if [to] can't be reached
-/// (Dijkstra's algorithm). A road's cost is length / quality: its travel time
-/// at any speed. An empty list means [from] is [to].
-List<String>? findPath(GameMap map, String from, String to) {
+/// The fastest roads from [from] to [to] for an army of [playerId]'s, or
+/// null if [to] can't be reached (Dijkstra's algorithm). A road's cost is
+/// its [roadCost]: its travel time at any speed, with its stretches as they
+/// are now. An empty list means [from] is [to].
+List<String>? findPath(
+  GameState state,
+  GameMap map,
+  String playerId,
+  String from,
+  String to,
+) {
   if (!map.hasProvince(from)) throw ArgumentError('No province $from');
   if (!map.hasProvince(to)) throw ArgumentError('No province $to');
 
@@ -27,7 +36,8 @@ List<String>? findPath(GameMap map, String from, String to) {
     for (final road in map.roadsOf(current)) {
       final next = road.otherEnd(current);
       if (done.contains(next)) continue;
-      final viaCurrent = cost[current]! + road.length / road.quality;
+      final viaCurrent =
+          cost[current]! + roadCost(state, road, playerId, 0, road.length);
       if (viaCurrent < (cost[next] ?? double.infinity)) {
         cost[next] = viaCurrent;
         cameBy[next] = road;
@@ -46,9 +56,14 @@ List<String>? findPath(GameMap map, String from, String to) {
   return path.reversed.toList();
 }
 
-/// The cost of following [path] (road ids): the sum of length / quality,
-/// the same measure findPath minimises.
-double pathCost(GameMap map, List<String> path) => path.fold(0.0, (sum, id) {
+/// The cost for an army of [playerId]'s to follow [path] (road ids): the
+/// sum of its roads' [roadCost], the same measure findPath minimises.
+double pathCost(
+  GameState state,
+  GameMap map,
+  String playerId,
+  List<String> path,
+) => path.fold(0.0, (sum, id) {
   final road = map.road(id);
-  return sum + road.length / road.quality;
+  return sum + roadCost(state, road, playerId, 0, road.length);
 });

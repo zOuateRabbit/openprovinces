@@ -20,6 +20,13 @@ const neutralColor = Colors.grey;
 Color colorOf(GameState state, String? playerId) =>
     playerColorAt(state.players.indexWhere((p) => p.id == playerId));
 
+/// The colour of a stretch of road held by [ownerId]: theirs, softened
+/// toward [neutral], the road's own grey, which a neutral stretch keeps.
+Color roadColor(GameState state, String? ownerId, Color neutral) =>
+    ownerId == null
+    ? neutral
+    : Color.lerp(neutral, colorOf(state, ownerId), 0.7)!;
+
 /// The colour of a match's player number [i] (from 0); grey if below 0.
 Color playerColorAt(int i) =>
     i < 0 ? neutralColor : playerColors[i % playerColors.length];

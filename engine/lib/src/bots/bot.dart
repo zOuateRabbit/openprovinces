@@ -212,9 +212,9 @@ Army? _nearest(GameState state, GameMap map, List<Army> armies, String city) {
   Army? best;
   var bestCost = double.infinity;
   for (final a in armies) {
-    final path = findPath(map, a.provinceId, city);
+    final path = findPath(state, map, a.ownerId, a.provinceId, city);
     if (path == null) continue;
-    final cost = pathCost(map, path);
+    final cost = pathCost(state, map, a.ownerId, path);
     if (cost < bestCost) {
       best = a;
       bestCost = cost;
@@ -418,7 +418,7 @@ String? _target(GameState state, GameMap map, Army army, Set<String> taken) {
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {
     if (p.ownerId == army.ownerId || taken.contains(id)) continue;
     if (!beatable(id)) continue;
-    final path = findPath(map, army.provinceId, id);
+    final path = findPath(state, map, army.ownerId, army.provinceId, id);
     if (path == null) continue;
     // The cities passed through: every road's far end but the last.
     var at = army.provinceId;
@@ -426,7 +426,7 @@ String? _target(GameState state, GameMap map, Army army, Set<String> taken) {
       for (final roadId in path) at = map.road(roadId).otherEnd(at),
     ]..removeLast();
     if (!passed.every(beatable)) continue;
-    final cost = pathCost(map, path);
+    final cost = pathCost(state, map, army.ownerId, path);
     if (cost < bestCost) {
       best = id;
       bestCost = cost;

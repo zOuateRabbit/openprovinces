@@ -42,8 +42,8 @@ void main() {
     final forced = forcedToB(game());
     expect(armySpeed(army1(forced)), armySpeed(army1(normal)) * 1.5);
     expect(
-      daysToArrive(army1(forced), map),
-      closeTo(daysToArrive(army1(normal), map) / 1.5, 1e-9),
+      daysToArrive(army1(forced), forced, map),
+      closeTo(daysToArrive(army1(normal), normal, map) / 1.5, 1e-9),
     );
   });
 
@@ -57,7 +57,7 @@ void main() {
     expect(army1(state).roadId, isNull);
     expect(army1(state).provinceId, 'B');
     expect(army1(state).forcedMarch, isFalse);
-    expect(army1(state).morale, lessThan(92)); // 8.5 lost, a little rest
+    expect(army1(state).morale, lessThan(92.5)); // 8.5 lost, a little rest
   });
 
   test('at morale 30 it is exhausted: it marches on at a normal pace', () {

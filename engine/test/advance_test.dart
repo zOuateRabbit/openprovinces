@@ -68,16 +68,16 @@ void main() {
   });
 
   test('in a long advance, a city taken early produces for the rest', () {
-    // Westmark's army reaches Midvale (15 km) after 14h24, in one 1-day
-    // advance: taken then, it produces for the rest of the day, on top of
-    // Westmark's own 9k money a day.
+    // Westmark's army reaches Midvale (7.5 km on its own road, 7.5 km at
+    // 80%) after 16h12, in one 1-day advance: taken then, it produces for
+    // the rest of the day, on top of Westmark's own 9k money a day.
     final start = marching();
     final after = advance(start, map, const Duration(days: 1));
     final captured = after.events.whereType<ProvinceCaptured>().single;
     expect(captured.provinceId, 'C');
     expect(
       captured.time
-          .difference(DateTime.utc(1914, 6, 1, 14, 24))
+          .difference(DateTime.utc(1914, 6, 1, 16, 12))
           .inMinutes
           .abs(),
       lessThanOrEqualTo(60), // within the slice it happened in

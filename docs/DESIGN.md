@@ -177,7 +177,7 @@ be balanced by playtesting.
 - An army moves at the **speed of its slowest unit type**. Each unit type has
   a speed in km/day (MVP: infantry 25 km/day *(placeholder)*; later in the
   era file).
-- **Big armies are slower**: speed × a size factor, full speed up to
+- **Big armies are slower** (not built yet): speed × a size factor, full speed up to
   20,000 men, then linearly slower down to half speed from 120,000 men
   *(placeholders)*. Later: stop players from dodging it by splitting an army
   in two, e.g. by counting all the armies of one player on the same road.
@@ -186,6 +186,35 @@ be balanced by playtesting.
   progress. The countdown ("arrives in 2 h 15") is computed from the
   progress left; nothing else is stored.
 - MVP: **infantry only**.
+
+**Road control** (`rules/road_control.dart`; built): roads aren't owned
+whole, like in Supremacy 1914, but by **stretches** that move as provinces
+and armies do.
+
+- **At the start**: a road between two cities of one owner is all theirs;
+  between two owners, half each. Neutral counts as an owner. Matches and
+  saves from before this start the same way.
+- **Cities** (built): each city's owner spreads from it along its roads at
+  **5 km per story day** *(placeholder)*, over what others hold, up to the
+  other city if it is theirs too, else to the middle. So a captured
+  province's roads change hands little by little, not at once.
+- **Speed** (built): an army marches at **80%** *(placeholder)* on a
+  stretch that isn't its owner's, an enemy's or neutral, at full speed on
+  its own. Arrival times, fastest routes (the bots' and retreats too) and
+  road meetings are worked out from the roads as they are at that moment,
+  so a countdown may shift a little when the line moves.
+- **Armies** (built): the road an army marches along becomes its owner's
+  right behind it, so those that follow march at full speed. Where it
+  stands, the enemy's cities can't spread past it (standing in an enemy
+  city, it holds all that city's roads from there); once it leaves, the
+  line drifts back to the middle at the cities' pace. During a road battle
+  the line stays at the battle's spot. A **broken** army neither takes the
+  road nor holds it. An army cut off keeps no road behind it: the enemy's
+  city there spreads up to it.
+- **Shown** (built): each stretch of the road in its owner's colour, a bit
+  softened, grey if neutral; hovering a road says who holds how many km.
+- Later: **railways** between two cities, working only on the stretches
+  their owner holds (to design).
 
 ## 5. Recruitment
 
@@ -632,7 +661,15 @@ display next):
   MVP: an army that enters a road during a slice is only checked from the
   next slice (up to 1 story hour late).
 - Armies already within reach meet at once, unless moving apart (pulled
-  out, turned back). Broken armies (morale under 25) meet no one.
+  out, turned back).
+- **Cornered** (built): a broken army (morale under 25) looks for no fight,
+  but can't pass through an enemy. One in its way stops it: an army, a road
+  battle with an enemy ahead, or a defended city. So does one that catches
+  it up from behind (within 0.1 km *(placeholder)*). It then **fights to
+  the end**, at the morale it has: it can't break again, so it wins through
+  and marches on, or is destroyed. An army that breaks in a road battle
+  with an enemy on its way back is cornered too. Two broken enemies avoid
+  each other.
 - The **owner of the nearer province** (the road's end closer to the
   battle) gets a ×1.1 bonus *(placeholder)*; no city or terrain bonus on
   roads for now. Events name that province.
@@ -651,7 +688,7 @@ display next):
   near Midvale" (", then to Eastholm" if it stopped them on their way).
   Road battle events carry their road and say "near Midvale".
 - An army **rests**: standing in one of its owner's cities, not fighting,
-  it regains 10 morale a day *(placeholder)*, up to 100.
+  it regains 25 morale a day *(placeholder)*, up to 100.
 - A **forced march** (built): an army marches **×1.5** *(placeholder)*
   faster (travel times, the route preview and road meetings all use that
   speed), and loses **15 morale per day of marching** *(placeholder)*;

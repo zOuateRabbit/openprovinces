@@ -27,6 +27,11 @@ const terrainBonus = {
 };
 const moraleLossFactor = 1.5; // losing x % of its men costs 1.5 × x morale
 const breakMorale = 25.0; // below this an army breaks and leaves
+
+/// Whether [army] is broken: in flight, it only fights when it is cornered
+/// (see [Battle.corneredIds]).
+bool isBroken(Army army) => army.morale < breakMorale;
+
 const pullOutMorale = 10.0; // the cost of leaving a battle by order
 const roadBonus = 1.1; // on a road, for the owner of the nearer province
 
@@ -418,10 +423,13 @@ GameState _lossesUntil(GameState state, Battle battle, DateTime t) {
               units: {...a.units, 'infantry': (a.units['infantry'] ?? 0) - men},
               guns: guns.guns,
               gunWear: guns.wear,
-              morale: max(
-                0.0,
-                p.morale - moraleLossFactor * 100 * target / p.men,
-              ),
+              // Cornered, it has nothing left to lose.
+              morale: battle.corneredIds.contains(a.id)
+                  ? a.morale
+                  : max(
+                      0.0,
+                      p.morale - moraleLossFactor * 100 * target / p.men,
+                    ),
             ),
       ],
     );
@@ -447,20 +455,30 @@ GameState _afterLosses(
   String battleId,
   DateTime t,
 ) {
-  final fought = _battleById(state, battleId)!;
+  var fought = _battleById(state, battleId)!;
   final id = fought.provinceId; // where events say it happened
   var next = state;
 
   // 1. Armies whose morale broke leave the battle. From a city they
   //    retreat to the nearest province of their own, or surrender if they
-  //    have none; on a road they turn back the way they came.
+  //    have none; on a road they turn back the way they came, or are
+  //    cornered if an enemy fighting here stands on it. Cornered armies
+  //    stay, to the end.
   final events = <GameEvent>[];
   final surrendered = <String, int>{};
   final broken = [
     for (final a in next.armies)
-      if (_fights(a, fought) && a.morale < breakMorale) a,
+      if (_fights(a, fought) &&
+          isBroken(a) &&
+          !fought.corneredIds.contains(a.id))
+        a,
   ];
   for (final a in broken) {
+    if (_wayBackBlocked(next, map, fought, a)) {
+      fought = fought.copyWith(corneredIds: [...fought.corneredIds, a.id]);
+      next = _withBattle(next, fought);
+      continue;
+    }
     final Army? retreating;
     if (fought.roadId != null) {
       retreating = _turnBack(a, map);
@@ -566,6 +584,38 @@ GameState _withBattle(GameState state, Battle battle) => state.copyWith(
   battles: [for (final b in state.battles) b.id == battle.id ? battle : b],
 );
 
+/// [state] with the armies [armyIds], broken when they ran into the battle
+/// each now fights in, cornered there (see [Battle.corneredIds]).
+GameState cornerArmies(GameState state, Set<String> armyIds) {
+  var next = state;
+  for (final a in state.armies) {
+    if (!armyIds.contains(a.id)) continue;
+    final battle = battleOf(next, a);
+    if (battle == null || battle.corneredIds.contains(a.id)) continue;
+    next = _withBattle(
+      next,
+      battle.copyWith(corneredIds: [...battle.corneredIds, a.id]),
+    );
+  }
+  return next;
+}
+
+/// Whether an enemy fighting in road [battle] stands on [army]'s way back
+/// to the city it came from. Never in a city's battle.
+bool _wayBackBlocked(GameState state, GameMap map, Battle battle, Army army) {
+  final roadId = battle.roadId;
+  if (roadId == null) return false;
+  final road = map.road(roadId);
+  final back = road.otherEnd(army.provinceId) == road.provinceB ? -1 : 1;
+  final km = kmFromA(road, army.provinceId, army.progress);
+  return state.armies.any(
+    (e) =>
+        e.ownerId != army.ownerId &&
+        _fights(e, battle) &&
+        (kmFromA(road, e.provinceId, e.progress) - km) * back > 0,
+  );
+}
+
 /// [army] turned back on its road, toward the city it came from: out of
 /// its battle, its route dropped.
 Army _turnBack(Army army, GameMap map) => army
@@ -613,7 +663,7 @@ GameState _endBattle(
         else if (a.path.isNotEmpty)
           a.startRoad(a.path.first, a.path.sublist(1))
         else
-          onToNextStop(a, map),
+          onToNextStop(a, next, map),
     ],
   );
 }
@@ -715,9 +765,9 @@ List<String>? retreatPath(GameState state, GameMap map, Army army) {
   var bestCost = double.infinity;
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {
     if (p.ownerId != army.ownerId || id == army.provinceId) continue;
-    final path = findPath(map, army.provinceId, id);
+    final path = findPath(state, map, army.ownerId, army.provinceId, id);
     if (path == null) continue;
-    final cost = pathCost(map, path);
+    final cost = pathCost(state, map, army.ownerId, path);
     if (cost < bestCost) {
       best = path;
       bestCost = cost;

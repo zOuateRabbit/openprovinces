@@ -232,6 +232,26 @@ class ProvinceState {
   );
 }
 
+/// A stretch of a road held by one side. A road is a list of them, from its
+/// provinceA end to its provinceB end, each starting where the one before
+/// ends (see road_control.dart).
+class RoadStretch {
+  final String? ownerId; // null = neutral
+  final double toKm; // where it ends, in km from the road's provinceA end
+
+  const RoadStretch(this.ownerId, this.toKm);
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoadStretch && other.ownerId == ownerId && other.toKm == toKm;
+
+  @override
+  int get hashCode => Object.hash(ownerId, toKm);
+
+  @override
+  String toString() => 'RoadStretch(${ownerId ?? 'neutral'} to $toKm km)';
+}
+
 /// The number of men in [units], all types together.
 int troopCount(Map<String, int> units) =>
     units.values.fold(0, (sum, n) => sum + n);
@@ -718,6 +738,10 @@ class Battle {
   final double atKm; // on a road: where, in km from its provinceA end
   final List<String> armyIds; // on a road: the armies fighting
   final List<String> haltedIds; // on a road: those that were marching
+
+  /// The broken armies caught here with no way out: they fight to the end,
+  /// at the morale they had.
+  final List<String> corneredIds;
   final DateTime startedAt; // story time the battle began
   final DateTime nextStepAt; // story time the next hour's plan is due
   final DateTime? stepStartedAt; // when the current hour began (null: none)
@@ -747,6 +771,7 @@ class Battle {
     this.atKm = 0,
     List<String> armyIds = const [],
     List<String> haltedIds = const [],
+    List<String> corneredIds = const [],
     this.stepStartedAt,
     Map<String, PlannedLoss> plan = const {},
     Map<String, double> shells = const {},
@@ -759,6 +784,7 @@ class Battle {
        hours = List.unmodifiable(hours),
        armyIds = List.unmodifiable(armyIds),
        haltedIds = List.unmodifiable(haltedIds),
+       corneredIds = List.unmodifiable(corneredIds),
        plan = Map.unmodifiable(plan),
        shells = Map.unmodifiable(shells),
        lossesToday = Map.unmodifiable(lossesToday),
@@ -768,6 +794,7 @@ class Battle {
   Battle copyWith({
     List<String>? armyIds,
     List<String>? haltedIds,
+    List<String>? corneredIds,
     DateTime? nextStepAt,
     DateTime? stepStartedAt,
     Map<String, PlannedLoss>? plan,
@@ -786,6 +813,7 @@ class Battle {
     atKm: atKm,
     armyIds: armyIds ?? this.armyIds,
     haltedIds: haltedIds ?? this.haltedIds,
+    corneredIds: corneredIds ?? this.corneredIds,
     startedAt: startedAt,
     nextStepAt: nextStepAt ?? this.nextStepAt,
     stepStartedAt: stepStartedAt ?? this.stepStartedAt,

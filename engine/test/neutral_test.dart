@@ -37,7 +37,7 @@ void main() {
 
   test('a neutral garrison defends: the army stops, a battle starts', () {
     var state = orderMove(game(), map, 'p1', 'army-1', 'C');
-    state = advance(state, map, const Duration(hours: 15)); // 15 km: 14h24
+    state = advance(state, map, const Duration(hours: 20)); // there at 16h12
     expect(army1(state).provinceId, 'C');
     expect(army1(state).roadId, isNull);
     final battle = battleIn(state, 'C')!;

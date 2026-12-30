@@ -245,6 +245,28 @@ void main() {
       expect(after.battles, isEmpty); // one side left
     });
 
+    test('a broken army stopped by an enemy city fights to the end', () {
+      // Westmark's, fleeing down r5, 1 km before Southfen.
+      var state = withGarrison(game(), 'D', 5000);
+      state = withArmy(state, 'army-9', 'p1', 2000, 'C', morale: 20);
+      state = state.copyWith(
+        armies: [
+          for (final a in state.armies)
+            a.id == 'army-9'
+                ? a.startRoad('r5', const ['r8']).copyWith(progress: 14 / 15)
+                : a,
+        ],
+      );
+      state = advance(state, map, const Duration(hours: 2));
+      expect(battleIn(state, 'D')!.corneredIds, ['army-9']);
+      expect(army(state, 'army-9').roadId, isNull); // it doesn't go on
+      while (battleIn(state, 'D') != null) {
+        state = advance(state, map, const Duration(hours: 1));
+      }
+      expect(state.armies.where((a) => a.id == 'army-9'), isEmpty);
+      expect(state.events.whereType<ArmyBroke>(), isEmpty);
+    });
+
     test('an army with no province to retreat to surrenders', () {
       var state = placed(game(), 'army-1', 'C');
       // p3 owns no province at all.

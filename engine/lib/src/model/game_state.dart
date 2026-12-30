@@ -11,6 +11,11 @@ class GameState {
   final int randomSeed;
   final List<Player> players;
   final Map<String, ProvinceState> provinces; // by province id
+
+  /// Who holds which stretch of each road, by road id. A road missing (a
+  /// match not advanced yet, or saved before this existed) is as at a
+  /// match's start: read it with stretchesOf (road_control.dart).
+  final Map<String, List<RoadStretch>> roads;
   final List<Army> armies;
   final List<Battle> battles;
 
@@ -44,6 +49,7 @@ class GameState {
     required Map<String, ProvinceState> provinces,
     required List<Army> armies,
     required this.nextArmyNumber,
+    Map<String, List<RoadStretch>> roads = const {},
     List<Battle> battles = const [],
     List<Barrage> barrages = const [],
     this.nextBattleNumber = 1,
@@ -54,6 +60,10 @@ class GameState {
   }) : stocks = Map.unmodifiable({
          for (final MapEntry(:key, :value) in stocks.entries)
            key: Map<Resource, double>.unmodifiable(value),
+       }),
+       roads = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in roads.entries)
+           key: List<RoadStretch>.unmodifiable(value),
        }),
        players = List.unmodifiable(players),
        provinces = Map.unmodifiable(provinces),
@@ -74,6 +84,7 @@ class GameState {
     DateTime? gameTime,
     List<Player>? players,
     Map<String, ProvinceState>? provinces,
+    Map<String, List<RoadStretch>>? roads,
     List<Army>? armies,
     List<Battle>? battles,
     List<Barrage>? barrages,
@@ -90,6 +101,7 @@ class GameState {
     gameTime: gameTime ?? this.gameTime,
     players: players ?? this.players,
     provinces: provinces ?? this.provinces,
+    roads: roads ?? this.roads,
     armies: armies ?? this.armies,
     battles: battles ?? this.battles,
     barrages: barrages ?? this.barrages,

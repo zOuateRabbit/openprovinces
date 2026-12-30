@@ -7,7 +7,8 @@ void main() {
   final map = loadTestMap();
 
   /// A new game: Westmark's army (p1, army-1) in A, Eastholm's (p2,
-  /// army-2) in E.
+  /// army-2) in E. Westmark holds the rest, and every road: it marches at
+  /// full speed (but near Eastholm, which takes its roads back in time).
   GameState game() => newGame(
     map: map,
     players: const [
@@ -15,7 +16,8 @@ void main() {
       Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
     ],
     start: DateTime.utc(1914, 6, 1),
-  );
+    extraOwners: const {'B': 'p1', 'C': 'p1', 'D': 'p1'},
+  ).copyWith(roads: roadsHeldBy('p1', map));
 
   /// [state] with Westmark's army placed on a road.
   GameState onRoad(
@@ -156,13 +158,17 @@ void main() {
   group('daysToArrive', () {
     test('Westmark to Eastholm: 30 km at 25 km/day', () {
       final ordered = orderMove(game(), map, 'p1', 'army-1', 'E');
-      expect(daysToArrive(westArmy(ordered), map), closeTo(1.2, 1e-9));
+      expect(daysToArrive(westArmy(ordered), ordered, map), closeTo(1.2, 1e-9));
       final after = advance(ordered, map, const Duration(hours: 12));
-      expect(daysToArrive(westArmy(after), map), closeTo(0.7, 1e-9));
+      // 17.5 km left, of which Eastholm has taken back 2.5 km.
+      expect(
+        daysToArrive(westArmy(after), after, map),
+        closeTo(15 / 25 + 2.5 / 20, 1e-9),
+      );
     });
 
     test('an army standing in a city: 0', () {
-      expect(daysToArrive(westArmy(game()), map), 0);
+      expect(daysToArrive(westArmy(game()), game(), map), 0);
     });
   });
 
@@ -173,7 +179,8 @@ void main() {
       expect(army.roadId, 'r2');
       expect(army.path, ['r7']);
       expect(army.stopKm, 3);
-      expect(daysToArrive(army, map), closeTo(18 / 25, 1e-9)); // 15 + 3 km
+      // 15 + 3 km
+      expect(daysToArrive(army, ordered, map), closeTo(18 / 25, 1e-9));
       final after = advance(ordered, map, const Duration(days: 1));
       final stopped = westArmy(after);
       expect(stopped.roadId, 'r7');
@@ -203,11 +210,11 @@ void main() {
       final ahead = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 12));
       expect(ahead.provinceId, 'C');
       expect(ahead.path, isEmpty);
-      expect(daysToArrive(ahead, map), closeTo(4.5 / 25, 1e-9));
+      expect(daysToArrive(ahead, state, map), closeTo(4.5 / 25, 1e-9));
       final back = westArmy(orderMoveTo(state, map, 'p1', 'army-1', 'r7', 3));
       expect(back.provinceId, 'E'); // turned back
       expect(back.path, isEmpty);
-      expect(daysToArrive(back, map), closeTo(4.5 / 25, 1e-9));
+      expect(daysToArrive(back, state, map), closeTo(4.5 / 25, 1e-9));
     });
 
     test('halted by a battle on the way, it keeps its route and stop', () {
@@ -334,12 +341,12 @@ void main() {
         'army-1',
         const Waypoint.city('E'),
       );
-      final route = plannedRouteOf(westArmy(state), map);
+      final route = plannedRouteOf(westArmy(state), state, map);
       expect([for (final p in route) (p.x, p.y)], [(0, 15), (15, 0), (30, 15)]);
       expect(waypointSpot(const Waypoint.onRoad('r2', 10), map).x, 10);
       // 21.2 + 21.2 km at 25 km/day.
       expect(
-        plannedDaysToArrive(westArmy(state), map),
+        plannedDaysToArrive(westArmy(state), state, map),
         closeTo(2 * map.road('r1').length / 25, 1e-9),
       );
     });
@@ -348,7 +355,7 @@ void main() {
       final halted = westArmy(game())
           .enterCity('C')
           .copyWith(waypoints: [const Waypoint.city('E')]);
-      final army = onToNextStop(halted, map);
+      final army = onToNextStop(halted, game(), map);
       expect(army.roadId, 'r7');
       expect(army.moving, isTrue);
       expect(army.waypoints, isEmpty);
