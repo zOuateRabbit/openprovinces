@@ -81,23 +81,44 @@ class SaveStore implements LocalGames {
     return entries..sort((a, b) => b.savedAt.compareTo(a.savedAt));
   }
 
-  /// The games' autosaves. Files that can't be read are left out.
+  /// The games' autosaves; of a game with several (a copy, e.g. made by a
+  /// folder sync), the last one. Files that can't be read are left out.
   @override
   Future<List<LocalGame>> games() async {
-    final games = <LocalGame>[];
+    final all = lastPlayedFirst([for (final (_, g) in await _autosaves()) g]);
+    final seen = <String>{};
+    return [
+      for (final g in all)
+        if (seen.add(g.game.gameId)) g,
+    ];
+  }
+
+  /// Deletes the autosaves of game [gameId]: only those.
+  @override
+  Future<void> delete(String gameId) {
+    final deleted = _last.then((_) async {
+      for (final (file, g) in await _autosaves()) {
+        if (g.game.gameId == gameId) await file.delete();
+      }
+    });
+    _last = deleted.then((_) {}, onError: (_) {}); // its caller is told
+    return deleted;
+  }
+
+  Future<List<(File, LocalGame)>> _autosaves() async {
+    final games = <(File, LocalGame)>[];
     for (final f in await _files()) {
       if (!_isAutosave(f)) continue;
       try {
         final json = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-        games.add((
-          game: fromFileJson(json, unnamed: _baseName(f)),
-          savedAt: DateTime.parse(json['savedAt'] as String),
-        ));
+        final game = fromFileJson(json, unnamed: _baseName(f));
+        final savedAt = DateTime.parse(json['savedAt'] as String);
+        games.add((f, (game: game, savedAt: savedAt)));
       } on Object {
-        continue;
+        continue; // not one of ours, or damaged
       }
     }
-    return lastPlayedFirst(games);
+    return games;
   }
 
   /// The game saved in [file].

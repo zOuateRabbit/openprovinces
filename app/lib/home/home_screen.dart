@@ -7,8 +7,10 @@ import '../game/load_dialog.dart';
 import '../game/local_games.dart';
 import '../game/open_game.dart';
 import '../game/save_files.dart';
+import '../game/clock_bar.dart' show formatStoryTime;
 import '../map/map_loader.dart';
 import '../map/map_screen.dart';
+import '../map/player_colors.dart' show playerName;
 import '../online/account.dart';
 import '../online/match_server.dart';
 import '../online/open_match.dart';
@@ -111,6 +113,45 @@ class _HomeScreenState extends State<HomeScreen> {
     await _open(
       (games) async => openLocalGame(await store.load(entry.file), games),
     );
+  }
+
+  /// Deletes a local [game], once confirmed.
+  Future<void> _delete(SavedGame game) async {
+    final games = _games;
+    if (games == null) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this game?'),
+        content: Text(
+          '${playerName(game.state, game.playerId)}, '
+          '${formatStoryTime(game.state.gameTime)}.\n\n'
+          "This can't be undone."
+          '${games is SaveStore ? ' Saves you made of it stay.' : ''}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await games.delete(game.gameId);
+    } on Object catch (e) {
+      _note("Couldn't delete the game: $e");
+    }
+    if (mounted) {
+      setState(() {
+        _local = games.games();
+      });
+    }
   }
 
   Future<void> _signIn(OnlineAccount account) async {
@@ -254,6 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onOpen: _opening
               ? null
               : () => _open((games) => openLocalGame(local.game, games)),
+          onDelete: _opening ? null : () => _delete(local.game),
         ),
         last: _NewGameCard(
           onTap: games == null || _opening ? null : () => _open(newTestGame),

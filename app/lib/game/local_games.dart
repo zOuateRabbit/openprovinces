@@ -20,6 +20,9 @@ abstract class LocalGames {
 
   /// Keeps [game] as it is now, in place of how it was before.
   Future<void> keep(SavedGame game);
+
+  /// Forgets the game [gameId] (not the saves made of it by hand).
+  Future<void> delete(String gameId);
 }
 
 /// Games kept until the app closes: in a browser, which has no files.
@@ -32,6 +35,9 @@ class MemoryGames implements LocalGames {
   @override
   Future<void> keep(SavedGame game) async =>
       _games[game.gameId] = (game: game, savedAt: DateTime.now());
+
+  @override
+  Future<void> delete(String gameId) async => _games.remove(gameId);
 }
 
 /// [games] in the order the home screen shows them.

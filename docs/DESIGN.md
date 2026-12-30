@@ -941,15 +941,15 @@ Orders:
       only the players and provinces of its state.
     - **On this device**: the local games, the last played first, New
       game (the test game for now) and Load a save. Each game has its
-      own autosave (§12, Storage). In a browser they are kept in memory
-      only (`LocalGames`: `SaveStore` or `MemoryGames`), and the page
-      says so.
+      own autosave (§12, Storage); Delete, in a card's menu, removes it
+      once confirmed, not the saves made by hand. In a browser the games
+      are kept in memory only (`LocalGames`: `SaveStore` or
+      `MemoryGames`), and the page says so.
     - **Home** in the map's app bar (or a browser's back) leaves the
       game: a local one stops and is kept as it is, and opens paused; if
       it can't be saved, a dialog asks first. A new game left untouched
       isn't kept. A match online goes on, on the server.
-    - Later: delete a local game, watch a finished match, create and join
-      matches (step 5).
+    - Later: watch a finished match, create and join matches (step 5).
   - **The website** (the app in a browser), in pieces:
     - W1 (built): the app runs in a browser. Without an account, the
       test game against the bot; there are no files there, so no Save,

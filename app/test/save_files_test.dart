@@ -80,6 +80,21 @@ void main() {
     expect(temp.listSync().where((f) => f.path.endsWith('.tmp')), isEmpty);
   });
 
+  test("deleting a game: its autosaves only, a sync's copy too", () async {
+    final store = SaveStore(temp);
+    await store.keep(game(10, id: 'a'));
+    await store.keep(game(20, id: 'b'));
+    await store.save(game(10, id: 'a'));
+    File('${temp.path}/${autosaveName('a')}')
+        .copySync('${temp.path}/autosave a-PC.json');
+    expect(await store.games(), hasLength(2)); // the copy isn't a third
+
+    await store.delete('a');
+    expect((await store.games()).single.game.gameId, 'b');
+    expect((await store.list()).where((s) => !s.autosave), hasLength(1));
+    expect(temp.listSync(), hasLength(2));
+  });
+
   test('files from before games had ids', () async {
     final store = SaveStore(temp);
     void old(String name, int hours) => File('${temp.path}/$name.json')

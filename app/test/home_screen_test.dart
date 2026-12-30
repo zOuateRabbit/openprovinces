@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openprovinces/game/local_games.dart';
+import 'package:openprovinces/game/open_game.dart';
 import 'package:openprovinces/home/game_card.dart';
 import 'package:openprovinces/home/home_screen.dart';
 import 'package:openprovinces/map/map_loader.dart';
@@ -73,6 +74,29 @@ void main() {
     final again = tester.widget<MapView>(find.byType(MapView)).game;
     expect(again.paused, isTrue);
     expect(again.state.gameTime, left.gameTime); // it didn't run meanwhile
+  });
+
+  testWidgets('deleting a local game: only once confirmed', (tester) async {
+    final games = MemoryGames();
+    final open = await tester.runAsync(() => newTestGame(games));
+    await games.keep(open!.game);
+    await openHome(tester, games: games);
+
+    Future<void> ask(String answer) async {
+      await tester.tap(find.byTooltip('More'));
+      await settle(tester);
+      await tester.tap(find.text('Delete…'));
+      await settle(tester);
+      expect(find.text('Delete this game?'), findsOneWidget);
+      await tester.tap(find.text(answer));
+      await settle(tester);
+    }
+
+    await ask('Cancel');
+    expect(find.byType(GameCard), findsOneWidget);
+    await ask('Delete');
+    expect(find.byType(GameCard), findsNothing);
+    expect(await games.games(), isEmpty);
   });
 
   testWidgets('a new game left untouched is not kept', (tester) async {
@@ -225,6 +249,8 @@ class _FullDisk implements LocalGames {
   Future<List<LocalGame>> games() async => const [];
   @override
   Future<void> keep(SavedGame game) async => throw StateError('disk full');
+  @override
+  Future<void> delete(String gameId) async {}
 }
 
 class _FakeAccount implements OnlineAccount {

@@ -22,6 +22,7 @@ class GameCard extends StatelessWidget {
     required this.note,
     required this.action,
     required this.onOpen,
+    this.onDelete,
   });
 
   /// A game on this device, where it was left.
@@ -30,6 +31,7 @@ class GameCard extends StatelessWidget {
     super.key,
     required this.map,
     required this.onOpen,
+    required this.onDelete,
   }) : nations = {for (final p in local.game.state.players) p.id: p.name},
        owners = {
          for (final MapEntry(:key, :value)
@@ -58,6 +60,7 @@ class GameCard extends StatelessWidget {
          final other => other,
        },
        action = 'Open',
+       onDelete = null,
        onOpen = match.status == 'running' ? onOpen : null;
 
   final Future<GameMap> map;
@@ -77,6 +80,9 @@ class GameCard extends StatelessWidget {
 
   /// Null: it can't be opened now.
   final VoidCallback? onOpen;
+
+  /// Null: no Delete in the card's menu (which then doesn't show).
+  final VoidCallback? onDelete;
 
   /// A card's width, in pixels: one fits a phone, several a window.
   static const width = 300.0;
@@ -138,6 +144,17 @@ class GameCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (onDelete != null)
+                              PopupMenuButton<void>(
+                                icon: const Icon(Icons.more_vert),
+                                tooltip: 'More',
+                                itemBuilder: (context) => [
+                                  PopupMenuItem(
+                                    onTap: onDelete,
+                                    child: const Text('Delete…'),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                         const SizedBox(height: 4),
