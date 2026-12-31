@@ -301,6 +301,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       game.stopSelected();
     } else if (key == LogicalKeyboardKey.keyM) {
       game.toggleChoosingMove();
+    } else if (key == LogicalKeyboardKey.keyG) {
+      game.toggleChoosingGather();
     } else if (key == LogicalKeyboardKey.keyF) {
       game.toggleForcedMarch();
     } else if (key == LogicalKeyboardKey.escape) {
@@ -490,8 +492,12 @@ class _ChoosingBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final who =
         game.selectedArmy?.name ?? '${game.selectedGroup.length} armies';
-    final text = game.choosingMove
+    final text = game.circling
+        ? 'Draw around the armies to select · Esc to cancel'
+        : game.choosingMove
         ? 'Click where $who should go · Esc to cancel'
+        : game.choosingGather
+        ? 'Click where $who should gather and merge · Esc to cancel'
         : game.addingStop
         ? 'Click cities or road spots to add stops · Esc when done'
         : game.choosingBombard

@@ -103,8 +103,8 @@ be balanced by playtesting.
   the targets they refill to add up; morale and trenches are averaged by
   men. In the panel: a tick per army in a group's list and a Merge button
   (none ticked: all), with the result or why they can't; a single army
-  lists those it can merge with. Next: an army **marching to join**
-  another, then **splitting** one.
+  lists those it can merge with. Far apart: **Gather** (below). Next:
+  **splitting** an army.
 - **Troop target** (built): each army has a number of men it **refills
   to** from its owner's garrisons: when it stands in one of its owner's
   cities (not in a battle there), and when it passes through one on its
@@ -159,6 +159,17 @@ be balanced by playtesting.
   it there, each by its own fastest route (each army leaving a battle pays
   the pull-out cost). The note shows the slowest army's time ("3 armies ·
   To Eastholm · 2d 4h").
+- **Circling** (built): **Shift+drag** draws a loop on the map (or the
+  Select several button at its bottom right, then a plain drag, also for
+  phones later); the player's armies whose box or spot is in it are
+  selected as a group, wherever they are. On our own armies, Shift+drag
+  still drags them, to add a stop. An empty loop changes nothing.
+- **Gather** (built; button or G, then a click): the selected armies march
+  to one city or road spot, each by its own fastest route, and merge there:
+  the first one waits, the others join it as they come. An army given
+  another order (even Stop), or broken, drops out. An enemy city is
+  allowed, with a warning: each attacks as it arrives, and they merge after
+  the battle. Move to still keeps them separate.
 - **After an order** (Move to, a drop, or a stop added), the army (or
   the group) **stays selected**, so its new route shows; Move to ends
   with the order (click it again to redirect), Add stop goes on.

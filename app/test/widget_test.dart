@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/main.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:openprovinces/game/game_controller.dart';
 import 'package:openprovinces/game/local_games.dart';
 import 'package:openprovinces/game/side_panel.dart';
 import 'package:openprovinces/home/home_screen.dart';
@@ -308,6 +309,111 @@ void main() {
       await tester.pump();
 
       expect(game.state.armies.any((a) => a.moving), isFalse);
+    });
+  });
+
+  group('circling armies', () {
+    /// Starts the app with our armies in Westmark and Northwood, and gives
+    /// the game and a loop around both (on screen).
+    Future<(GameController, List<Offset>)> start(WidgetTester tester) async {
+      await startApp(tester);
+      final view = find.byType(MapView);
+      final game = tester.widget<MapView>(view).game;
+      final layout = MapLayout(game.map, tester.getSize(view));
+      // The 1st Army marches to Northwood, in under a story day.
+      final first = game.state.armies.firstWhere((a) => a.id == 'army-1');
+      game.dropArmies([first], province: game.map.province('B'));
+      game.speed = 1000; // a story day in about 3.6 s
+      game.togglePause();
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      game.togglePause();
+      game.clickOn(province: game.map.province('A'));
+      game.raiseArmyFromSelected(4000);
+      game.clickOn(); // nothing selected
+      await tester.pump();
+      final boxes = [
+        for (final l in placeLabels(
+          layout,
+          game.state,
+          playerId: game.playerId,
+        ))
+          if (l.ownerId == game.playerId) l.box,
+      ];
+      expect(boxes, hasLength(2));
+      final around = boxes[0].expandToInclude(boxes[1]).inflate(6);
+      final topLeft = tester.getTopLeft(view);
+      return (
+        game,
+        [
+          for (final p in [
+            around.topLeft,
+            around.topRight,
+            around.bottomRight,
+            around.bottomLeft,
+          ])
+            topLeft + p,
+        ],
+      );
+    }
+
+    Future<void> draw(WidgetTester tester, List<Offset> loop) async {
+      final drag = await tester.startGesture(loop.first);
+      for (final p in loop.skip(1)) {
+        await drag.moveTo(p);
+        await tester.pump();
+      }
+      await drag.up();
+      await tester.pump();
+    }
+
+    testWidgets('Shift+drag around two armies selects them', (tester) async {
+      final (game, loop) = await start(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await draw(tester, loop);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(game.selectedGroup, hasLength(2));
+    });
+
+    testWidgets('the button, then a drag; the next drag moves the map', (
+      tester,
+    ) async {
+      final (game, loop) = await start(tester);
+      final button = find.byTooltip(
+        'Select several: draw around them (Shift+drag)',
+      );
+      await tester.tap(button);
+      await tester.pump();
+      expect(game.circling, isTrue);
+      await draw(tester, loop);
+      expect(game.circling, isFalse);
+      expect(game.selectedGroup, hasLength(2));
+      game.clickOn();
+      await tester.pump();
+      await draw(tester, loop);
+      expect(game.selectedGroup, isEmpty);
+    });
+
+    testWidgets('around nothing: the selection stays; Esc ends the mode', (
+      tester,
+    ) async {
+      final (game, _) = await start(tester);
+      game.clickOn(army: game.state.armies.first);
+      game.toggleCircling();
+      await tester.pump();
+      final corner =
+          tester.getTopLeft(find.byType(MapView)) + const Offset(2, 2);
+      await draw(tester, [
+        corner,
+        corner + const Offset(30, 0), // more than a finger's shake
+        corner + const Offset(0, 30),
+      ]);
+      expect(game.selectedArmy, isNotNull);
+      game.toggleCircling();
+      game.escape();
+      expect(game.circling, isFalse);
+      expect(game.selectedArmy, isNotNull); // Esc only ended the mode
     });
   });
 

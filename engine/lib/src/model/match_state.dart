@@ -364,6 +364,11 @@ class Army {
   /// fire only at it, whatever [fireMode] allows. Null: no such order.
   final BombardTarget? bombard;
 
+  /// The Gather order it takes part in: once at its place, it merges with
+  /// its owner's other armies of the same order (see gather.dart). Null:
+  /// none.
+  final String? gatherId;
+
   /// How far it has dug in, from 0 to 1 (fully entrenched): it digs while
   /// it stands still on a road, and starts again from 0 when it marches or
   /// enters a city (see trenches.dart).
@@ -391,6 +396,7 @@ class Army {
     this.targetGuns,
     this.fireMode = FireMode.returnFire,
     this.bombard,
+    this.gatherId,
     this.dugIn = 0,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
@@ -434,6 +440,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode ?? this.fireMode,
     bombard: bombard,
+    gatherId: gatherId,
     dugIn: dugIn ?? this.dugIn,
   );
 
@@ -459,6 +466,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
+    gatherId: gatherId,
     dugIn: dugIn,
   );
 
@@ -483,6 +491,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
+    gatherId: gatherId,
     dugIn: dugIn,
   );
 
@@ -508,6 +517,7 @@ class Army {
     targetGuns: guns,
     fireMode: fireMode,
     bombard: bombard,
+    gatherId: gatherId,
     dugIn: dugIn,
   );
 
@@ -532,6 +542,32 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: target,
+    gatherId: gatherId,
+    dugIn: dugIn,
+  );
+
+  /// This army taking part in the Gather order [id] (null: in none).
+  Army withGather(String? id) => Army(
+    id: this.id,
+    name: name,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+    roadId: roadId,
+    progress: progress,
+    path: path,
+    moving: moving,
+    stopKm: stopKm,
+    waypoints: waypoints,
+    targetMen: targetMen,
+    forcedMarch: forcedMarch,
+    guns: guns,
+    gunWear: gunWear,
+    targetGuns: targetGuns,
+    fireMode: fireMode,
+    bombard: bombard,
+    gatherId: id,
     dugIn: dugIn,
   );
 
@@ -554,6 +590,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
+    gatherId: gatherId,
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
@@ -577,6 +614,7 @@ class Army {
     targetGuns: targetGuns,
     fireMode: fireMode,
     bombard: bombard,
+    gatherId: gatherId,
   );
 }
 

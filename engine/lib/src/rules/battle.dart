@@ -489,7 +489,8 @@ GameState _afterLosses(
           : a
                 .startRoad(path.first, path.sublist(1))
                 .copyWith(waypoints: const [])
-                .withStop(null);
+                .withStop(null)
+                .withGather(null);
     }
     next = next.copyWith(
       armies: [
@@ -626,7 +627,8 @@ Army _turnBack(Army army, GameMap map) => army
       moving: true,
       waypoints: const [],
     )
-    .withStop(null);
+    .withStop(null)
+    .withGather(null);
 
 /// [state] after road [battle] ended: the armies it stopped on their way,
 /// still standing there, march on.

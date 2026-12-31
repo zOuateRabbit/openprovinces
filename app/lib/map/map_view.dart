@@ -12,6 +12,7 @@ import '../game/game_controller.dart';
 import '../game/resource_bar.dart' show shellsNote, shellsOutlook;
 import 'army_drag.dart';
 import 'army_labels.dart';
+import 'circle_drag.dart';
 import 'details.dart'
     show coverNote, destinationName, formatDuration, formatMen;
 import 'fire_floats.dart';
@@ -303,6 +304,29 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
   /// pointer is: null when none.
   ({List<String> armyIds, Offset pointer})? _drag;
 
+  /// The loop being drawn around armies; null when none.
+  List<Offset>? _loop;
+
+  /// Whether a press at [pos] starts a loop around armies: in the Select
+  /// several mode anywhere, or with Shift held, off our own armies (there,
+  /// it drags them to add a stop).
+  bool _circlesFrom(Size size, Offset pos) =>
+      widget.game.circling || (_shift && _ownArmiesAt(size, pos) == null);
+
+  /// A [loop] was drawn: selects our armies in it. A single point: a click.
+  void _circleEnd(Size size, List<Offset> loop) {
+    setState(() => _loop = null);
+    final game = widget.game;
+    if (loop.length == 1) {
+      if (game.circling) game.toggleCircling();
+      return _tap(size, loop.single);
+    }
+    game.circle([
+      for (final l in labelsInside(loop, _labels.labels, game.playerId))
+        ...l.armies,
+    ]);
+  }
+
   /// Whether the mouse is over armies it could drag: a grab cursor.
   bool _overOwnArmy = false;
 
@@ -367,7 +391,8 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
         for (final a in game.state.armies)
           if (drag.armyIds.contains(a.id)) a,
       ];
-    } else if ((game.choosingMove || game.addingStop) && pointer != null) {
+    } else if ((game.choosingMove || game.choosingGather || game.addingStop) &&
+        pointer != null) {
       final army = game.selectedArmy;
       armies = army != null ? [army] : game.selectedGroup;
     } else {
@@ -405,6 +430,11 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
           where,
           formatDuration(time),
         ].join(' · '),
+        if (drag == null && game.choosingGather)
+          province != null && game.hostileAt(province)
+              ? 'Enemies there: each attacks as it arrives; '
+                    'they merge after the battle'
+              : 'They merge there into one army',
         ?guns,
       ].join('\n'),
     );
@@ -478,13 +508,18 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
   /// The map itself, with its pointer handling: hover, drag, click.
   Widget _mouse(Size size, GameController game, Set<String> hoveredArmyIds) =>
       MouseRegion(
-        cursor: _drag != null
+        cursor: game.circling || _loop != null
+            ? SystemMouseCursors.precise
+            : _drag != null
             ? SystemMouseCursors.grabbing
             : _overOwnArmy
             ? SystemMouseCursors.grab
             // Choosing where an army goes (Move to, Add stop) or what it
             // bombards: aim.
-            : game.choosingMove || game.addingStop || game.choosingBombard
+            : game.choosingMove ||
+                  game.choosingGather ||
+                  game.addingStop ||
+                  game.choosingBombard
             ? SystemMouseCursors.precise
             : MouseCursor.defer,
         onHover: (e) {
@@ -504,7 +539,8 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
             ArmyDragRecognizer:
                 GestureRecognizerFactoryWithHandlers<ArmyDragRecognizer>(
                   () => ArmyDragRecognizer(
-                    armiesAt: (pos) => _ownArmiesAt(size, pos),
+                    armiesAt: (pos) =>
+                        game.circling ? null : _ownArmiesAt(_size!, pos),
                   ),
                   (r) {
                     r.onMove = (armies, pos) => setState(
@@ -516,6 +552,19 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
                     r.onEnd = (armies, pos, {required moved}) =>
                         _dragEnd(size, armies, pos, moved: moved);
                     r.onCancel = () => setState(() => _drag = null);
+                  },
+                ),
+            // With Shift, or in the Select several mode: a loop around
+            // armies.
+            CircleDragRecognizer:
+                GestureRecognizerFactoryWithHandlers<CircleDragRecognizer>(
+                  () => CircleDragRecognizer(
+                    startsAt: (pos) => _circlesFrom(_size!, pos),
+                  ),
+                  (r) {
+                    r.onDraw = (loop) => setState(() => _loop = loop);
+                    r.onEnd = (loop) => _circleEnd(size, loop);
+                    r.onCancel = () => setState(() => _loop = null);
                   },
                 ),
           },
@@ -595,9 +644,35 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
                   child: HoverCard(
                     game: game,
                     pointer:
-                        _drag == null && !game.choosingMove && !game.addingStop
+                        _drag == null &&
+                            _loop == null &&
+                            !game.choosingMove &&
+                            !game.choosingGather &&
+                            !game.addingStop
                         ? _pointer
                         : null,
+                  ),
+                ),
+                if (_loop case final loop?)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: CirclePainter(
+                          loop,
+                          Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                // Draw around armies to select them (also Shift+drag).
+                Positioned(
+                  right: 56,
+                  bottom: 8,
+                  child: IconButton.filledTonal(
+                    icon: const Icon(Icons.gesture),
+                    isSelected: game.circling,
+                    tooltip: 'Select several: draw around them (Shift+drag)',
+                    onPressed: game.toggleCircling,
                   ),
                 ),
                 // Back to the whole map (also the Home key).

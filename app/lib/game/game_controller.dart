@@ -61,8 +61,12 @@ class GameController extends ChangeNotifier {
   List<String> _selectedGroupIds = const [];
   String? _selectedBattleId;
 
-  Army? get selectedArmy =>
-      state.armies.where((a) => a.id == _selectedArmyId).firstOrNull;
+  /// The selected army: clicked, or the last one left of a selected group
+  /// (the others merged into it, or are gone).
+  Army? get selectedArmy {
+    if (_groupLeft case [final last]) return last;
+    return state.armies.where((a) => a.id == _selectedArmyId).firstOrNull;
+  }
 
   /// The selected road battle (from a click on its swords), while it lasts.
   Battle? get selectedBattle =>
@@ -71,8 +75,14 @@ class GameController extends ChangeNotifier {
       _selectedProvinceId == null ? null : map.province(_selectedProvinceId!);
 
   /// The armies of the selected group box (those still alive), to pick one
-  /// from; empty if no group is selected.
-  List<Army> get selectedGroup => [
+  /// from; empty if no group is selected, or a single one is left (then it
+  /// is the [selectedArmy]).
+  List<Army> get selectedGroup {
+    final left = _groupLeft;
+    return left.length > 1 ? left : const [];
+  }
+
+  List<Army> get _groupLeft => [
     for (final a in state.armies)
       if (_selectedGroupIds.contains(a.id)) a,
   ];
@@ -143,12 +153,12 @@ class GameController extends ChangeNotifier {
   final _look = _Look();
 
   /// A click on a road battle's swords: while choosing where our selected
-  /// army or group goes (Move to, Add stop, Shift), they march to the
-  /// battle's spot (to join it); otherwise the battle is selected, to see
-  /// it.
+  /// army or group goes (Move to, Gather, Add stop, Shift), they march to
+  /// the battle's spot (to join it); otherwise the battle is selected, to
+  /// see it.
   void clickOnBattle(Battle battle, {bool addStop = false}) {
     final roadId = battle.roadId;
-    final choosing = addStop || addingStop || choosingMove;
+    final choosing = addStop || addingStop || choosingMove || choosingGather;
     if (_oursSelected && choosing && roadId != null) {
       return clickOn(road: map.road(roadId), km: battle.atKm, addStop: addStop);
     }
@@ -165,6 +175,7 @@ class GameController extends ChangeNotifier {
     if (armies.length == 1) return clickOn(army: armies.single);
     _addingStop = false;
     _choosingMove = false;
+    _choosingGather = false;
     _selectedGroupIds = [for (final a in armies) a.id];
     _selectedArmyId = null;
     _selectedProvinceId = null;
@@ -381,6 +392,8 @@ class GameController extends ChangeNotifier {
   void toggleAddingStop() {
     _addingStop = !addingStop;
     if (_addingStop) {
+      _choosingGather = false;
+      _circling = false;
       _choosingMove = false;
       _choosingBombard = false;
     }
@@ -395,10 +408,64 @@ class GameController extends ChangeNotifier {
   void toggleChoosingMove() {
     _choosingMove = !choosingMove;
     if (_choosingMove) {
+      _choosingGather = false;
+      _circling = false;
       _addingStop = false;
       _choosingBombard = false;
     }
     notifyListeners();
+  }
+
+  /// Whether the next click on a city or a road spot sends the selected
+  /// group there to merge into one army: the "Gather" button's mode (key
+  /// G). It ends with that order, or with Esc.
+  bool get choosingGather =>
+      _choosingGather && _oursSelected && selectedGroup.length > 1;
+  bool _choosingGather = false;
+  void toggleChoosingGather() {
+    final on = !choosingGather;
+    _choosingGather = on && _oursSelected && selectedGroup.length > 1;
+    if (_choosingGather) {
+      _circling = false;
+      _choosingMove = false;
+      _addingStop = false;
+      _choosingBombard = false;
+    }
+    notifyListeners();
+  }
+
+  /// Whether [province] is a city where armies of ours sent to gather would
+  /// have to fight.
+  bool hostileAt(MapProvince province) =>
+      hasEnemiesIn(_state, province.id, playerId);
+
+  /// Whether the next drag on the map draws a loop around armies to select
+  /// them: the map's "Select several" button's mode (Shift+drag does it
+  /// without). It ends with that loop, a click, or Esc.
+  bool get circling => _circling;
+  bool _circling = false;
+  void toggleCircling() {
+    _circling = !_circling;
+    if (_circling) {
+      _choosingGather = false;
+      _choosingMove = false;
+      _addingStop = false;
+      _choosingBombard = false;
+    }
+    notifyListeners();
+  }
+
+  /// A loop was drawn around [armies]: ours in it are selected. None: the
+  /// selection stays.
+  void circle(List<Army> armies) {
+    _circling = false;
+    _choosingBombard = false;
+    final ours = [
+      for (final a in armies)
+        if (a.ownerId == playerId) a,
+    ];
+    if (ours.isEmpty) return notifyListeners();
+    clickOnGroup(ours);
   }
 
   /// Whether the next click on an enemy army, or on a city with a hostile
@@ -410,6 +477,8 @@ class GameController extends ChangeNotifier {
   void toggleChoosingBombard() {
     _choosingBombard = !choosingBombard;
     if (_choosingBombard) {
+      _choosingGather = false;
+      _circling = false;
       _choosingMove = false;
       _addingStop = false;
     }
@@ -478,10 +547,16 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Esc: ends the Move to, Add stop or Bombard mode if one is on;
-  /// otherwise clears the selection.
+  /// Esc: ends the Move to, Gather, Add stop, Bombard or Select several mode
+  /// if one is on; otherwise clears the selection.
   void escape() {
-    if (choosingMove || addingStop || choosingBombard) {
+    if (choosingMove ||
+        choosingGather ||
+        addingStop ||
+        choosingBombard ||
+        circling) {
+      _choosingGather = false;
+      _circling = false;
       _choosingMove = false;
       _addingStop = false;
       _choosingBombard = false;
@@ -520,23 +595,29 @@ class GameController extends ChangeNotifier {
         : _oursSelected
         ? selectedGroup
         : const <Army>[];
-    if (army == null && ours.isNotEmpty && (adding || choosingMove)) {
-      final orders = _moveOrders(
-        ours,
-        province: province,
-        road: road,
-        km: km,
-        addStop: adding,
-      );
+    if (army == null &&
+        ours.isNotEmpty &&
+        (adding || choosingMove || choosingGather)) {
+      final orders = choosingGather
+          ? _gatherOrders(ours, province: province, road: road, km: km)
+          : _moveOrders(
+              ours,
+              province: province,
+              road: road,
+              km: km,
+              addStop: adding,
+            );
       if (orders != null) {
         _give(orders);
         _choosingMove = false; // done; an Add stop mode goes on
+        _choosingGather = false;
         notifyListeners();
         return;
       }
     }
     // Anything else selects what was clicked, which ends the modes.
     _choosingMove = false;
+    _choosingGather = false;
     _addingStop = false;
     _choosingBombard = false;
     _selectedGroupIds = const [];
@@ -623,6 +704,25 @@ class GameController extends ChangeNotifier {
     _selectedBattleId = null;
     _choosingMove = false;
     notifyListeners();
+  }
+
+  /// The order sending [armies] of ours to gather in [province], or on
+  /// [road] at [km]; null if there is no such order.
+  List<Order>? _gatherOrders(
+    List<Army> armies, {
+    MapProvince? province,
+    Road? road,
+    double? km,
+  }) {
+    if (province == null && (road == null || km == null)) return null;
+    return [
+      GatherOrder(
+        [for (final a in armies) a.id],
+        province != null
+            ? Waypoint.city(province.id)
+            : Waypoint.onRoad(road!.id, km!),
+      ),
+    ];
   }
 
   /// The orders sending each of [armies] to [province] or to [road] at

@@ -269,9 +269,11 @@ Army _ownArmy(GameState state, String playerId, String armyId) {
 }
 
 /// [state] with [army] in place of the army with the same id. A new order
-/// cancels a bombard order (see range_fire.dart).
+/// cancels a bombard order (see range_fire.dart) and leaves a Gather order
+/// (see gather.dart).
 GameState _replace(GameState state, Army army) => state.copyWith(
   armies: [
-    for (final a in state.armies) a.id == army.id ? army.withBombard(null) : a,
+    for (final a in state.armies)
+      a.id == army.id ? army.withBombard(null).withGather(null) : a,
   ],
 );

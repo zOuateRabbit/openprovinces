@@ -34,6 +34,7 @@ void main() {
     ReinforceOrder('army-1', 200),
     LeaveGarrisonOrder('army-1', 300),
     MergeOrder(['army-1', 'army-3']),
+    GatherOrder(['army-1', 'army-3'], Waypoint.onRoad('r7', 4.5)),
     TroopTargetOrder('army-1', 8000),
     TroopTargetOrder('army-1', null),
     ArmyGunTargetOrder('army-1', 20),
@@ -48,7 +49,7 @@ void main() {
   ];
 
   test('every kind reads back from JSON the same', () {
-    expect(every.map((o) => o.kind).toSet(), hasLength(20));
+    expect(every.map((o) => o.kind).toSet(), hasLength(21));
     for (final order in every) {
       final back = Order.fromJson(
         jsonDecode(jsonEncode(order.toJson())) as Map<String, dynamic>,

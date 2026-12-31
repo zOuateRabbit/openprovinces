@@ -93,6 +93,38 @@ void main() {
     expect(game.selectedArmy!.id, 'b');
   });
 
+  testWidgets('Gather: they march to a city, merge, and stay selected', (
+    tester,
+  ) async {
+    final game = await open(tester);
+    game.clickOnGroup(game.state.armies);
+    await settle(tester);
+    await tester.ensureVisible(find.text('Gather (G)'));
+    await tester.pump();
+    await tester.tap(find.text('Gather (G)'));
+    await tester.pump();
+    expect(game.choosingGather, isTrue);
+    expect(find.text('Cancel gather'), findsOneWidget);
+
+    game.clickOn(province: map.province('B')); // Northwood: c waits there
+    await settle(tester);
+    expect(game.choosingGather, isFalse);
+    expect(game.selectedGroup, hasLength(3));
+    expect(find.textContaining('To Northwood, to merge'), findsNWidgets(2));
+    expect(find.textContaining('In Northwood, to merge'), findsOneWidget);
+
+    game.speed = 1000; // a story day in about 3.6 s
+    game.togglePause();
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    game.togglePause();
+    await settle(tester);
+    expect(game.state.armies, hasLength(1));
+    expect(game.selectedGroup, isEmpty);
+    expect(game.selectedArmy!.name, 'Army b'); // the biggest
+  });
+
   testWidgets('one army: merge with the one next to it', (tester) async {
     final game = await open(tester);
     game.clickOn(army: game.state.armies.first);

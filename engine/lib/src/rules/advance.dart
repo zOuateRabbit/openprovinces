@@ -7,6 +7,7 @@ import 'buildings.dart';
 import 'capture.dart';
 import 'economy.dart';
 import 'forced_march.dart';
+import 'gather.dart';
 import 'guns.dart';
 import 'history.dart';
 import 'morale.dart';
@@ -94,6 +95,9 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    at once). A broken army can't pass a defended city either: it fights
   //    there to the end.
   next = fightBattles(cornerArmies(startBattles(next), cornered), map);
+
+  // 3a. Armies that have reached the place they gather at merge.
+  next = mergeGathered(next, map);
 
   // 3b. Armies with guns, standing (not marching nor fighting), fire at the
   //     nearest enemy within range their fire mode allows (range_fire.dart).

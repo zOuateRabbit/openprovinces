@@ -4,6 +4,7 @@ import '../model/match_state.dart';
 import 'armies.dart';
 import 'buildings.dart';
 import 'forced_march.dart';
+import 'gather.dart';
 import 'guns.dart';
 import 'merge.dart';
 import 'orders.dart';
@@ -57,6 +58,12 @@ Order _fromJson(Map<String, dynamic> j) {
     'marchTo' => MarchToOrder(s('armyId'), s('roadId'), d('km')),
     'addStop' => AddStopOrder(
       s('armyId'),
+      j['provinceId'] != null
+          ? Waypoint.city(s('provinceId'))
+          : Waypoint.onRoad(s('roadId'), d('km')),
+    ),
+    'gather' => GatherOrder(
+      (j['armyIds'] as List).map((e) => e as String).toList(),
       j['provinceId'] != null
           ? Waypoint.city(s('provinceId'))
           : Waypoint.onRoad(s('roadId'), d('km')),
@@ -151,6 +158,25 @@ final class AddStopOrder extends Order {
   @override
   GameState apply(GameState state, GameMap map, String playerId) =>
       orderAddStop(state, map, playerId, armyId, stop);
+}
+
+/// Armies [armyIds] sent to [place], to merge there (see [orderGather]).
+final class GatherOrder extends Order {
+  final List<String> armyIds;
+  final Waypoint place;
+  const GatherOrder(this.armyIds, this.place);
+  @override
+  String get kind => 'gather';
+  @override
+  Map<String, dynamic> _fields() => {
+    'armyIds': armyIds,
+    if (place.provinceId != null) 'provinceId': place.provinceId,
+    if (place.roadId != null) 'roadId': place.roadId,
+    if (place.km != null) 'km': place.km,
+  };
+  @override
+  GameState apply(GameState state, GameMap map, String playerId) =>
+      orderGather(state, map, playerId, armyIds, place);
 }
 
 /// Army [armyId] halted where it is (see [orderStop]).

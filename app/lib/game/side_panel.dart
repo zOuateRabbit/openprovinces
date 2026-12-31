@@ -414,6 +414,22 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
                 icon: const Icon(Icons.near_me),
                 label: const Text('Move to (M)'),
               ),
+        if (armies.length > 1)
+          game.choosingGather
+              ? FilledButton.tonalIcon(
+                  onPressed: game.toggleChoosingGather,
+                  icon: const Icon(Icons.close),
+                  label: const Text('Cancel gather'),
+                )
+              : Tooltip(
+                  message:
+                      'They march to one place and merge there into one army',
+                  child: OutlinedButton.icon(
+                    onPressed: game.toggleChoosingGather,
+                    icon: const Icon(Icons.join_full),
+                    label: const Text('Gather (G)'),
+                  ),
+                ),
         if (marching && stop)
           OutlinedButton.icon(
             onPressed: game.stopSelected,
@@ -560,10 +576,14 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
   /// "To Eastholm", or where it stands ("In Westmark", "Stopped on the
   /// road", "Fighting on the road near Midvale"...).
   String _where(Army a) {
+    // (Another player's Gather orders are not for us to see.)
+    final gathers = a.gatherId != null && a.ownerId == game.playerId;
     if (a.moving) {
-      return 'To ${destinationName(a, game.map)}';
+      final to = 'To ${destinationName(a, game.map)}';
+      return gathers ? '$to, to merge' : to;
     }
-    return armyStatus(game.state, game.map, a);
+    final status = armyStatus(game.state, game.map, a);
+    return gathers ? '$status, to merge' : status;
   }
 }
 

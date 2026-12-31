@@ -19,6 +19,7 @@ export 'src/rules/buildings.dart';
 export 'src/rules/capture.dart';
 export 'src/rules/economy.dart';
 export 'src/rules/forced_march.dart';
+export 'src/rules/gather.dart';
 export 'src/rules/guns.dart';
 export 'src/rules/history.dart';
 export 'src/rules/luck.dart';

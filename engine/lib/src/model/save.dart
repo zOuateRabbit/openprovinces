@@ -282,6 +282,7 @@ _Json _armyToJson(Army a) => {
     null => null,
     final b => {'armyId': b.armyId, 'provinceId': b.provinceId},
   },
+  'gatherId': a.gatherId,
   'dugIn': a.dugIn,
 };
 
@@ -317,6 +318,7 @@ Army _armyFromJson(_Json json) {
             armyId: bombard['armyId'] as String?,
             provinceId: bombard['provinceId'] as String,
           ),
+    gatherId: json['gatherId'] as String?, // new: may miss
     dugIn: _double(json['dugIn']),
   );
 }

@@ -207,6 +207,8 @@ final List<WikiArticle> wikiArticles = [
         'Stop (S) halts it where it is, on the road too.',
         'Armies close together share one box: an order to the box goes to '
             'all of them.',
+        'Shift+drag around several armies (or the button at the bottom '
+            'right of the map, then drag) selects them together.',
       ]),
       const WikiTitle('Merging'),
       WikiText(
@@ -215,6 +217,11 @@ final List<WikiArticle> wikiArticles = [
         'The biggest keeps its name and orders. Men and guns add up, and '
         'morale is averaged by men: fresh troops lift tired ones, and tired '
         'ones pull them down.',
+      ),
+      const WikiText(
+        'Far apart? Select them together, then Gather (G) and a city or a '
+        'road: the first one there waits, and the others merge into it as '
+        'they arrive. An army given another order, or beaten, drops out.',
       ),
       const WikiTitle('Forced march'),
       WikiText(
