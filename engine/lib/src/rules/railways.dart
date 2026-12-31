@@ -17,7 +17,11 @@ const railwayCostPerKm = {Resource.money: 700.0, Resource.materials: 1000.0};
 
 /// Repairing a damaged km costs this share of laying it, and of its time.
 /// (placeholder)
-const railwayRepairShare = 0.5;
+const railwayRepairShare = 0.25;
+
+/// Converting a km, damaged or not, to another gauge costs this share of
+/// laying it, and of its time. (placeholder)
+const railwayConversionShare = 0.5;
 
 /// The money and materials (each) that railway work leaves in the national
 /// stock, for upkeep and shells: below, it waits. (placeholder)
@@ -44,6 +48,36 @@ GameState setRailwaysPaused(
   String playerId,
   String provinceId,
   bool paused,
+) => _withStation(
+  state,
+  playerId,
+  provinceId,
+  (province) => province.copyWith(railwaysPaused: paused),
+);
+
+/// [state] with [provinceId]'s railway station converting the track of
+/// another gauge it reaches to its owner [playerId]'s, or ([convert] false)
+/// keeping it as it is. Throws a StateError if the province isn't theirs or
+/// has no station.
+GameState setConvertsTrack(
+  GameState state,
+  String playerId,
+  String provinceId,
+  bool convert,
+) => _withStation(
+  state,
+  playerId,
+  provinceId,
+  (province) => province.copyWith(convertsTrack: convert),
+);
+
+/// [state] with [provinceId] [changed], once checked to be [playerId]'s and
+/// to have a railway station.
+GameState _withStation(
+  GameState state,
+  String playerId,
+  String provinceId,
+  ProvinceState Function(ProvinceState) changed,
 ) {
   final province = state.provinces[provinceId]!;
   if (province.ownerId != playerId) throw StateError('Not your province');
@@ -51,11 +85,27 @@ GameState setRailwaysPaused(
     throw StateError('No railway station');
   }
   return state.copyWith(
-    provinces: {
-      ...state.provinces,
-      provinceId: province.copyWith(railwaysPaused: paused),
-    },
+    provinces: {...state.provinces, provinceId: changed(province)},
   );
+}
+
+/// The gauge of [playerId]'s railways.
+RailGauge gaugeOf(GameState state, String playerId) =>
+    state.players.firstWhere((p) => p.id == playerId).gauge;
+
+/// The gauge of [railway]'s track at [km] (from its road's provinceA end).
+RailGauge gaugeAt(Railway railway, double km) =>
+    railway.wide.any((s) => s.fromKm <= km && km <= s.toKm)
+    ? RailGauge.wide
+    : RailGauge.standard;
+
+/// The track of [railway], working or damaged, that isn't of [gauge].
+List<KmSpan> trackNotOf(Railway railway, RailGauge gauge) {
+  final track = _joined([...railway.working, ...railway.damaged]);
+  return switch (gauge) {
+    RailGauge.standard => _shared(track, railway.wide),
+    RailGauge.wide => _without(track, railway.wide),
+  };
 }
 
 /// What a railway station is doing: [paused] by its owner; [stopped]
@@ -63,26 +113,37 @@ GameState setRailwaysPaused(
 /// for money or materials; [working]; or [done], nothing left to do.
 enum StationWork { paused, stopped, waiting, working, done }
 
-/// What [provinceId]'s railway station is doing, and along how many of its
-/// roads there is track to repair, and to lay; null if it has no station.
-({StationWork work, int repairing, int laying})? stationWork(
-  GameState state,
-  GameMap map,
-  String provinceId,
-) {
+/// What a railway station is doing, and along how many of its roads its
+/// next job is to repair track, to convert it, and to lay it. [otherGauge]:
+/// whether it reaches track that isn't of its owner's gauge.
+typedef StationReport = ({
+  StationWork work,
+  int repairing,
+  int converting,
+  int laying,
+  bool otherGauge,
+});
+
+/// What [provinceId]'s railway station is doing; null if it has none.
+StationReport? stationWork(GameState state, GameMap map, String provinceId) {
   final province = state.provinces[provinceId]!;
   final owner = province.ownerId;
   if (owner == null) return null;
   if (!province.buildings.contains(Building.railwayStation)) return null;
   var repairing = 0;
+  var converting = 0;
   var laying = 0;
+  var otherGauge = false;
   for (final road in map.roadsOf(provinceId)) {
     final left = _workLeft(state, road, provinceId, owner);
     if (left.toRepair.isNotEmpty) {
       repairing++;
+    } else if (left.toConvert.isNotEmpty) {
+      converting++;
     } else if (left.toLay.isNotEmpty) {
       laying++;
     }
+    otherGauge = otherGauge || left.otherGauge;
   }
   final short = railwayCostPerKm.keys.any(
     (r) => state.stockOf(owner, r) < railwayReserve + 1,
@@ -92,16 +153,22 @@ enum StationWork { paused, stopped, waiting, working, done }
     work = StationWork.paused;
   } else if (!_canWork(state, provinceId)) {
     work = StationWork.stopped;
-  } else if (repairing + laying == 0) {
+  } else if (repairing + converting + laying == 0) {
     work = StationWork.done;
   } else {
     work = short ? StationWork.waiting : StationWork.working;
   }
-  return (work: work, repairing: repairing, laying: laying);
+  return (
+    work: work,
+    repairing: repairing,
+    converting: converting,
+    laying: laying,
+    otherGauge: otherGauge,
+  );
 }
 
-/// What work along one road costs per story day, laying or repairing
-/// (twice the km, at half the price).
+/// What work along one road costs per story day, whatever the work: at half
+/// the price of laying, twice the km are done.
 Map<Resource, double> get railwayCostPerRoadDay => {
   for (final MapEntry(key: r, value: price) in railwayCostPerKm.entries)
     r: price * railwayKmPerDay,
@@ -118,7 +185,7 @@ Map<Resource, double> railwaysCostPerDay(
     if (p.ownerId != playerId) continue;
     final station = stationWork(state, map, id);
     if (station == null || station.work != StationWork.working) continue;
-    roads += station.repairing + station.laying;
+    roads += station.repairing + station.converting + station.laying;
   }
   return {
     for (final MapEntry(key: r, value: cost) in railwayCostPerRoadDay.entries)
@@ -137,9 +204,11 @@ bool _canWork(GameState state, String provinceId) {
 /// one works along all its city's roads at once, away from the city, as far
 /// as its owner holds the road without a break (so up to the next city, or
 /// to the enemy): it repairs what is damaged, nearest first, then lays
-/// track where there is none. Paid km by km; short of money or materials
-/// (see [railwayReserve]), it waits. None works with an enemy army in its
-/// city.
+/// track of its owner's gauge where there is none. Track of another gauge
+/// is repaired as it is, or, if the station converts it (see
+/// [setConvertsTrack]), made its owner's gauge after the repairs. Paid km by
+/// km; short of money or materials (see [railwayReserve]), it waits. None
+/// works with an enemy army in its city.
 GameState workOnRailways(GameState state, GameMap map, Duration elapsed) {
   final days = elapsed.inMicroseconds / Duration.microsecondsPerDay;
   if (days == 0) return state;
@@ -156,21 +225,38 @@ GameState workOnRailways(GameState state, GameMap map, Duration elapsed) {
 }
 
 /// What [owner]'s station in [cityId] can reach along [road] (null:
-/// nothing), and what is left to do there.
-({KmSpan? reach, List<KmSpan> toRepair, List<KmSpan> toLay}) _workLeft(
-  GameState state,
-  Road road,
-  String cityId,
-  String owner,
-) {
+/// nothing), and what is left to do there. [otherGauge]: whether some of
+/// the track there isn't of [owner]'s gauge.
+({
+  KmSpan? reach,
+  List<KmSpan> toRepair,
+  List<KmSpan> toConvert,
+  List<KmSpan> toLay,
+  bool otherGauge,
+})
+_workLeft(GameState state, Road road, String cityId, String owner) {
   final fromA = road.provinceA == cityId;
   final reach = _heldFrom(stretchesOf(state, road), owner, fromA: fromA);
-  if (reach == null) return (reach: null, toRepair: const [], toLay: const []);
+  if (reach == null) {
+    return (
+      reach: null,
+      toRepair: const [],
+      toConvert: const [],
+      toLay: const [],
+      otherGauge: false,
+    );
+  }
   final railway = state.railways[road.id] ?? Railway();
+  final other = _shared(trackNotOf(railway, gaugeOf(state, owner)), [reach]);
+  final toConvert = state.provinces[cityId]!.convertsTrack
+      ? other
+      : const <KmSpan>[];
   return (
     reach: reach,
-    toRepair: _shared(railway.damaged, [reach]),
+    toRepair: _without(_shared(railway.damaged, [reach]), toConvert),
+    toConvert: toConvert,
     toLay: _without([reach], [...railway.working, ...railway.damaged]),
+    otherGauge: other.isNotEmpty,
   );
 }
 
@@ -184,63 +270,72 @@ GameState _workOnRoad(
   double days,
 ) {
   final fromA = road.provinceA == cityId;
-  final (:reach, :toRepair, :toLay) = _workLeft(state, road, cityId, owner);
+  final work = _workLeft(state, road, cityId, owner);
+  final reach = work.reach;
   if (reach == null) return state;
   final before = state.railways[road.id] ?? Railway();
 
-  // How many km can be paid, at this [share] of the price.
-  double payable(Map<Resource, double> stock, double share) => [
-    for (final MapEntry(key: r, value: price) in railwayCostPerKm.entries)
-      math.max(0.0, (stock[r] ?? 0) - railwayReserve) / (price * share),
-  ].reduce(math.min);
-  Map<Resource, double> paid(Map<Resource, double> stock, double km) => {
-    ...stock,
-    for (final MapEntry(key: r, value: price) in railwayCostPerKm.entries)
-      r: (stock[r] ?? 0) - price * km,
-  };
-
-  // Repairs first.
-  var stock = {...?state.stocks[owner]};
-  const repairPerDay = railwayKmPerDay / railwayRepairShare;
-  final repaired = _nearest(
-    toRepair,
-    math.min(days * repairPerDay, payable(stock, railwayRepairShare)),
-    fromStart: fromA,
-  );
-  stock = paid(stock, _km(repaired) * railwayRepairShare);
-
-  // Then new track, in the time left once all is repaired.
-  var laid = const <KmSpan>[];
-  if (_km(toRepair) - _km(repaired) <= _tinyKm) {
-    final daysLeft = days - _km(repaired) / repairPerDay;
-    laid = _nearest(
-      toLay,
-      math.min(daysLeft * railwayKmPerDay, payable(stock, 1)),
+  // Its jobs, one after the other: each only in the time left once the one
+  // before is all done. [share]: of the price and time of laying.
+  final stock = {...?state.stocks[owner]};
+  var daysLeft = days;
+  List<KmSpan> workOn(List<KmSpan> spans, double share) {
+    if (spans.isEmpty || daysLeft <= 0) return const [];
+    final kmPerDay = railwayKmPerDay / share;
+    final payable = [
+      for (final MapEntry(key: r, value: price) in railwayCostPerKm.entries)
+        math.max(0.0, (stock[r] ?? 0) - railwayReserve) / (price * share),
+    ].reduce(math.min);
+    final done = _nearest(
+      spans,
+      math.min(daysLeft * kmPerDay, payable),
       fromStart: fromA,
     );
-    stock = paid(stock, _km(laid));
+    final km = _km(done);
+    for (final MapEntry(key: r, value: price) in railwayCostPerKm.entries) {
+      stock[r] = (stock[r] ?? 0) - price * share * km;
+    }
+    final allDone = _km(spans) - km <= _tinyKm;
+    daysLeft = allDone ? daysLeft - km / kmPerDay : 0;
+    return done;
   }
-  if (repaired.isEmpty && laid.isEmpty) return state;
 
+  final repaired = workOn(work.toRepair, railwayRepairShare);
+  final converted = workOn(work.toConvert, railwayConversionShare);
+  final laid = workOn(work.toLay, 1);
+  if (repaired.isEmpty && converted.isEmpty && laid.isEmpty) return state;
+
+  final gauge = gaugeOf(state, owner);
+  final ofItsGauge = [...converted, ...laid];
   final next = state.copyWith(
     stocks: {...state.stocks, owner: stock},
     railways: {
       ...state.railways,
       road.id: Railway(
-        working: _joined([...before.working, ...repaired, ...laid]),
-        damaged: _without(before.damaged, repaired),
+        working: _joined([...before.working, ...repaired, ...ofItsGauge]),
+        damaged: _without(before.damaged, [...repaired, ...converted]),
+        wide: gauge == RailGauge.wide
+            ? _joined([...before.wide, ...ofItsGauge])
+            : _without(before.wide, ofItsGauge),
       ),
     },
   );
+
+  // An event once the whole line works, and once all of it is converted.
   final ownsRoad = reach.length >= road.length - _tinyKm;
   if (!ownsRoad || !railwayWhole(next, road)) return next;
+  final allConverted =
+      converted.isNotEmpty &&
+      trackNotOf(next.railways[road.id]!, gauge).isEmpty;
+  if (railwayWhole(state, road) && !allConverted) return next;
   return next.withEvents([
     RailwayFinished(
       next.gameTime,
       cityId,
       owner,
       roadId: road.id,
-      repaired: laid.isEmpty,
+      repaired: laid.isEmpty && !allConverted,
+      converted: allConverted,
     ),
   ]);
 }
@@ -270,6 +365,7 @@ GameState cutRailways(GameState before, GameState state, GameMap map) {
     railways[id] = Railway(
       working: _without(railway.working, spans),
       damaged: _joined([...railway.damaged, ...spans]),
+      wide: railway.wide,
     );
     final first = lost.where((l) => l.fromId != null).firstOrNull;
     if (first == null || _cutLately(state, id)) continue;

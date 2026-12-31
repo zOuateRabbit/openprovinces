@@ -122,7 +122,8 @@ class BuildingFinished extends GameEvent {
 }
 
 /// The railway along a road [ownerId] holds whole now works from one city
-/// to the other: laid, or repaired.
+/// to the other: laid, or repaired. Or, [converted], it is now all of their
+/// gauge.
 class RailwayFinished extends GameEvent {
   const RailwayFinished(
     super.time,
@@ -130,10 +131,12 @@ class RailwayFinished extends GameEvent {
     this.ownerId, {
     required String super.roadId,
     this.repaired = false,
+    this.converted = false,
   });
 
   final String ownerId;
   final bool repaired; // true: a repair, not a new line
+  final bool converted; // true: from another gauge
 }
 
 /// A railway was cut: [ownerId] lost some of the road it runs along, and

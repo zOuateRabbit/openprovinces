@@ -227,7 +227,7 @@ Army? _route(Army army, GameState state, GameMap map, String destination) {
       army,
       army.provinceId,
       destination,
-      byTrain: army.train == 0,
+      train: army.train == 0 ? army.trainGauge : null,
     )?.path;
     if (path == null) return null;
     if (path.isEmpty) return army; // already there
@@ -246,6 +246,7 @@ Army? _route(Army army, GameState state, GameMap map, String destination) {
     from: behind,
     progress: army.progress,
     train: army.train,
+    trainGauge: army.trainGauge,
   );
   final toBehind = daysAlong(
     state,
@@ -256,9 +257,9 @@ Army? _route(Army army, GameState state, GameMap map, String destination) {
   );
   final way = findWay(state, map, army, [
     for (final (city, days) in [(ahead, toAhead), (behind, toBehind)]) ...[
-      (provinceId: city, byTrain: false, days: days.onFoot),
+      (provinceId: city, train: null, days: days.onFoot),
       if (days.byTrain.isFinite)
-        (provinceId: city, byTrain: true, days: days.byTrain),
+        (provinceId: city, train: days.gauge, days: days.byTrain),
     ],
   ], destination);
   if (way == null) return null;

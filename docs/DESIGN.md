@@ -251,8 +251,8 @@ and armies do.
   Each station can be **paused** in the city panel: no work, no cost.
 - **Captured track is damaged** where the road changes hands, until a
   station repairs it, even if the first owner takes it back. Stations
-  repair before they lay, on their own, at half the price and twice the
-  speed. An advance outruns its trains.
+  repair before they lay, on their own, at a quarter of the price and four
+  times the speed *(placeholder)*. An advance outruns its trains.
 - A station does nothing while damaged, unpaid, or with an enemy army in
   its city. A **captured** one starts paused: its new owner repairs the
   building, then switches it on.
@@ -269,18 +269,20 @@ and armies do.
   has to board again). A forced march adds nothing on a train and costs no
   morale there. A broken army flees on foot.
 - Bots ride trains, and build stations (see §9, Bots).
-- Next (decided, not built): **gauges**, a match setting. "Same for
-  everyone" (the default) is the rule above. With "Each nation its own",
-  every nation picks standard or wide track, and each piece of track keeps
-  its gauge.
-  - A captured station's owner chooses next to its switch, before it
-    starts spending: **convert** track of the other gauge to theirs, at
-    half the price of new track; or **keep** it, only repaired. Plain
-    repairs drop to a quarter of the price.
-  - Armies can ride kept track, but where two gauges meet they change
-    trains: they board again (6 hours, 2 at a station).
-  - It comes with a first **new game screen**: your nation, the gauges
-    setting, and your gauge.
+- **Gauges** (the rules are built in the engine): each nation's track is
+  standard or wide. Stations lay their owner's gauge, and each piece of
+  track keeps its own when it changes hands.
+  - A station **keeps** track of the other gauge, only repaired (the
+    default, also after a capture), or **converts** it to its owner's,
+    damaged or not, at half the price and twice the speed of new track
+    *(placeholder)*. It repairs first, then converts, then lays.
+  - Armies ride kept track, but where two gauges meet they change trains:
+    they board again (6 hours, 2 at a station). Routes count it.
+  - Bots keep the track they capture.
+  - Next (decided, not built): the choice next to the station's switch,
+    and the other gauge shown on the map. Then a first **new game screen**:
+    your nation, and a match setting: "Same for everyone" (the default:
+    all standard) or "Each nation its own", with your gauge.
 
 ## 5. Recruitment
 
@@ -1456,3 +1458,9 @@ Not decided: ideas to discuss before building them.
 
 Railways like supremacy
 Heights (elevation) affect movement and combat: armies on higher ground have an advantage in battles, and moving uphill is slower. This should be reflected in the map's data and the engine's calculations. and canon range should take elevation into account when determining effective range.
+
+add the second level buildings in queues. An smart, if level 1 is removed from queue, then remove any dependent higher-level buildings as well.
+
+Should the roads be selectable ?
+
+end the game when all enemies defeated and make conditions victory when creating the game

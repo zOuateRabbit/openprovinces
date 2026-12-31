@@ -62,8 +62,8 @@ const buildingIcons = {
 
 /// What a railway station is doing, in words: "Laying track on 2 roads ·
 /// 7k money, 10k materials a day".
-String stationLine(({StationWork work, int repairing, int laying}) station) {
-  final (:work, :repairing, :laying) = station;
+String stationLine(StationReport station) {
+  final StationReport(:work, :repairing, :converting, :laying) = station;
   String roads(int n) => '$n road${n == 1 ? '' : 's'}';
   switch (work) {
     case StationWork.paused:
@@ -76,13 +76,15 @@ String stationLine(({StationWork work, int repairing, int laying}) station) {
     case StationWork.done:
       return 'All track laid, as far as you hold the roads';
     case StationWork.working:
+      final onRoads = repairing + converting + laying;
       final cost = [
         for (final MapEntry(key: r, value: perDay)
             in railwayCostPerRoadDay.entries)
-          '${formatMen((perDay * (repairing + laying)).round())} ${r.name}',
+          '${formatMen((perDay * onRoads).round())} ${r.name}',
       ].join(', ');
       final what = [
         if (repairing > 0) 'repairing track on ${roads(repairing)}',
+        if (converting > 0) 'converting track on ${roads(converting)}',
         if (laying > 0) 'laying track on ${roads(laying)}',
       ].join(', ');
       return '${what[0].toUpperCase()}${what.substring(1)} · $cost a day';

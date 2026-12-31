@@ -93,18 +93,20 @@ Army marchedOn(Army army, GameState state, GameMap map, double days) =>
 Army _marched(Army army, Road road, List<MarchStep> steps, double days) {
   var km = 0.0;
   var train = army.train;
+  RailGauge? gauge = army.trainGauge;
   var left = days;
   for (final step in steps) {
     final spent = math.min(left, step.days);
     km += step.kmPerDay * spent;
     final boarding = step.train;
+    gauge = step.gauge;
     train = boarding == null ? null : math.max(0.0, boarding - spent);
     left -= spent;
     if (left <= 0) break;
   }
   return army
       .copyWith(progress: math.min(1.0, army.progress + km / road.length))
-      .withTrain(train);
+      .withTrain(train, gauge);
 }
 
 /// [army], at the end of its route, set off toward its next stop by the
@@ -171,6 +173,7 @@ typedef Walked = ({Road road, double fromKm, double toKm});
     }
     // Still on the train at the end of this road?
     final train = steps.isEmpty ? army.train : steps.last.train;
+    final gauge = steps.lastOrNull?.gauge;
 
     // Its last road, with a stop on it: halt there.
     if (army.path.isEmpty && army.stopKm != null) {
@@ -179,7 +182,7 @@ typedef Walked = ({Road road, double fromKm, double toKm});
       final stopped = army
           .copyWith(progress: stop, moving: false)
           .withStop(null)
-          .withTrain(train);
+          .withTrain(train, gauge);
       return result(onToNextStop(stopped, state, map));
     }
 
@@ -192,14 +195,16 @@ typedef Walked = ({Road road, double fromKm, double toKm});
 
     // More roads to take? Start the next one and loop with the time left.
     if (rest.isNotEmpty) {
-      army = army.startRoad(rest.first, rest.sublist(1)).withTrain(train);
+      army = army
+          .startRoad(rest.first, rest.sublist(1))
+          .withTrain(train, gauge);
     } else {
       // Arrived: its route is done. On to its next stop, if it has one:
       // that leg starts in the next slice, so what advance() does with the
       // cities entered here (a battle halting the army) keeps to this one.
       army = army.withStop(null);
       if (army.waypoints.isEmpty) break;
-      return result(onToNextStop(army.withTrain(train), state, map));
+      return result(onToNextStop(army.withTrain(train, gauge), state, map));
     }
   }
   return result(army);

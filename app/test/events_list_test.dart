@@ -101,6 +101,10 @@ void main() {
       'Westmark repaired the railway Northwood–Midvale',
     );
     expect(
+      text(RailwayFinished(noon, 'B', 'p1', roadId: 'r4', converted: true)),
+      'Westmark converted the railway Northwood–Midvale to its gauge',
+    );
+    expect(
       text(RailwayCut(noon, 'C', 'p1', roadId: 'r4')),
       "Westmark's railway Northwood–Midvale was cut near Midvale",
     );

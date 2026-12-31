@@ -89,13 +89,25 @@ void main() {
   });
 
   test('what a station does, in words', () {
+    String line(StationWork work, int repairing, int converting, int laying) =>
+        stationLine((
+          work: work,
+          repairing: repairing,
+          converting: converting,
+          laying: laying,
+          otherGauge: converting > 0,
+        ));
     expect(
-      stationLine((work: StationWork.working, repairing: 1, laying: 2)),
+      line(StationWork.working, 1, 0, 2),
       'Repairing track on 1 road, laying track on 2 roads · '
       '10.5k money, 15k materials a day',
     );
     expect(
-      stationLine((work: StationWork.waiting, repairing: 0, laying: 1)),
+      line(StationWork.working, 0, 1, 0),
+      'Converting track on 1 road · 3.5k money, 5k materials a day',
+    );
+    expect(
+      line(StationWork.waiting, 0, 0, 1),
       'Waiting: it leaves 5k money and materials in your stock',
     );
   });

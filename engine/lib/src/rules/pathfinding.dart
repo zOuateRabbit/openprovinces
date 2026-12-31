@@ -4,8 +4,8 @@ import '../model/match_state.dart';
 import 'trains.dart';
 
 /// Where a way can start: a city [army] can be in after [days], on a train
-/// ([byTrain]) or not.
-typedef WayStart = ({String provinceId, bool byTrain, double days});
+/// of gauge [train], or on foot (null).
+typedef WayStart = ({String provinceId, RailGauge? train, double days});
 
 /// A way found: from which city, along which roads, in how many story days
 /// (those to get to that city included).
@@ -14,22 +14,22 @@ typedef Way = ({String from, List<String> path, double days});
 /// The fastest roads from [from] to [to] for [army], and the story days it
 /// takes, on foot or by train where that is faster (see trains.dart), with
 /// the roads as they are now; null if [to] can't be reached. An empty path
-/// means [from] is [to].
+/// means [from] is [to]. [train]: the gauge of the train it is on at
+/// [from], if any.
 Way? findPath(
   GameState state,
   GameMap map,
   Army army,
   String from,
   String to, {
-  bool byTrain = false,
-}) => findWay(state, map, army, [
-  (provinceId: from, byTrain: byTrain, days: 0),
-], to);
+  RailGauge? train,
+}) =>
+    findWay(state, map, army, [(provinceId: from, train: train, days: 0)], to);
 
 /// The fastest way for [army] to [to] from any of [starts] (on a tie, the
 /// first), or null if there is none. Dijkstra's algorithm, where being in a
-/// city on foot and being there on a train are two different places: the
-/// train may go on, without boarding again.
+/// city on foot and being there on a train of either gauge are different
+/// places: the train may go on, without boarding again.
 Way? findWay(
   GameState state,
   GameMap map,
@@ -44,7 +44,7 @@ Way? findWay(
   final cameBy = <_Place, ({_Place from, Road road})>{};
   final done = <_Place>{}; // finalised places
   for (final s in starts) {
-    final place = (s.provinceId, s.byTrain);
+    final place = (s.provinceId, s.train);
     if (s.days < (days[place] ?? double.infinity)) days[place] = s.days;
   }
 
@@ -65,7 +65,7 @@ Way? findWay(
     done.add(current);
 
     // Would going through [current] be faster for its neighbours?
-    final (city, onTrain) = current;
+    final (city, train) = current;
     for (final road in map.roadsOf(city)) {
       final next = road.otherEnd(city);
       final along = daysAlong(
@@ -73,11 +73,12 @@ Way? findWay(
         road,
         army,
         from: city,
-        train: onTrain ? 0 : null,
+        train: train == null ? null : 0,
+        trainGauge: train,
       );
       for (final (place, d) in [
-        ((next, false), along.onFoot),
-        ((next, true), along.byTrain),
+        ((next, null), along.onFoot),
+        ((next, along.gauge), along.byTrain),
       ]) {
         if (d.isInfinite || done.contains(place)) continue;
         final viaCurrent = days[current]! + d;
@@ -99,5 +100,5 @@ Way? findWay(
   return (from: place.$1, path: path.reversed.toList(), days: days[end]!);
 }
 
-/// A city, and whether the army is there on a train.
-typedef _Place = (String provinceId, bool byTrain);
+/// A city, and the gauge of the train the army is there on (null: on foot).
+typedef _Place = (String provinceId, RailGauge? train);

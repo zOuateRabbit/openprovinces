@@ -13,7 +13,9 @@ void main() {
 
   /// A match without armies: Westmark (p1) owns A, B and [west], Eastholm
   /// (p2) owns E and [east]. The [stations] stand in these cities.
+  /// Westmark's railways are of [gauge].
   GameState game({
+    RailGauge gauge = RailGauge.standard,
     List<String> west = const ['C'],
     List<String> east = const ['D'],
     List<String> stations = const ['B'],
@@ -22,9 +24,9 @@ void main() {
   }) {
     final state = newGame(
       map: map,
-      players: const [
-        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
-        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      players: [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A', gauge: gauge),
+        const Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
       ],
       start: DateTime.utc(1914, 6, 1),
       extraOwners: {
@@ -272,7 +274,7 @@ void main() {
       expect(cut.events.whereType<RailwayCut>(), isEmpty);
     });
 
-    test('repairs come first, at half the price and twice the speed', () {
+    test('repairs come first, at a quarter of the price and time', () {
       final broken = game(
         // Only r4 has work left near Northwood: 5 km damaged, 5 missing.
         railway: Railway(
@@ -285,12 +287,15 @@ void main() {
           if (r.id != 'r4') r.id: Railway(working: [KmSpan(0, r.length)]),
       };
       final start = broken.copyWith(railways: {...broken.railways, ...others});
-      final half = workOnRailways(start, map, day ~/ 2);
-      expectSpans(working(half), [(0, 10)]);
-      expect(damaged(half), isEmpty);
-      expect(half.stockOf('p1', Resource.money), closeTo(1e5 - 5 * 350, 0.1));
-      // Half a day for the repair, half a day to lay 2.5 km.
-      expectSpans(working(workOnRailways(start, map, day)), [(0, 12.5)]);
+      final quarter = workOnRailways(start, map, day ~/ 4);
+      expectSpans(working(quarter), [(0, 10)]);
+      expect(damaged(quarter), isEmpty);
+      expect(
+        quarter.stockOf('p1', Resource.money),
+        closeTo(1e5 - 5 * 175, 0.1),
+      );
+      // A quarter of a day for the repair, the rest to lay 3.75 km.
+      expectSpans(working(workOnRailways(start, map, day)), [(0, 13.75)]);
     });
 
     test('a line all repaired gives an event', () {
@@ -308,6 +313,156 @@ void main() {
         (e) => e.roadId == 'r4',
       );
       expect(done.repaired, isTrue);
+    });
+  });
+
+  group('gauges', () {
+    List<KmSpan>? wide(GameState s) => s.railways['r4']?.wide;
+    Iterable<RailwayFinished> finished(GameState s) =>
+        s.events.whereType<RailwayFinished>().where((e) => e.roadId == 'r4');
+
+    /// Northwood (B) with only r4 left to work on, where [railway] is.
+    GameState only(Railway railway, {bool convert = false}) {
+      final state = game();
+      return setConvertsTrack(
+        state.copyWith(
+          railways: {
+            for (final r in map.roadsOf('B'))
+              r.id: Railway(working: [KmSpan(0, r.length)]),
+            'r4': railway,
+          },
+        ),
+        'p1',
+        'B',
+        convert,
+      );
+    }
+
+    test('a nation lays track of its own gauge', () {
+      final state = workOnRailways(game(gauge: RailGauge.wide), map, day);
+      expectSpans(working(state), [(0, 5)]);
+      expectSpans(wide(state), [(0, 5)]);
+      expect(stationWork(state, map, 'B')!.otherGauge, isFalse);
+      expectSpans(wide(workOnRailways(game(), map, day)), []);
+    });
+
+    final other = Railway(
+      working: const [KmSpan(0, 3)],
+      damaged: const [KmSpan(3, 6)],
+      wide: const [KmSpan(0, 6)],
+    );
+
+    test('kept track is repaired as it is, then its own goes on', () {
+      final start = only(other);
+      final report = stationWork(start, map, 'B')!;
+      expect(report.otherGauge, isTrue);
+      expect((report.repairing, report.converting), (1, 0));
+      final state = workOnRailways(start, map, day);
+      // 3 km repaired in 0.15 day, then 4.25 km laid.
+      expectSpans(working(state), [(0, 10.25)]);
+      expectSpans(wide(state), [(0, 6)]);
+    });
+
+    test('converting: working or damaged, at half the price and time', () {
+      final start = only(other, convert: true);
+      final report = stationWork(start, map, 'B')!;
+      expect((report.repairing, report.converting), (0, 1));
+      final state = workOnRailways(start, map, day ~/ 2);
+      expectSpans(working(state), [(0, 5)]);
+      expectSpans(damaged(state), [(5, 6)]);
+      expectSpans(wide(state), [(5, 6)]);
+      expect(state.stockOf('p1', Resource.money), closeTo(1e5 - 5 * 350, 0.1));
+    });
+
+    test('a wide nation converts standard track', () {
+      final state = game(
+        gauge: RailGauge.wide,
+        railway: Railway(working: const [KmSpan(0, 15)]),
+      );
+      final later = workOnRailways(
+        setConvertsTrack(state, 'p1', 'B', true),
+        map,
+        day,
+      );
+      expectSpans(working(later), [(0, 15)]);
+      expectSpans(wide(later), [(0, 10)]);
+    });
+
+    test('it repairs, then converts, then lays', () {
+      final start = only(
+        Railway(
+          working: const [KmSpan(4, 8)],
+          damaged: const [KmSpan(0, 4)],
+          wide: const [KmSpan(4, 8)],
+        ),
+        convert: true,
+      );
+      // 0.2 day for 4 km repaired, 0.4 for 4 converted, 0.4 for 2 laid.
+      final state = workOnRailways(start, map, day);
+      expectSpans(working(state), [(0, 10)]);
+      expectSpans(wide(state), []);
+    });
+
+    test('one event once a line is all converted', () {
+      final line = Railway(
+        working: const [KmSpan(0, 15)],
+        wide: const [KmSpan(10, 15)],
+      );
+      expect(finished(workOnRailways(only(line), map, day)), isEmpty);
+      final partway = workOnRailways(only(line, convert: true), map, day ~/ 4);
+      expect(finished(partway), isEmpty);
+      final done = workOnRailways(partway, map, day);
+      expect(finished(done).single.converted, isTrue);
+      expect(finished(workOnRailways(done, map, day)), hasLength(1));
+    });
+
+    test('cut track keeps its gauge', () {
+      final cut = held(only(other), const [
+        RoadStretch('p1', 2),
+        RoadStretch('p2', 15),
+      ]);
+      expectSpans(damaged(cut), [(2, 6)]);
+      expectSpans(wide(cut), [(0, 6)]);
+    });
+
+    test('only the owner of a station chooses, and a new one keeps', () {
+      final state = game();
+      expect(() => setConvertsTrack(state, 'p2', 'B', true), throwsStateError);
+      expect(() => setConvertsTrack(state, 'p1', 'A', true), throwsStateError);
+      final taken = setConvertsTrack(state, 'p1', 'B', true).provinces['B']!
+          .takenBy(ownerId: 'p2', previousOwnerId: 'p1', morale: 50);
+      expect(taken.convertsTrack, isFalse);
+    });
+
+    test('are saved, and standard in older saves', () {
+      final state = setConvertsTrack(
+        game(gauge: RailGauge.wide, railway: other),
+        'p1',
+        'B',
+        true,
+      );
+      final json = jsonDecode(
+        jsonEncode(gameStateToJson(state)),
+      ) as Map<String, dynamic>;
+      final loaded = gameStateFromJson(json);
+      expect(gaugeOf(loaded, 'p1'), RailGauge.wide);
+      expect(gaugeOf(loaded, 'p2'), RailGauge.standard);
+      expect(loaded.provinces['B']!.convertsTrack, isTrue);
+      expectSpans(wide(loaded), [(0, 6)]);
+
+      for (final p in json['players'] as List) {
+        (p as Map).remove('gauge');
+      }
+      for (final p in (json['provinces'] as Map).values) {
+        (p as Map).remove('convertsTrack');
+      }
+      for (final r in (json['railways'] as Map).values) {
+        (r as Map).remove('wide');
+      }
+      final old = gameStateFromJson(json);
+      expect(gaugeOf(old, 'p1'), RailGauge.standard);
+      expect(old.provinces['B']!.convertsTrack, isFalse);
+      expectSpans(wide(old), []);
     });
   });
 

@@ -461,9 +461,10 @@ final List<WikiArticle> wikiArticles = [
         '(${_cost(railwayCostPerKm)}) as it is laid; the work always leaves '
         '${_num(railwayReserve)} money and materials in your stock.',
       ),
-      const WikiText(
+      WikiText(
         'Track is damaged where its road changes hands. Stations repair it '
-        'by themselves, at half the price. A captured station is off: '
+        'by themselves, for ${_percent(railwayRepairShare)} of the price and '
+        'time of new track. A captured station is off: '
         'repair it, then switch it on in the city panel.',
       ),
       const WikiTitle('Upkeep and damage'),

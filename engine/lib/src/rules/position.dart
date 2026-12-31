@@ -104,9 +104,11 @@ List<Army> legsOf(Army army, GameState state, GameMap map) {
   if (!army.moving) return legs;
   for (final stop in army.waypoints) {
     // Still on its train there, if it arrives on one.
-    final end = atRouteEnd(legs.last, map)
-        .copyWith(waypoints: const [])
-        .withTrain(arrivesByTrain(legs.last, state, map) ? 0 : null);
+    final train = arrivalTrain(legs.last, state, map);
+    final end = atRouteEnd(
+      legs.last,
+      map,
+    ).copyWith(waypoints: const []).withTrain(train == null ? null : 0, train);
     final leg = routeTo(end, state, map, stop);
     if (leg == null) break;
     legs.add(leg);

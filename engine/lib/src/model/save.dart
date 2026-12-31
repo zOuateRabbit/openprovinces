@@ -183,7 +183,12 @@ _Json _playerToJson(Player p) => {
   'isBot': p.isBot,
   'capitalId': p.capitalId,
   'eliminated': p.eliminated,
+  'gauge': p.gauge.name,
 };
+
+/// Missing in saves from before gauges: the standard one.
+RailGauge _gauge(Object? name) =>
+    name == null ? RailGauge.standard : RailGauge.values.byName(name as String);
 
 Player _playerFromJson(_Json json) => Player(
   id: json['id'] as String,
@@ -191,6 +196,7 @@ Player _playerFromJson(_Json json) => Player(
   isBot: json['isBot'] as bool,
   capitalId: json['capitalId'] as String,
   eliminated: json['eliminated'] as bool,
+  gauge: _gauge(json['gauge']),
 );
 
 // --- Provinces -------------------------------------------------------------
@@ -218,6 +224,7 @@ _Json _provinceToJson(ProvinceState p) => {
   'queue': [for (final b in p.queue) b.name],
   'recruitmentPaused': p.recruitmentPaused,
   'railwaysPaused': p.railwaysPaused,
+  'convertsTrack': p.convertsTrack,
   'guns': p.guns,
   'gunWear': p.gunWear,
   'makingGun': switch (p.makingGun) {
@@ -257,6 +264,7 @@ ProvinceState _provinceFromJson(_Json json) {
     recruitmentPaused: json['recruitmentPaused'] as bool,
     // Missing in saves from before railways.
     railwaysPaused: json['railwaysPaused'] as bool? ?? false,
+    convertsTrack: json['convertsTrack'] as bool? ?? false,
     guns: json['guns'] as int,
     gunWear: _double(json['gunWear']),
     makingGun: g == null
@@ -298,6 +306,7 @@ _Json _armyToJson(Army a) => {
   'gatherId': a.gatherId,
   'dugIn': a.dugIn,
   'train': a.train,
+  'trainGauge': a.trainGauge.name,
 };
 
 Army _armyFromJson(_Json json) {
@@ -334,7 +343,8 @@ Army _armyFromJson(_Json json) {
           ),
     gatherId: json['gatherId'] as String?, // new: may miss
     dugIn: _double(json['dugIn']),
-    train: json['train'] == null ? null : _double(json['train']),
+    train: _doubleOrNull(json['train']),
+    trainGauge: _gauge(json['trainGauge']),
   );
 }
 
@@ -351,11 +361,13 @@ List<KmSpan> _spansFromJson(Object? json) => [
 _Json _railwayToJson(Railway r) => {
   'working': _spansToJson(r.working),
   'damaged': _spansToJson(r.damaged),
+  'wide': _spansToJson(r.wide),
 };
 
 Railway _railwayFromJson(_Json json) => Railway(
   working: _spansFromJson(json['working']),
   damaged: _spansFromJson(json['damaged']),
+  wide: _spansFromJson(json['wide'] ?? const []), // new: may miss
 );
 
 // --- Battles and barrages --------------------------------------------------
@@ -556,10 +568,11 @@ _Json _eventToJson(GameEvent e) => {
         'repaired': repaired,
         'level': level,
       },
-    RailwayFinished(:final ownerId, :final repaired) => {
+    RailwayFinished(:final ownerId, :final repaired, :final converted) => {
       'type': 'RailwayFinished',
       'ownerId': ownerId,
       'repaired': repaired,
+      'converted': converted,
     },
     RailwayCut(:final ownerId) => {'type': 'RailwayCut', 'ownerId': ownerId},
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) => {
@@ -689,6 +702,7 @@ GameEvent _eventFromJson(_Json json) {
       s('ownerId'),
       roadId: road!,
       repaired: json['repaired'] as bool,
+      converted: json['converted'] as bool? ?? false, // new: may miss
     ),
     'RailwayCut' => RailwayCut(time, at, s('ownerId'), roadId: road!),
     'ArmyBroke' => ArmyBroke(

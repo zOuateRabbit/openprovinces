@@ -99,6 +99,7 @@ Order _fromJson(Map<String, dynamic> j) {
     'cancelBuild' => CancelBuildOrder(s('provinceId'), i('index')),
     'rush' => RushOrder(s('provinceId'), Rush.values.byName(s('rush'))),
     'pauseRailways' => PauseRailwaysOrder(s('provinceId'), j['paused'] as bool),
+    'convertTrack' => ConvertTrackOrder(s('provinceId'), j['convert'] as bool),
     'pauseRecruitment' => PauseRecruitmentOrder(
       s('provinceId'),
       j['paused'] as bool,
@@ -462,6 +463,24 @@ final class PauseRailwaysOrder extends Order {
   @override
   GameState apply(GameState state, GameMap map, String playerId) =>
       setRailwaysPaused(state, playerId, provinceId, paused);
+}
+
+/// [provinceId]'s railway station told to [convert] the track of another
+/// gauge, or to keep it (see [setConvertsTrack]).
+final class ConvertTrackOrder extends Order {
+  final String provinceId;
+  final bool convert;
+  const ConvertTrackOrder(this.provinceId, this.convert);
+  @override
+  String get kind => 'convertTrack';
+  @override
+  Map<String, dynamic> _fields() => {
+    'provinceId': provinceId,
+    'convert': convert,
+  };
+  @override
+  GameState apply(GameState state, GameMap map, String playerId) =>
+      setConvertsTrack(state, playerId, provinceId, convert);
 }
 
 /// [provinceId]'s recruitment [paused] or resumed (see

@@ -318,6 +318,90 @@ void main() {
     });
   });
 
+  group('where the track changes gauge', () {
+    // Midvale to Eastholm is wide, Westmark to Midvale is not.
+    Railway wideFrom(double km) =>
+        Railway(working: const [KmSpan(0, 15)], wide: [KmSpan(km, 15)]);
+    final atMidvale = {
+      ...track(['r2']),
+      'r7': wideFrom(0),
+    };
+    final midRoad = {'r2': wideFrom(12), 'r7': wideFrom(0)};
+
+    test('in a city, it boards again: 2 hours with a station, 6 without', () {
+      expect(hoursTo(game(railways: atMidvale), 'E'), closeTo(21.6, 1e-6));
+      final station = game(railways: atMidvale, stations: ['C']);
+      expect(hoursTo(station, 'E'), closeTo(6 + 4.8 + 2 + 4.8, 1e-6));
+      final way = findPath(station, map, army(station), 'A', 'E')!;
+      expect(way.days * 24, closeTo(17.6, 1e-6));
+    });
+
+    test('along the road, in 6 hours', () {
+      final state = game(railways: midRoad);
+      expect(hoursTo(state, 'E'), closeTo(6 + 3.84 + 6 + 5.76, 1e-6));
+      final sent = orderMove(state, map, 'p1', 'a1', 'E');
+      // The first train gets there after 9.84 hours.
+      final changing = army(advance(sent, map, hour * 10.84));
+      expect(changing.train, closeTo(5 / 24, 1e-6));
+      expect(changing.trainGauge, RailGauge.wide);
+      expect(changing.progress, closeTo(0.8, 1e-6));
+      final riding = army(advance(sent, map, hour * 16.5));
+      expect((riding.train, riding.trainGauge), (0, RailGauge.wide));
+    });
+
+    test('it walks to the second train if boarding twice is slower', () {
+      final state = game(railways: {...midRoad, 'r2': wideFrom(7.5)});
+      expect(hoursTo(state, 'E'), closeTo(7.2 + 6 + 7.2, 1e-6));
+    });
+
+    test('in short steps, it arrives at the same time', () {
+      var state = orderMove(game(railways: midRoad), map, 'p1', 'a1', 'E');
+      for (var minute = 0; minute < 21 * 60 + 35; minute++) {
+        state = advance(state, map, const Duration(minutes: 1));
+      }
+      expect(army(state).moving, isTrue);
+      state = advance(state, map, const Duration(minutes: 2));
+      expect((army(state).provinceId, army(state).moving), ('E', false));
+    });
+
+    test('a new order, or a stop, counts the change too', () {
+      final sent = orderMove(
+        game(railways: atMidvale, stations: ['C']),
+        map,
+        'p1',
+        'a1',
+        'C',
+      );
+      final riding = advance(sent, map, hour * 8);
+      final on = orderMove(riding, map, 'p1', 'a1', 'E');
+      expect(daysToArrive(army(on), on, map) * 24, closeTo(9.6, 1e-6));
+      final stop = orderAddStop(
+        riding,
+        map,
+        'p1',
+        'a1',
+        const Waypoint.city('E'),
+      );
+      expect(
+        plannedDaysToArrive(army(stop), stop, map) * 24,
+        closeTo(9.6, 1e-6),
+      );
+    });
+
+    test('the same wide train goes on through cities', () {
+      final all = {'r2': wideFrom(0), 'r7': wideFrom(0)};
+      expect(hoursTo(game(railways: all), 'E'), closeTo(15.6, 1e-6));
+      final sent = orderMove(game(railways: all), map, 'p1', 'a1', 'E');
+      final later = army(advance(sent, map, hour * 12));
+      expect((later.roadId, later.train), ('r7', 0));
+      final json = gameStateToJson(advance(sent, map, hour * 12));
+      final loaded = gameStateFromJson(
+        jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
+      );
+      expect(army(loaded).trainGauge, RailGauge.wide);
+    });
+  });
+
   test('a train is saved, and missing in older saves', () {
     final riding = advance(
       orderMove(game(railways: track(['r2'])), map, 'p1', 'a1', 'C'),

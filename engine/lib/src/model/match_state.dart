@@ -9,14 +9,21 @@ class Player {
   final String capitalId; // the capital province they picked: their nation
   final bool eliminated;
 
+  /// The gauge of the track its stations lay (see railways.dart).
+  final RailGauge gauge;
+
   const Player({
     required this.id,
     required this.name,
     required this.capitalId,
     this.isBot = false,
     this.eliminated = false,
+    this.gauge = RailGauge.standard,
   });
 }
+
+/// How far apart a railway's rails are: a train only runs on its own.
+enum RailGauge { standard, wide }
 
 /// What a city can build, paid from the national stock.
 enum Building {
@@ -92,6 +99,10 @@ class ProvinceState {
   /// track (see railways.dart).
   final bool railwaysPaused;
 
+  /// Whether its railway station converts track of another gauge to its
+  /// owner's; false: it keeps it, and only repairs it.
+  final bool convertsTrack;
+
   /// The guns kept in the city: made by its factory, or left by armies.
   /// They fight with its garrison; armies take them.
   final int guns;
@@ -136,6 +147,7 @@ class ProvinceState {
     List<Building> queue = const [],
     this.recruitmentPaused = false,
     this.railwaysPaused = false,
+    this.convertsTrack = false,
     this.guns = 0,
     this.gunWear = 0,
     this.makingGun,
@@ -160,6 +172,7 @@ class ProvinceState {
     List<Building>? queue,
     bool? recruitmentPaused,
     bool? railwaysPaused,
+    bool? convertsTrack,
     int? guns,
     double? gunWear,
     int? targetGuns,
@@ -179,6 +192,7 @@ class ProvinceState {
     queue: queue ?? this.queue,
     recruitmentPaused: recruitmentPaused ?? this.recruitmentPaused,
     railwaysPaused: railwaysPaused ?? this.railwaysPaused,
+    convertsTrack: convertsTrack ?? this.convertsTrack,
     guns: guns ?? this.guns,
     gunWear: gunWear ?? this.gunWear,
     makingGun: makingGun,
@@ -200,6 +214,7 @@ class ProvinceState {
     queue: queue,
     recruitmentPaused: recruitmentPaused,
     railwaysPaused: railwaysPaused,
+    convertsTrack: convertsTrack,
     guns: guns,
     gunWear: gunWear,
     makingGun: makingGun,
@@ -221,6 +236,7 @@ class ProvinceState {
     queue: queue,
     recruitmentPaused: recruitmentPaused,
     railwaysPaused: railwaysPaused,
+    convertsTrack: convertsTrack,
     guns: guns,
     gunWear: gunWear,
     makingGun: gun,
@@ -297,9 +313,17 @@ class Railway {
   final List<KmSpan> working; // where trains can run
   final List<KmSpan> damaged; // to repair first
 
-  Railway({List<KmSpan> working = const [], List<KmSpan> damaged = const []})
-    : working = List.unmodifiable(working),
-      damaged = List.unmodifiable(damaged);
+  /// Where the track, working or damaged, is of the wide gauge; elsewhere
+  /// it is of the standard one.
+  final List<KmSpan> wide;
+
+  Railway({
+    List<KmSpan> working = const [],
+    List<KmSpan> damaged = const [],
+    List<KmSpan> wide = const [],
+  }) : working = List.unmodifiable(working),
+       damaged = List.unmodifiable(damaged),
+       wide = List.unmodifiable(wide);
 }
 
 /// The number of men in [units], all types together.
@@ -429,6 +453,10 @@ class Army {
   /// while it is [moving].
   final double? train;
 
+  /// The gauge of its [train], if it has one: on track of another gauge, it
+  /// has to board again.
+  final RailGauge trainGauge;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -454,6 +482,7 @@ class Army {
     this.gatherId,
     this.dugIn = 0,
     this.train,
+    this.trainGauge = RailGauge.standard,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -499,10 +528,12 @@ class Army {
     gatherId: gatherId,
     dugIn: dugIn ?? this.dugIn,
     train: moving == false ? null : train, // stopped: it gets off
+    trainGauge: trainGauge,
   );
 
-  /// This army boarding a train, or on it (see [Army.train]); null: on foot.
-  Army withTrain(double? train) => Army(
+  /// This army boarding a train of [gauge] (null: the [trainGauge] it has),
+  /// or on it (see [Army.train]); on foot if [train] is null.
+  Army withTrain(double? train, [RailGauge? gauge]) => Army(
     id: id,
     name: name,
     ownerId: ownerId,
@@ -525,6 +556,7 @@ class Army {
     gatherId: gatherId,
     dugIn: dugIn,
     train: train,
+    trainGauge: gauge ?? trainGauge,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -552,6 +584,7 @@ class Army {
     gatherId: gatherId,
     dugIn: dugIn,
     train: train,
+    trainGauge: trainGauge,
   );
 
   /// This army with a troop target of [men] (null: it doesn't refill).
@@ -578,6 +611,7 @@ class Army {
     gatherId: gatherId,
     dugIn: dugIn,
     train: train,
+    trainGauge: trainGauge,
   );
 
   /// This army with a gun target of [guns] (null: it neither takes nor
@@ -605,6 +639,7 @@ class Army {
     gatherId: gatherId,
     dugIn: dugIn,
     train: train,
+    trainGauge: trainGauge,
   );
 
   /// This army ordered to bombard [target] (null: no such order).
@@ -631,6 +666,7 @@ class Army {
     gatherId: gatherId,
     dugIn: dugIn,
     train: train,
+    trainGauge: trainGauge,
   );
 
   /// This army taking part in the Gather order [id] (null: in none).
@@ -657,6 +693,7 @@ class Army {
     gatherId: id,
     dugIn: dugIn,
     train: train,
+    trainGauge: trainGauge,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
@@ -704,6 +741,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     train: train,
+    trainGauge: trainGauge,
   );
 }
 

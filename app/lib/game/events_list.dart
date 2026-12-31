@@ -329,7 +329,10 @@ String eventText(GameState state, GameMap map, GameEvent e) {
           : '${player(ownerId)} ${repaired ? 'repaired the' : 'built'} '
                 '${repaired || building == Building.barracks ? '' : 'a '}'
                 '${buildingNames[building]!.toLowerCase()} in $at',
-    // Both have a road: between which cities.
+    // All have a road: between which cities.
+    RailwayFinished(:final ownerId, converted: true) =>
+      '${player(ownerId)} converted the railway '
+          '${_roadCities(map, e.roadId!)} to its gauge',
     RailwayFinished(:final ownerId, :final repaired) =>
       '${player(ownerId)} ${repaired ? 'repaired' : 'finished'} the railway '
           '${_roadCities(map, e.roadId!)}',
