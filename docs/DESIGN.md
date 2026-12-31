@@ -390,16 +390,18 @@ economy (see Open questions).
   *(placeholder)*: a farm is 10k / 5k and 1 day, then 20k / 10k and 2
   days, then 40k / 20k and 4 days. Each level **adds half the bonus** of
   the one before *(placeholder)*: a farm gives +50 % food, then +75 %,
-  then +87.5 %; a fortress ×1.2, ×1.3, ×1.35. One level is ordered at a
-  time (like one order per building). The events say "Westmark built
+  then +87.5 %; a fortress ×1.2, ×1.3, ×1.35. Each order is one level;
+  the next ones can be queued ahead. The events say "Westmark built
   the farm's level 2 in Northwood".
 - **Building takes story time**, and a city builds **one thing at a time**;
   the panel shows the countdown and a progress bar.
 - **Queue**: ordering while the city is busy (or the stock is short) puts
   the order in the city's queue, any length; the next starts, and is
   paid, when the one before is done and the stock can pay it ("waiting
-  for money" until then). A waiting order can be cancelled (nothing was
-  paid). A capture loses the queue.
+  for money" until then). Ordering a building again queues its next level
+  (after its repair, if damaged). A waiting order can be cancelled
+  (nothing was paid): the higher levels of the same building go with it.
+  A capture loses the queue.
 - **Faster construction**: "Speed up" halves the time left, "Finish now"
   ends it at once (with its event). Price, in money only: 2 × the
   building's money cost × the share of its whole time cut *(placeholder)*;

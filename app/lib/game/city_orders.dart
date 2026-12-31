@@ -244,8 +244,9 @@ class _CityOrdersState extends State<CityOrders> {
     final busy = province.construction != null || province.queue.isNotEmpty;
     final level = province.levelOf(b);
     final top = maxLevel[b]!;
-    final next = nextLevel(province, b);
-    final repair = province.damaged.contains(b);
+    // What a new order of it would do, after those already given.
+    final (level: next, :repair) = nextStep(province, b);
+    final place = province.queue.indexOf(b); // its first order waiting
     // ", level 2 of 3" for a building with levels.
     final levelNote = top > 1 && level > 0 ? ', level $level of $top' : '';
     final c = province.construction;
@@ -258,22 +259,18 @@ class _CityOrdersState extends State<CityOrders> {
             ? '$name: building level ${c.level}'
             : '$name: building',
       BuildingStatus.queued =>
-        '${!repair && next > 1 ? '$name level $next' : name}: '
-            'in the queue (#${province.queue.indexOf(b) + 1})',
+        '${_stepName(b, queuedStep(province, place))}: '
+            'in the queue (#${place + 1})',
       BuildingStatus.damaged => '$name$levelNote: damaged, does nothing',
       BuildingStatus.unpaid => '$name$levelNote: stopped, upkeep unpaid',
       BuildingStatus.none => '$name: not built',
     };
     // What it gives now, and what the next level would add.
     final now = province.works(b) ? effectAt(b, level) : null;
-    final orderable =
-        status == BuildingStatus.none ||
-        status == BuildingStatus.damaged ||
-        ((status == BuildingStatus.built || status == BuildingStatus.unpaid) &&
-            level < top);
+    final orderable = next <= top;
     final then = !orderable || repair
         ? null
-        : level == 0
+        : next == 1
         ? effectAt(b, 1)
         : effectAt(b, next) == null
         ? null
@@ -289,10 +286,9 @@ class _CityOrdersState extends State<CityOrders> {
           _construction(province.construction!),
         if (status == BuildingStatus.queued)
           TextButton.icon(
-            onPressed: () =>
-                game.cancelQueuedInSelected(province.queue.indexOf(b)),
+            onPressed: () => game.cancelQueuedInSelected(place),
             icon: const Icon(Icons.close),
-            label: const Text('Cancel'),
+            label: Text(_cancelText(province, place)),
           ),
         if (orderable) ...[
           if (then != null) Text(then),
@@ -308,6 +304,19 @@ class _CityOrdersState extends State<CityOrders> {
       ],
     );
   }
+
+  /// What an order of [b] is, for the queue: "Farm", "Farm 2", or "Farm
+  /// (repair)".
+  static String _stepName(Building b, BuildStep step) => step.repair
+      ? '${buildingNames[b]!} (repair)'
+      : buildingWithLevel(buildingNames[b]!, b, step.level);
+
+  /// What cancelling the [index]th order of [province]'s queue does: the
+  /// higher levels of the same building go with it.
+  static String _cancelText(ProvinceState province, int index) =>
+      province.queue.skip(index + 1).contains(province.queue[index])
+      ? 'Cancel, with its higher levels'
+      : 'Cancel';
 
   /// "5k money · 5k materials · 1d 0h"
   String _costText(Building b) => [
@@ -325,13 +334,13 @@ class _CityOrdersState extends State<CityOrders> {
   Widget _buildButton(Building b, {required bool busy}) {
     final state = game.state;
     final province = state.provinces[provinceId]!;
-    final repair = province.damaged.contains(b);
+    final step = nextStep(province, b);
     final problem = buildProblem(state, game.playerId, provinceId, b);
-    final verb = repair
+    final verb = step.repair
         ? 'Repair'
-        : province.levelOf(b) == 0
+        : step.level == 1
         ? 'Build'
-        : 'Build level ${nextLevel(province, b)}';
+        : 'Build level ${step.level}';
     final button = FilledButton.tonal(
       onPressed: problem == null ? () => game.buildInSelected(b) : null,
       child: Text(busy ? 'Queue: ${verb.toLowerCase()}' : verb),
@@ -414,12 +423,10 @@ class _CityOrdersState extends State<CityOrders> {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Icon(buildingIcons[b], size: 18),
-            title: Text(
-              '${i + 1}. ${province.damaged.contains(b) ? buildingNames[b]! : buildingWithLevel(buildingNames[b]!, b, nextLevel(province, b))}',
-            ),
+            title: Text('${i + 1}. ${_stepName(b, queuedStep(province, i))}'),
             trailing: IconButton(
               icon: const Icon(Icons.close),
-              tooltip: 'Cancel',
+              tooltip: _cancelText(province, i),
               onPressed: () => game.cancelQueuedInSelected(i),
             ),
             onTap: () => setState(() => _picked = b),

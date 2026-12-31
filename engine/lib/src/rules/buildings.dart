@@ -98,36 +98,57 @@ double _times(int level, {required bool repair}) {
   return repairShare * all;
 }
 
-/// The level [province]'s next order of [building] builds: the level
-/// after its own, or for a damaged one the level it repairs.
-int nextLevel(ProvinceState province, Building building) =>
-    province.damaged.contains(building)
-    ? province.levelOf(building)
-    : province.levelOf(building) + 1;
+/// What one order of a building does: builds its [level], or repairs it at
+/// that level.
+typedef BuildStep = ({int level, bool repair});
 
-/// What building (or repairing) [building] in [provinceId] costs now: its
-/// next level, or the repair of a damaged one.
+/// What a new order of [building] in [province] would do, after those
+/// already going on or waiting: the repair of a damaged one first, then
+/// level after level.
+BuildStep nextStep(ProvinceState province, Building building) =>
+    _stepAfter(province, building, province.queue);
+
+/// What the [index]th order of [province]'s queue will do.
+BuildStep queuedStep(ProvinceState province, int index) =>
+    _stepAfter(province, province.queue[index], province.queue.take(index));
+
+/// What an order of [building] does once the construction going on and the
+/// orders [before] it are done.
+BuildStep _stepAfter(
+  ProvinceState province,
+  Building building,
+  Iterable<Building> before,
+) {
+  final ahead =
+      before.where((b) => b == building).length +
+      (province.construction?.building == building ? 1 : 0);
+  final level = province.levelOf(building) + ahead;
+  if (!province.damaged.contains(building)) {
+    return (level: level + 1, repair: false);
+  }
+  return (level: level, repair: ahead == 0); // the first one repairs
+}
+
+/// The level [province]'s next order of [building] builds, or repairs (see
+/// [nextStep]).
+int nextLevel(ProvinceState province, Building building) =>
+    nextStep(province, building).level;
+
+/// What a new order of [building] in [provinceId] costs (see [nextStep]):
+/// its next level, or the repair of a damaged one.
 Map<Resource, double> costOf(
   GameState state,
   String provinceId,
   Building building,
 ) {
-  final province = state.provinces[provinceId]!;
-  return levelCost(
-    building,
-    nextLevel(province, building),
-    repair: province.damaged.contains(building),
-  );
+  final step = nextStep(state.provinces[provinceId]!, building);
+  return levelCost(building, step.level, repair: step.repair);
 }
 
-/// How long building (or repairing) [building] in [provinceId] takes now.
+/// How long a new order of [building] in [provinceId] takes, once started.
 Duration timeOf(GameState state, String provinceId, Building building) {
-  final province = state.provinces[provinceId]!;
-  return levelTime(
-    building,
-    nextLevel(province, building),
-    repair: province.damaged.contains(building),
-  );
+  final step = nextStep(state.provinces[provinceId]!, building);
+  return levelTime(building, step.level, repair: step.repair);
 }
 
 /// What [province]'s [building] multiplies its effect by, from a level 1
@@ -146,9 +167,9 @@ double buildingFactor(
 
 /// Why [playerId] can't order [building]'s next level (or its repair) in
 /// [provinceId], or null if they can: the province isn't theirs, it's
-/// working at its [maxLevel], or it's ordered already (being built, or
-/// queued: one level at a time). A short stock is no reason: the order
-/// waits in the queue until it can be paid.
+/// working at its [maxLevel], or all its levels are ordered already (being
+/// built, or queued). A short stock is no reason: the order waits in the
+/// queue until it can be paid.
 String? buildProblem(
   GameState state,
   String playerId,
@@ -158,17 +179,13 @@ String? buildProblem(
   final province = state.provinces[provinceId];
   if (province == null) return 'No province $provinceId';
   if (province.ownerId != playerId) return 'Not your province';
-  // Standing and not damaged (working or not: its upkeep may be unpaid).
-  if (province.buildings.contains(building) &&
-      !province.damaged.contains(building) &&
-      province.levelOf(building) >= maxLevel[building]!) {
-    return maxLevel[building] == 1 ? 'Already built' : 'At its top level';
-  }
+  if (nextLevel(province, building) <= maxLevel[building]!) return null;
   if (province.construction?.building == building ||
       province.queue.contains(building)) {
     return 'Already ordered';
   }
-  return null;
+  // Standing (working or not: its upkeep may be unpaid).
+  return maxLevel[building] == 1 ? 'Already built' : 'At its top level';
 }
 
 /// Whether [playerId]'s stock holds all of [cost].
@@ -199,7 +216,9 @@ GameState orderBuild(
 }
 
 /// [state] without the [index]th building of [provinceId]'s queue (0: the
-/// next to start). Nothing was paid for it yet: nothing to give back.
+/// next to start), nor the orders of the same building after it: its higher
+/// levels can't be built without it. Nothing was paid for them yet: nothing
+/// to give back.
 GameState cancelQueued(
   GameState state,
   String playerId,
@@ -208,11 +227,15 @@ GameState cancelQueued(
 ) {
   final province = state.provinces[provinceId]!;
   if (province.ownerId != playerId) throw StateError('Not your province');
+  final cancelled = province.queue[index];
   return state.copyWith(
     provinces: {
       ...state.provinces,
       provinceId: province.copyWith(
-        queue: [...province.queue]..removeAt(index),
+        queue: [
+          for (final (i, b) in province.queue.indexed)
+            if (i < index || b != cancelled) b,
+        ],
       ),
     },
   );
@@ -226,7 +249,7 @@ bool waitsForMoney(GameState state, String provinceId) {
 }
 
 /// [state] with each free city starting its next queued building, if its
-/// owner's stock can pay it now (paid then; done after [timeOf]). One that
+/// owner's stock can pay it now (paid then; done after [levelTime]). One that
 /// can't be paid waits, and the ones after it too.
 GameState startQueued(GameState state) {
   var next = state;
@@ -234,7 +257,8 @@ GameState startQueued(GameState state) {
     final owner = p.ownerId;
     if (p.construction != null || p.queue.isEmpty || owner == null) continue;
     final building = p.queue.first;
-    final cost = costOf(next, id, building);
+    final (:level, :repair) = queuedStep(p, 0);
+    final cost = levelCost(building, level, repair: repair);
     if (!canPay(next, owner, cost)) continue;
     next = next.copyWith(
       stocks: {
@@ -251,9 +275,9 @@ GameState startQueued(GameState state) {
             .withConstruction(
               Construction(
                 building,
-                next.gameTime.add(timeOf(next, id, building)),
-                repair: p.damaged.contains(building),
-                level: nextLevel(p, building),
+                next.gameTime.add(levelTime(building, level, repair: repair)),
+                repair: repair,
+                level: level,
               ),
             ),
       },

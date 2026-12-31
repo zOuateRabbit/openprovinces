@@ -205,6 +205,18 @@ void main() {
     expect(game.state.provinces['B']!.queue, [Building.farm]);
     expect(game.state.stockOf('p1', Resource.money), money - 5000);
     expect(find.text('1. Farm'), findsOneWidget); // in the queue list
+
+    // Its level 2 can be queued already; without level 1, it goes too.
+    await tester.ensureVisible(find.text('Queue: build level 2'));
+    await tester.tap(find.text('Queue: build level 2'));
+    await tester.pump();
+    expect(find.text('2. Farm 2'), findsOneWidget);
+    expect(find.text('Queue: build level 3'), findsOneWidget);
+    final cancel = find.byTooltip('Cancel, with its higher levels');
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pump();
+    expect(game.state.provinces['B']!.queue, isEmpty);
   });
 
   testWidgets('a double-click on a building icon builds it, or queues it', (

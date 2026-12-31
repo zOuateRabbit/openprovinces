@@ -453,6 +453,8 @@ final List<WikiArticle> wikiArticles = [
       ),
       const WikiList([
         'A city builds one thing at a time; the rest waits in its queue.',
+        'Order a building again to queue its next level. Cancelling a level '
+            'cancels the higher ones too.',
         'With money, Speed up halves the time left and Finish now ends it.',
         'Double-click a building in the city panel to order it at once.',
       ]),

@@ -57,12 +57,13 @@ void main() {
         buildProblem(state, 'p1', 'A', Building.recruitmentOffice),
         'Already built',
       );
+      final office = orderBuild(state, 'p1', 'B', Building.recruitmentOffice);
       expect(
-        buildProblem(state, 'p1', 'B', Building.fortress),
+        buildProblem(office, 'p1', 'B', Building.recruitmentOffice),
         'Already ordered',
       );
       expect(
-        () => orderBuild(state, 'p1', 'B', Building.fortress),
+        () => orderBuild(office, 'p1', 'B', Building.recruitmentOffice),
         throwsStateError,
       );
       // Busy, or too poor, is no reason: it is queued.
@@ -77,7 +78,89 @@ void main() {
       final both = orderBuild(first, 'p1', 'B', Building.farm);
       expect(both.provinces['B']!.queue, [Building.farm]);
       expect(both.stockOf('p1', Resource.money), money); // not paid yet
-      expect(buildProblem(both, 'p1', 'B', Building.farm), 'Already ordered');
+    });
+
+    /// [state] with [orders] given in Northwood (B), in turn.
+    GameState ordered(GameState state, List<Building> orders) =>
+        orders.fold(state, (s, b) => orderBuild(s, 'p1', 'B', b));
+    GameState rich() => game().copyWith(
+      stocks: {
+        'p1': {for (final r in Resource.values) r: 1e6},
+      },
+    );
+    const farm = Building.farm;
+    const market = Building.market;
+
+    test('a building ordered again: its next levels, up to the top', () {
+      final state = ordered(rich(), [farm, market, farm, farm]);
+      final b = state.provinces['B']!;
+      expect((b.construction!.building, b.construction!.level), (farm, 1));
+      expect(b.queue, [market, farm, farm]);
+      expect([for (var i = 0; i < 3; i++) queuedStep(b, i).level], [1, 2, 3]);
+      expect(buildProblem(state, 'p1', 'B', farm), 'Already ordered');
+      expect(buildProblem(state, 'p1', 'B', market), isNull);
+      expect(costOf(state, 'B', market), levelCost(market, 2));
+    });
+
+    test('they are built one after the other, each paid at its price', () {
+      // A day for level 1, two for level 2.
+      final state = ordered(rich(), [farm, farm]);
+      final second = advance(state, map, const Duration(days: 1));
+      expect(second.provinces['B']!.levelOf(farm), 1);
+      expect(second.provinces['B']!.construction!.level, 2);
+      final done = advance(second, map, const Duration(days: 2));
+      expect(done.provinces['B']!.levelOf(farm), 2);
+      expect(done.provinces['B']!.construction, isNull);
+
+      // Paid as it starts: 20k money for a level 2, twice level 1's.
+      final free = ordered(rich(), [market, farm]);
+      final built = free.copyWith(
+        provinces: {
+          ...free.provinces,
+          'B': free.provinces['B']!
+              .copyWith(levels: {farm: 1})
+              .withConstruction(null),
+        },
+      );
+      final started = startQueued(built);
+      expect(
+        built.stockOf('p1', Resource.money) -
+            started.stockOf('p1', Resource.money),
+        closeTo(20000, 1e-6),
+      );
+    });
+
+    test('a level cancelled: the higher ones go too, not the others', () {
+      final state = ordered(rich(), [
+        Building.fortress,
+        farm,
+        market,
+        farm,
+        farm,
+      ]);
+      List<Building> without(int index) =>
+          cancelQueued(state, 'p1', 'B', index).provinces['B']!.queue;
+      expect(without(0), [market]); // the farm's levels 1, then 2 and 3
+      expect(without(2), [farm, market]); // its level 2, then 3
+      expect(without(3), [farm, market, farm]); // its level 3 only
+      expect(without(1), [farm, farm, farm]);
+    });
+
+    test('a damaged one: the repair first, then its next level', () {
+      final start = rich();
+      final hurt = start.copyWith(
+        provinces: {
+          ...start.provinces,
+          'B': start.provinces['B']!.copyWith(
+            levels: {farm: 1},
+            damaged: {farm},
+          ),
+        },
+      );
+      final b = ordered(hurt, [market, farm, farm]).provinces['B']!;
+      expect(queuedStep(b, 0), (level: 1, repair: true));
+      expect(queuedStep(b, 1), (level: 2, repair: false));
+      expect(nextStep(b, farm), (level: 3, repair: false));
     });
 
     test('the next one starts, and is paid, when the first is done', () {
