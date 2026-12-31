@@ -387,9 +387,9 @@ economy (see Open questions).
 
 - Paid from the national stock (money and materials) when its
   construction **starts**, built in a city that belongs to the player.
-- **Levels** (built): the barracks, fortress, farm and market go up to
-  **level 3** *(placeholder)*; the recruitment office has one (it is an
-  on/off switch). Each level **costs and takes ×2** the one before
+- **Levels** (built): the barracks, fortress, farm, market, mine, sawmill
+  and factory go up to **level 3** *(placeholder)*; the recruitment office
+  has one (it is an on/off switch). Each level **costs and takes ×2** the one before
   *(placeholder)*: a farm is 10k / 5k and 1 day, then 20k / 10k and 2
   days, then 40k / 20k and 4 days. Each level **adds half the bonus** of
   the one before *(placeholder)*: a farm gives +50 % food, then +75 %,
@@ -418,6 +418,14 @@ economy (see Open questions).
     (×1.25 → ×1.5). Bots count it too.
   - **Farm** (10k / 5k, 1 day): +50 % food from that province.
   - **Market** (5k / 10k, 1 day): +50 % money from that province.
+  - **Mine** and **sawmill** (10k / 5k, 1 day each): more materials from
+    that province, by terrain, mine / sawmill: mountains +75 / +20 %,
+    hills +60 / +30 %, forest +20 / +75 %, plains +20 / +30 %, urban +10 /
+    +10 %. A city can have both, their bonuses add up. A bot short of
+    materials (under 20k) builds the better one where it adds the most.
+    - Later (decided, not built): **railways raise production** too: a
+      city linked by rail to its capital makes a bit more of everything,
+      which makes its line worth cutting.
   - **Factory** (20k / 20k, 2 days): makes **guns** (see Guns below);
     level 1 makes a gun every 12 h, each level twice as fast (6 h, then
     3 h).

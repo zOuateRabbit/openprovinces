@@ -293,6 +293,30 @@ void main() {
       expect(building(after, 'E')?.building, Building.farm);
     });
 
+    test('short of materials: a mine or sawmill where it adds the most', () {
+      // Eastholm (E, plains, the capital) and Midvale (C, hills), both
+      // with an office. A sawmill in E adds 1,800 a day, a mine in C 2,400.
+      GameState holding(double stock) {
+        final start = withStock(game(), stock);
+        return start.copyWith(
+          provinces: {
+            ...start.provinces,
+            for (final id in ['C', 'E'])
+              id: ProvinceState(
+                ownerId: 'p2',
+                buildings: {Building.recruitmentOffice},
+                morale: 100,
+              ),
+          },
+        );
+      }
+
+      final after = botOrders(holding(15000), map, 'p2');
+      expect(building(after, 'C')?.building, Building.mine);
+      final rich = botOrders(holding(100000), map, 'p2');
+      expect(building(rich, 'C')?.building, isNot(Building.mine));
+    });
+
     /// Eastholm holds E (with [capital]'s buildings), C and D, all with
     /// offices, and [stations]; its stock is at [stock].
     GameState railways({

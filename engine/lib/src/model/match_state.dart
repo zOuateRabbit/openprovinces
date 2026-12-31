@@ -69,6 +69,8 @@ enum Building {
   fortress,
   farm,
   market,
+  mine,
+  sawmill,
   factory,
   railwayStation,
 }

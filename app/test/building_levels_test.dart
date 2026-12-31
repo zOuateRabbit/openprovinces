@@ -93,8 +93,19 @@ void main() {
   });
 
   test('effects and names by level', () {
-    expect(effectAt(Building.fortress, 3), '+35 % city defence');
-    expect(effectAt(Building.recruitmentOffice, 1), isNull);
+    expect(
+      effectAt(Building.fortress, 3, Terrain.plains),
+      '+35 % city defence',
+    );
+    expect(effectAt(Building.recruitmentOffice, 1, Terrain.plains), isNull);
+    expect(
+      effectAt(Building.mine, 1, Terrain.hills),
+      '+60 % materials (hills)',
+    );
+    expect(
+      effectAt(Building.sawmill, 2, Terrain.forest),
+      '+112.5 % materials (forest)',
+    );
     expect(buildingWithLevel('Farm', Building.farm, 1), 'Farm');
     expect(buildingWithLevel('Farm', Building.farm, 2), 'Farm 2');
   });

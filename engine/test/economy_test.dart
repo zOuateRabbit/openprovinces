@@ -35,6 +35,45 @@ void main() {
       });
     });
 
+    /// [city]'s materials a day with [levels] of buildings.
+    double materials(String city, Map<Building, int> levels) {
+      final start = game();
+      final state = start.copyWith(
+        provinces: {
+          ...start.provinces,
+          city: start.provinces[city]!.copyWith(levels: levels),
+        },
+      );
+      return productionPerDay(state, map, city)[Resource.materials]!;
+    }
+
+    test('a mine or a sawmill: more materials, by terrain', () {
+      // Northwood, a forest: 3,600 without.
+      expect(materials('B', {Building.sawmill: 1}), closeTo(6300, 1e-6));
+      expect(materials('B', {Building.mine: 1}), closeTo(4320, 1e-6));
+      // Westmark, plains: 6,000 without.
+      expect(materials('A', {Building.sawmill: 1}), closeTo(7800, 1e-6));
+      expect(materials('A', {Building.mine: 1}), closeTo(7200, 1e-6));
+    });
+
+    test('both add up; a level adds half of the one before', () {
+      expect(
+        materials('B', {Building.sawmill: 1, Building.mine: 1}),
+        closeTo(3600 * 1.95, 1e-6),
+      );
+      expect(
+        materials('B', {Building.sawmill: 2}),
+        closeTo(3600 * (1 + 0.75 + 0.375), 1e-6),
+      );
+    });
+
+    test('the better of the two on each terrain', () {
+      expect(bestForMaterials(Terrain.mountains), Building.mine);
+      expect(bestForMaterials(Terrain.hills), Building.mine);
+      expect(bestForMaterials(Terrain.forest), Building.sawmill);
+      expect(bestForMaterials(Terrain.plains), Building.sawmill);
+    });
+
     test('neutral: nothing', () {
       final c = productionPerDay(game(), map, 'C');
       expect(c.values, everyElement(0));

@@ -448,6 +448,8 @@ final List<WikiArticle> wikiArticles = [
                 Building.fortress => '×${_num(fortressBonus)} city defence',
                 Building.farm => '×${_num(farmFactor)} food',
                 Building.market => '×${_num(marketFactor)} money',
+                Building.mine => 'More materials, best in mountains',
+                Building.sawmill => 'More materials, best in forests',
                 Building.factory => 'Makes guns',
                 Building.railwayStation => 'Lays and repairs railways',
               },
@@ -469,6 +471,22 @@ final List<WikiArticle> wikiArticles = [
         'With money, Speed up halves the time left and Finish now ends it.',
         'Double-click a building in the city panel to order it at once.',
       ]),
+      const WikiTitle('Mines and sawmills'),
+      const WikiText(
+        'What they add to a province\'s materials depends on its terrain. A '
+        'city can have both: their bonuses add up.',
+      ),
+      WikiTable(
+        const ['Terrain', 'Mine', 'Sawmill'],
+        [
+          for (final t in Terrain.values)
+            [
+              _capital(t.name),
+              '+${_percent(mineFactor[t]! - 1)}',
+              '+${_percent(sawmillFactor[t]! - 1)}',
+            ],
+        ],
+      ),
       const WikiTitle('Railways'),
       WikiText(
         'A railway station lays track along all its city\'s roads, '
@@ -528,7 +546,8 @@ final List<WikiArticle> wikiArticles = [
       WikiList([
         'Food feeds your armies: ${_num(foodPerManPerDay)} a man each day. '
             'With none left, they lose morale. Garrisons eat for free.',
-        'Materials go into buildings, guns and shells.',
+        'Materials go into buildings, guns, shells and railways. Mines and '
+            'sawmills make more of them.',
         'Money goes into buildings and guns, and speeds up building.',
       ]),
     ],

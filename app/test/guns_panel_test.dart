@@ -96,9 +96,9 @@ void main() {
   });
 
   test('the factory gives a gun every 12h, then faster', () {
-    expect(effectAt(Building.factory, 1), 'a gun every 12h');
-    expect(effectAt(Building.factory, 2), 'a gun every 6h');
-    expect(effectAt(Building.factory, 3), 'a gun every 3h');
+    expect(effectAt(Building.factory, 1, Terrain.plains), 'a gun every 12h');
+    expect(effectAt(Building.factory, 2, Terrain.plains), 'a gun every 6h');
+    expect(effectAt(Building.factory, 3, Terrain.plains), 'a gun every 3h');
   });
 
   test('the event: the city has its guns', () {

@@ -41,9 +41,34 @@ const terrainMix = {
 const farmFactor = 1.5;
 const marketFactor = 1.5;
 
+/// What a working mine, and a working sawmill, multiply their province's
+/// materials by at level 1, on each terrain. (placeholders)
+const mineFactor = {
+  Terrain.plains: 1.2,
+  Terrain.hills: 1.6,
+  Terrain.mountains: 1.75,
+  Terrain.forest: 1.2,
+  Terrain.urban: 1.1,
+};
+const sawmillFactor = {
+  Terrain.plains: 1.3,
+  Terrain.hills: 1.3,
+  Terrain.mountains: 1.2,
+  Terrain.forest: 1.75,
+  Terrain.urban: 1.1,
+};
+
+/// Of the mine and the sawmill, the one that gives more on [terrain] (the
+/// sawmill if they give the same).
+Building bestForMaterials(Terrain terrain) =>
+    mineFactor[terrain]! > sawmillFactor[terrain]!
+    ? Building.mine
+    : Building.sawmill;
+
 /// What [provinceId] produces per story day for its owner: its terrain's
 /// mix × its base × [provinceFactor] (the same as recruitment), × a farm's
-/// or market's bonus. Nothing if neutral.
+/// or market's bonus, or for materials its mine's and sawmill's added up.
+/// Nothing if neutral.
 Map<Resource, double> productionPerDay(
   GameState state,
   GameMap map,
@@ -55,7 +80,14 @@ Map<Resource, double> productionPerDay(
   double bonus(Resource r) => switch (r) {
     Resource.food => buildingFactor(built, Building.farm, farmFactor),
     Resource.money => buildingFactor(built, Building.market, marketFactor),
-    Resource.materials => 1,
+    Resource.materials =>
+      buildingFactor(built, Building.mine, mineFactor[province.terrain]!) +
+          buildingFactor(
+            built,
+            Building.sawmill,
+            sawmillFactor[province.terrain]!,
+          ) -
+          1,
   };
   return {
     for (final MapEntry(key: resource, value: perMan)

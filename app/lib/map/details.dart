@@ -325,6 +325,8 @@ const buildingNames = {
   Building.fortress: 'Fortress',
   Building.farm: 'Farm',
   Building.market: 'Market',
+  Building.mine: 'Mine',
+  Building.sawmill: 'Sawmill',
   Building.factory: 'Factory',
   Building.railwayStation: 'Railway station',
 };

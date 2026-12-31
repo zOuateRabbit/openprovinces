@@ -56,6 +56,8 @@ const buildingIcons = {
   Building.fortress: Icons.castle,
   Building.farm: Icons.agriculture,
   Building.market: Icons.storefront,
+  Building.mine: Icons.hardware,
+  Building.sawmill: Icons.carpenter,
   Building.factory: Icons.factory,
   Building.railwayStation: Icons.train,
 };
@@ -99,7 +101,8 @@ String conversionCostText(double km) => [
 ].join(', ');
 
 /// What each building improves, and its level 1 factor (a farm: ×1.5
-/// food). The recruitment office has none: it is an on/off switch.
+/// food). The recruitment office has none: it is an on/off switch. The
+/// mine's and the sawmill's depend on the terrain: see [effectAt].
 const buildingEffects = {
   Building.barracks: ('recruits', barracksFactor),
   Building.fortress: ('city defence', fortressBonus),
@@ -107,13 +110,21 @@ const buildingEffects = {
   Building.market: ('money', marketFactor),
 };
 
-/// What [building] gives at [level]: "+75 % food", or for a factory "a gun
-/// every 2h"; null for one with no bonus (the recruitment office).
-String? effectAt(Building building, int level) {
+/// What [building] gives at [level] on [terrain]: "+75 % food", "+60 %
+/// materials (hills)", or for a factory "a gun every 2h"; null for one with
+/// no bonus (the recruitment office).
+String? effectAt(Building building, int level, Terrain terrain) {
   if (building == Building.factory) {
     return 'a gun every ${formatDuration(gunTime(level))}';
   }
-  final (what, factor) = buildingEffects[building] ?? (null, 1.0);
+  final (what, factor) = switch (building) {
+    Building.mine => ('materials (${terrain.name})', mineFactor[terrain]!),
+    Building.sawmill => (
+      'materials (${terrain.name})',
+      sawmillFactor[terrain]!,
+    ),
+    _ => buildingEffects[building] ?? (null, 1.0),
+  };
   if (what == null) return null;
   final working = ProvinceState(levels: {building: level});
   // Rounded to a tenth first: 34.99999 is 35.

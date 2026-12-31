@@ -266,15 +266,11 @@ class _CityOrdersState extends State<CityOrders> {
       BuildingStatus.none => '$name: not built',
     };
     // What it gives now, and what the next level would add.
-    final now = province.works(b) ? effectAt(b, level) : null;
+    final terrain = game.map.province(provinceId).terrain;
+    final now = province.works(b) ? effectAt(b, level, terrain) : null;
     final orderable = next <= top;
-    final then = !orderable || repair
-        ? null
-        : next == 1
-        ? effectAt(b, 1)
-        : effectAt(b, next) == null
-        ? null
-        : 'Level $next: ${effectAt(b, next)}';
+    final effect = orderable && !repair ? effectAt(b, next, terrain) : null;
+    final then = effect == null || next == 1 ? effect : 'Level $next: $effect';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

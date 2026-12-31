@@ -17,6 +17,8 @@ const buildingCost = {
   Building.fortress: {Resource.money: 5000.0, Resource.materials: 20000.0},
   Building.farm: {Resource.money: 10000.0, Resource.materials: 5000.0},
   Building.market: {Resource.money: 5000.0, Resource.materials: 10000.0},
+  Building.mine: {Resource.money: 10000.0, Resource.materials: 5000.0},
+  Building.sawmill: {Resource.money: 10000.0, Resource.materials: 5000.0},
   Building.factory: {Resource.money: 20000.0, Resource.materials: 20000.0},
   Building.railwayStation: {
     Resource.money: 10000.0,
@@ -32,6 +34,8 @@ const buildingTime = {
   Building.fortress: Duration(days: 2),
   Building.farm: Duration(days: 1),
   Building.market: Duration(days: 1),
+  Building.mine: Duration(days: 1),
+  Building.sawmill: Duration(days: 1),
   Building.factory: Duration(days: 2),
   Building.railwayStation: Duration(days: 1),
 };
@@ -43,6 +47,8 @@ const maxLevel = {
   Building.fortress: 3,
   Building.farm: 3,
   Building.market: 3,
+  Building.mine: 3,
+  Building.sawmill: 3,
   Building.factory: 3,
   Building.railwayStation: 1,
 };

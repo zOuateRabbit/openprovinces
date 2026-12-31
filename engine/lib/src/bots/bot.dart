@@ -234,11 +234,13 @@ Army? _nearest(GameState state, GameMap map, List<Army> armies, String city) {
 /// 1. repairs of damaged recruitment offices;
 /// 2. if its food is falling, a farm where it adds the most food;
 /// 3. a recruitment office in each city without one;
-/// 4. a fortress in its capital, then a factory there;
-/// 5. a railway station where it joins the most of its cities, one at a
+/// 4. if it is short of materials (see [botMaterialsStock]), a mine or a
+///    sawmill, whichever suits the terrain, where it adds the most;
+/// 5. a fortress in its capital, then a factory there;
+/// 6. a railway station where it joins the most of its cities, one at a
 ///    time (see [_stationAt]);
-/// 6. the fortress's next levels, then the factory's level 2;
-/// 7. repairs of its other damaged buildings.
+/// 7. the fortress's next levels, then the factory's level 2;
+/// 8. repairs of its other damaged buildings.
 GameState _build(GameState state, GameMap map, String playerId) {
   final own = [
     for (final MapEntry(key: id, value: p) in state.provinces.entries)
@@ -258,6 +260,10 @@ GameState _build(GameState state, GameMap map, String playerId) {
       productionPerDay(state, map, a)[Resource.food]!,
     ),
   );
+  final materialsSite =
+      state.stockOf(playerId, Resource.materials) < botMaterialsStock
+      ? _materialsSite(state, map, own)
+      : null;
   final wishes = [
     for (final id in own)
       if (p(id).damaged.contains(Building.recruitmentOffice))
@@ -266,6 +272,7 @@ GameState _build(GameState state, GameMap map, String playerId) {
     for (final id in own)
       if (!p(id).buildings.contains(Building.recruitmentOffice))
         (id, Building.recruitmentOffice),
+    ?materialsSite,
     if (own.contains(capitalId)) ...[
       if (p(capitalId).levelOf(Building.fortress) == 0)
         (capitalId, Building.fortress),
@@ -296,6 +303,36 @@ GameState _build(GameState state, GameMap map, String playerId) {
     }
   }
   return next;
+}
+
+/// The stock of materials below which a bot wants to make more of them.
+/// (placeholder)
+const botMaterialsStock = 20000.0;
+
+/// Where among its [own] cities a bot would add the most materials, and
+/// with what: its terrain's better one of the mine and the sawmill. Null if
+/// each city has it.
+(String, Building)? _materialsSite(
+  GameState state,
+  GameMap map,
+  List<String> own,
+) {
+  (String, Building)? best;
+  var most = 0.0;
+  for (final id in own) {
+    final terrain = map.province(id).terrain;
+    final building = bestForMaterials(terrain);
+    if (state.provinces[id]!.buildings.contains(building)) continue;
+    final factor = building == Building.mine ? mineFactor : sawmillFactor;
+    final added =
+        productionPerDay(state, map, id)[Resource.materials]! *
+        (factor[terrain]! - 1);
+    if (added > most) {
+      best = (id, building);
+      most = added;
+    }
+  }
+  return best;
 }
 
 /// Where among its [own] cities a bot builds its next railway station: the
