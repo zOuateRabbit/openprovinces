@@ -85,6 +85,7 @@ Order _fromJson(Map<String, dynamic> j) {
     'merge' => MergeOrder(
       (j['armyIds'] as List).map((e) => e as String).toList(),
     ),
+    'split' => SplitOrder(s('armyId'), i('men'), i('guns')),
     'troopTarget' => TroopTargetOrder(s('armyId'), j['men'] as int?),
     'armyGunTarget' => ArmyGunTargetOrder(s('armyId'), j['guns'] as int?),
     'cityGunTarget' => CityGunTargetOrder(s('provinceId'), i('guns')),
@@ -298,6 +299,25 @@ final class MergeOrder extends Order {
   @override
   GameState apply(GameState state, GameMap map, String playerId) =>
       mergeArmies(state, map, playerId, armyIds);
+}
+
+/// [men] and [guns] of army [armyId] split off into a new army (see
+/// [splitArmy]).
+final class SplitOrder extends Order {
+  final String armyId;
+  final int men, guns;
+  const SplitOrder(this.armyId, this.men, this.guns);
+  @override
+  String get kind => 'split';
+  @override
+  Map<String, dynamic> _fields() => {
+    'armyId': armyId,
+    'men': men,
+    'guns': guns,
+  };
+  @override
+  GameState apply(GameState state, GameMap map, String playerId) =>
+      splitArmy(state, playerId, armyId, men: men, guns: guns);
 }
 
 /// Army [armyId]'s troop target set to [men], null for none (see

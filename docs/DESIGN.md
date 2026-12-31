@@ -103,8 +103,12 @@ be balanced by playtesting.
   the targets they refill to add up; morale and trenches are averaged by
   men. In the panel: a tick per army in a group's list and a Merge button
   (none ticked: all), with the result or why they can't; a single army
-  lists those it can merge with. Far apart: **Gather** (below). Next:
-  **splitting** an army.
+  lists those it can merge with. Far apart: **Gather** (below).
+- **Split** (built): an army standing still, out of any battle, in a city
+  or on a road, gives some of its men and guns to a **new army** in the
+  same place, with the next free name and the same morale, trenches and
+  fire mode. The targets they refill to are shared out. The new army is
+  then selected.
 - **Troop target** (built): each army has a number of men it **refills
   to** from its owner's garrisons: when it stands in one of its owner's
   cities (not in a battle there), and when it passes through one on its
@@ -1405,3 +1409,4 @@ Not decided: ideas to discuss before building them.
 - ~~guns should have a daily cost of resources and also more when they are firing ? Building too~~: built, see Upkeep (Economy).
 
 Railways like supremacy
+Heights (elevation) affect movement and combat: armies on higher ground have an advantage in battles, and moving uphill is slower. This should be reflected in the map's data and the engine's calculations. and canon range should take elevation into account when determining effective range.

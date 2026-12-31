@@ -318,6 +318,23 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether [army] is ours and can be split where it is: standing still,
+  /// out of any battle.
+  bool canSplit(Army army) =>
+      army.ownerId == playerId &&
+      !army.moving &&
+      battleOf(_state, army) == null;
+
+  /// Splits [men] and [guns] off the selected army into a new one (see
+  /// splitArmy), and selects the new one.
+  void splitSelected(int men, int guns) {
+    final army = selectedArmy;
+    if (army == null || !canSplit(army)) return;
+    final newId = 'army-${_state.nextArmyNumber}'; // the id it will get
+    _give([SplitOrder(army.id, men, guns)]);
+    clickOn(army: _state.armies.firstWhere((a) => a.id == newId));
+  }
+
   /// Our armies that [army] of ours can merge with, where it stands.
   List<Army> mergeableWith(Army army) => [
     for (final a in _state.armies)

@@ -139,6 +139,65 @@ void main() {
     expect(() => merge(state, ['a', 'b']), throwsStateError);
   });
 
+  group('splitArmy', () {
+    test('a new army in the same place; targets shared; merges back', () {
+      final start = game([
+        onRoad('a', 10000, 5, dugIn: 0.5)
+            .copyWith(morale: 60, guns: 10, gunWear: 0.4)
+            .withTarget(12000)
+            .withGunTarget(20),
+      ]);
+      final state = splitArmy(start, 'p1', 'a', men: 2500, guns: 4);
+      final [a, b] = state.armies;
+      expect(troopCount(a.units), 7500);
+      expect(troopCount(b.units), 2500);
+      expect((a.guns, b.guns), (6, 4));
+      expect((a.gunWear, b.gunWear), (0.4, 0.0));
+      expect((a.targetMen, b.targetMen), (9000, 3000));
+      expect((a.targetGuns, b.targetGuns), (12, 8));
+      expect((b.morale, b.dugIn), (60, 0.5));
+      expect((b.roadId, b.progress), (a.roadId, a.progress));
+      expect(b.name, '1st Army');
+      expect(b.id, 'army-${start.nextArmyNumber}');
+      expect(state.nextArmyNumber, start.nextArmyNumber + 1);
+
+      final back = merge(state, ['a', b.id]).armies.single;
+      expect(troopCount(back.units), 10000);
+      expect((back.guns, back.targetMen, back.targetGuns), (10, 12000, 20));
+      expect(back.morale, closeTo(60, 1e-9));
+    });
+
+    test('no targets: neither has any; all the guns may leave', () {
+      final state = splitArmy(
+        game([inCity('a', 1000, guns: 3, gunWear: 0.2)]),
+        'p1',
+        'a',
+        men: 100,
+        guns: 3,
+      );
+      final [a, b] = state.armies;
+      expect((a.targetMen, b.targetMen), (null, null));
+      expect((a.guns, a.gunWear), (0, 0.0));
+      expect((b.guns, b.gunWear), (3, 0.2));
+    });
+
+    test('not all its men, too many guns, on the march or fighting', () {
+      void refused(GameState state, {int men = 500, int guns = 0}) => expect(
+        () => splitArmy(state, 'p1', 'a', men: men, guns: guns),
+        throwsStateError,
+      );
+      final standing = game([inCity('a', 1000, guns: 1)]);
+      refused(standing, men: 1000);
+      refused(standing, men: 0);
+      refused(standing, guns: 2);
+      refused(game([onRoad('a', 1000, 5, moving: true)]));
+      refused(
+        startBattles(game([inCity('a', 1000), inCity('e', 1000, owner: 'p2')])),
+      );
+      expect(() => splitArmy(standing, 'p2', 'a', men: 500), throwsStateError);
+    });
+  });
+
   test('guns ordered to bombard one of them aim at the merged one', () {
     final gunner = inCity(
       'e',

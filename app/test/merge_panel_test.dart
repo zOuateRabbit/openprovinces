@@ -125,6 +125,29 @@ void main() {
     expect(game.selectedArmy!.name, 'Army b'); // the biggest
   });
 
+  testWidgets('Split: half its men leave, the new army is selected', (
+    tester,
+  ) async {
+    final game = await open(tester);
+    game.clickOn(army: game.state.armies[1]); // b, 6,000 men
+    await settle(tester);
+    final button = find.text('Split off 3k');
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await settle(tester);
+    expect(game.state.armies, hasLength(4));
+    expect(game.state.armies[1].units, {'infantry': 3000});
+    expect(game.selectedArmy!.units, {'infantry': 3000});
+    expect(game.selectedArmy!.id, isNot('b'));
+    expect(game.selectedArmy!.morale, 80);
+
+    // On the march: no splitting.
+    game.dropArmies([game.selectedArmy!], province: map.province('B'));
+    await settle(tester);
+    expect(find.textContaining('Split off'), findsNothing);
+  });
+
   testWidgets('one army: merge with the one next to it', (tester) async {
     final game = await open(tester);
     game.clickOn(army: game.state.armies.first);

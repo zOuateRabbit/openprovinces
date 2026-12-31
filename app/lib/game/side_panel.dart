@@ -329,6 +329,18 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             ],
           ],
         ],
+        if (ourArmy &&
+            game.canSplit(army) &&
+            _SplitPicker.partsOf(troopCount(army.units)) > 1) ...[
+          const SizedBox(height: 16),
+          Text('Split into two armies; the new one gets:', style: hint),
+          _SplitPicker(
+            key: ValueKey('split-${army.id}'),
+            men: troopCount(army.units),
+            guns: army.guns,
+            onSplit: game.splitSelected,
+          ),
+        ],
         if (ourArmy) ...[
           const SizedBox(height: 16),
           _TroopTarget(
@@ -785,6 +797,80 @@ class _GunTarget extends StatelessWidget {
             '${guns - target} above: it leaves them in its next own city.',
             style: hint,
           ),
+      ],
+    );
+  }
+}
+
+/// Splitting an army of [men] and [guns]: a slider for the men the new army
+/// gets, one for its guns (if there are any), and the button. The guns
+/// follow the men's share until their own slider is moved.
+class _SplitPicker extends StatefulWidget {
+  const _SplitPicker({
+    super.key,
+    required this.men,
+    required this.guns,
+    required this.onSplit,
+  });
+
+  final int men;
+  final int guns;
+  final void Function(int men, int guns) onSplit;
+
+  /// Men by thousands; by hundreds in a small army.
+  static int _stepOf(int men) => men > 2000 ? 1000 : 100;
+
+  /// How many steps an army of [men] makes: it can be split if over 1.
+  static int partsOf(int men) => (men / _stepOf(men)).ceil();
+
+  @override
+  State<_SplitPicker> createState() => _SplitPickerState();
+}
+
+class _SplitPickerState extends State<_SplitPicker> {
+  double _share = 0.5; // of the men, for the new army
+  int? _guns; // null: the men's share of them
+
+  @override
+  Widget build(BuildContext context) {
+    // Its men can change while the panel is open (it refills).
+    final step = _SplitPicker._stepOf(widget.men);
+    final most = _SplitPicker.partsOf(widget.men) - 1; // some must stay
+    final position = (_share * widget.men / step).round().clamp(1, most);
+    final men = position * step;
+    final guns = (_guns ?? (widget.guns * men / widget.men).round()).clamp(
+      0,
+      widget.guns,
+    );
+    final gunsText = guns == 1 ? '1 gun' : '$guns guns';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (most > 1)
+          Slider(
+            value: position.toDouble(),
+            min: 1,
+            max: most.toDouble(),
+            divisions: most - 1,
+            label: formatMen(men),
+            onChanged: (v) =>
+                setState(() => _share = v.round() * step / widget.men),
+          ),
+        if (widget.guns > 0)
+          Slider(
+            value: guns.toDouble(),
+            max: widget.guns.toDouble(),
+            divisions: widget.guns,
+            label: gunsText,
+            onChanged: (v) => setState(() => _guns = v.round()),
+          ),
+        FilledButton.tonalIcon(
+          onPressed: () => widget.onSplit(men, guns),
+          icon: const Icon(Icons.call_split),
+          label: Text(
+            'Split off ${formatMen(men)}${guns > 0 ? ', $gunsText' : ''}',
+          ),
+        ),
       ],
     );
   }

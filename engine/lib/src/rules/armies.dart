@@ -77,6 +77,70 @@ GameState leaveGarrison(
   );
 }
 
+/// [state] with [men] and [guns] of [playerId]'s army [armyId] split off
+/// into a new army, standing in the same place with the same morale,
+/// trenches and fire mode, and the next free name. The targets it refills
+/// to are shared out: men by men, guns by guns (by men if it has none).
+/// Throws unless it stands still, out of any battle, and keeps some men.
+GameState splitArmy(
+  GameState state,
+  String playerId,
+  String armyId, {
+  required int men,
+  int guns = 0,
+}) {
+  final army = state.armies.firstWhere(
+    (a) => a.id == armyId,
+    orElse: () => throw ArgumentError('No army $armyId'),
+  );
+  if (army.ownerId != playerId) {
+    throw StateError('Army $armyId does not belong to $playerId');
+  }
+  if (army.moving) throw StateError('Cannot split on the march');
+  if (battleOf(state, army) != null) {
+    throw StateError('Cannot split during a battle');
+  }
+  final had = troopCount(army.units);
+  _checkMen(men, had - 1, 'the army (one man must stay)');
+  if (guns < 0 || guns > army.guns) {
+    throw StateError('Cannot move $guns guns: the army has ${army.guns}');
+  }
+  final allGuns = guns > 0 && guns == army.guns;
+  // Its parts of the targets.
+  final target = army.targetMen;
+  final men2 = target == null ? null : max(1, (target * men / had).round());
+  final gunTarget = army.targetGuns;
+  final guns2 = gunTarget == null
+      ? null
+      : army.guns > 0
+      ? (gunTarget * guns / army.guns).round()
+      : (gunTarget * men / had).round();
+  final split = Army(
+    id: 'army-${state.nextArmyNumber}',
+    name: freeArmyName(state, playerId),
+    ownerId: playerId,
+    units: {'infantry': men}, // MVP: infantry only
+    morale: army.morale,
+    provinceId: army.provinceId,
+    roadId: army.roadId,
+    progress: army.progress,
+    targetMen: men2,
+    guns: guns,
+    gunWear: allGuns ? army.gunWear : 0, // else it stays with the others
+    targetGuns: guns2,
+    fireMode: army.fireMode,
+    dugIn: army.dugIn,
+  );
+  final left = _withUnits(army, -men)
+      .copyWith(guns: army.guns - guns, gunWear: allGuns ? 0 : army.gunWear)
+      .withTarget(target == null ? null : max(1, target - men2!))
+      .withGunTarget(gunTarget == null ? null : gunTarget - guns2!);
+  return state.copyWith(
+    armies: [for (final a in state.armies) a.id == armyId ? left : a, split],
+    nextArmyNumber: state.nextArmyNumber + 1,
+  );
+}
+
 /// [state] with army [armyId]'s troop target set to [men] (null: it no
 /// longer refills). Only the army's owner, [playerId], may set it.
 GameState setTroopTarget(

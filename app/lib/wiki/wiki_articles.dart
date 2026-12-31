@@ -223,6 +223,10 @@ final List<WikiArticle> wikiArticles = [
         'road: the first one there waits, and the others merge into it as '
         'they arrive. An army given another order, or beaten, drops out.',
       ),
+      const WikiText(
+        'The other way round, an army standing still can be split: choose '
+        'the men and guns that leave, and they form a new army beside it.',
+      ),
       const WikiTitle('Forced march'),
       WikiText(
         'Forced (F), an army goes ×${_num(forcedMarchSpeed)} faster but '
