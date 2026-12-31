@@ -268,14 +268,19 @@ and armies do.
   time: where the track ends, to turn back, on Stop, or to fight (then it
   has to board again). A forced march adds nothing on a train and costs no
   morale there. A broken army flees on foot.
-- Bots ride trains, but don't build stations yet.
-- After riding: **gauges**, a match setting. "Same for everyone" (the
-  default) is the rule above. With "Each nation its own", every nation
-  picks standard or wide track, and trains only run on their own gauge.
-  Captured track of the other gauge has to be converted, at half the
-  price of new track; plain repairs then drop to a quarter. The gauge is
-  chosen next to a captured station's switch, before it starts spending:
-  keep the track's, or convert it.
+- Bots ride trains, and build stations (see §9, Bots).
+- Next (decided, not built): **gauges**, a match setting. "Same for
+  everyone" (the default) is the rule above. With "Each nation its own",
+  every nation picks standard or wide track, and each piece of track keeps
+  its gauge.
+  - A captured station's owner chooses next to its switch, before it
+    starts spending: **convert** track of the other gauge to theirs, at
+    half the price of new track; or **keep** it, only repaired. Plain
+    repairs drop to a quarter of the price.
+  - Armies can ride kept track, but where two gauges meet they change
+    trains: they board again (6 hours, 2 at a station).
+  - It comes with a first **new game screen**: your nation, the gauges
+    setting, and your gauge.
 
 ## 5. Recruitment
 
@@ -1234,7 +1239,11 @@ Orders:
     the upkeep** (and the city isn't busy): repairs of damaged recruitment
     offices; a farm where it adds the most food, if its food is falling; a
     recruitment office in each city without one; a fortress in its
-    capital, then a **factory** there; the fortress's next levels, then
+    capital, then a **factory** there; then **railway stations**, one at a
+    time, each where the most roads lead to its other cities without a
+    station at either end or a whole railway (they are paused while one of
+    its cities is threatened, or its money or materials are below 15k
+    *(placeholder)*); the fortress's next levels, then
     the factory's level 2 *(placeholder)*; repairs of its other damaged
     buildings. Affording the upkeep: once paid, the stock still covers
     **2 days** *(placeholder)* of all the upkeep (buildings, this level's

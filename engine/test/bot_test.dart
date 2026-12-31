@@ -292,6 +292,99 @@ void main() {
       // Eastholm (the capital, × 3) makes the most food.
       expect(building(after, 'E')?.building, Building.farm);
     });
+
+    /// Eastholm holds E (with [capital]'s buildings), C and D, all with
+    /// offices, and [stations]; its stock is at [stock].
+    GameState railways({
+      Set<Building> capital = const {Building.fortress, Building.factory},
+      Set<String> stations = const {},
+      double stock = 100000,
+    }) {
+      final start = withStock(game(), stock);
+      return withRoadControl(
+        start.copyWith(
+          provinces: {
+            ...start.provinces,
+            for (final id in ['C', 'D', 'E'])
+              id: ProvinceState(
+                ownerId: 'p2',
+                buildings: {
+                  Building.recruitmentOffice,
+                  if (id == 'E') ...capital,
+                  if (stations.contains(id)) Building.railwayStation,
+                },
+              ),
+          },
+        ),
+        map,
+      );
+    }
+
+    test('a station once the capital has its fortress and factory', () {
+      // C, D and E are joined two by two: a tie, so the capital.
+      final after = botOrders(railways(), map, 'p2');
+      expect(building(after, 'E')?.building, Building.railwayStation);
+      final before = botOrders(
+        railways(capital: {Building.fortress}),
+        map,
+        'p2',
+      );
+      expect(building(before, 'E')?.building, Building.factory);
+      expect(building(before, 'C'), isNull);
+    });
+
+    test('the next one where roads are still without a station', () {
+      // Only C–D is left: one end of it.
+      final after = botOrders(railways(stations: {'E'}), map, 'p2');
+      expect(building(after, 'C')?.building, Building.railwayStation);
+      expect(building(after, 'D'), isNull);
+      // None where the railway is whole already.
+      final r5 = map.road('r5');
+      final laid = railways(stations: {'E'}).copyWith(
+        railways: {
+          'r5': Railway(working: [KmSpan(0, r5.length)]),
+        },
+      );
+      expect(building(botOrders(laid, map, 'p2'), 'C'), isNull);
+    });
+
+    test('stations pause when short, or under threat, then work again', () {
+      bool paused(GameState s) => s.provinces['E']!.railwaysPaused;
+      final working = railways(stations: {'E'});
+      expect(paused(botOrders(working, map, 'p2')), isFalse);
+      final short = botOrders(
+        railways(stations: {'E'}, stock: 10000),
+        map,
+        'p2',
+      );
+      expect(paused(short), isTrue);
+      expect(paused(botOrders(withStock(short, 100000), map, 'p2')), isFalse);
+      final attacked = orderMove(working, map, 'p1', 'army-1', 'C');
+      expect(threatsTo(attacked, map, 'p2'), isNotEmpty);
+      expect(paused(botOrders(attacked, map, 'p2')), isTrue);
+    });
+  });
+
+  test('left alone, a bot lays its railways and stays solvent', () {
+    var state = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E', isBot: true),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+      extraOwners: {'B': 'p1', 'D': 'p2'},
+      cityGarrison: 1000,
+      startingGuns: 50,
+    );
+    var unpaid = 0;
+    for (var day = 0; day < 30; day++) {
+      state = advanceWithBots(state, map, const Duration(days: 1));
+      if (buildingsUnpaid(state, 'p2')) unpaid++;
+    }
+    expect(unpaid, 0);
+    expect(state.railways, isNotEmpty);
+    expect(map.roads.where((r) => railwayWhole(state, r)), isNotEmpty);
   });
 
   group('arm', () {

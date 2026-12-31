@@ -11,6 +11,7 @@ import '../rules/upkeep.dart';
 import '../rules/movement.dart';
 import '../rules/orders.dart';
 import '../rules/pathfinding.dart';
+import '../rules/railways.dart';
 import '../rules/range_fire.dart';
 
 /// A city whose garrison has this many men turns most of them into an army.
@@ -85,7 +86,8 @@ GameState runBots(GameState state, GameMap map) {
 /// gives, through the same functions.
 ///
 /// 0. **Build**: repairs, a farm when food falls, recruitment offices, a
-///    fortress in the capital (see [_build]).
+///    fortress in the capital, railway stations (see [_build]). It pauses
+///    the stations when it needs its stock (see [_runStations]).
 /// 1. **Raise**: each of its cities with [botRaiseAt] men or more in its
 ///    garrison, and no battle, puts all but [botReserve] of them into an
 ///    army: an idle one standing there, or a new one.
@@ -101,7 +103,8 @@ GameState runBots(GameState state, GameMap map) {
 /// armies there weaker than the enemies marching on it), the nearest idle
 /// army goes there, one per city, its capital first.
 GameState botOrders(GameState state, GameMap map, String playerId) {
-  var next = _arm(_raise(_build(state, map, playerId), playerId), playerId);
+  final built = _runStations(_build(state, map, playerId), map, playerId);
+  var next = _arm(_raise(built, playerId), playerId);
   bool idle(Army a) =>
       a.ownerId == playerId &&
       !a.moving &&
@@ -229,8 +232,10 @@ Army? _nearest(GameState state, GameMap map, List<Army> armies, String city) {
 /// 2. if its food is falling, a farm where it adds the most food;
 /// 3. a recruitment office in each city without one;
 /// 4. a fortress in its capital, then a factory there;
-/// 5. the fortress's next levels, then the factory's level 2;
-/// 6. repairs of its other damaged buildings.
+/// 5. a railway station where it joins the most of its cities, one at a
+///    time (see [_stationAt]);
+/// 6. the fortress's next levels, then the factory's level 2;
+/// 7. repairs of its other damaged buildings.
 GameState _build(GameState state, GameMap map, String playerId) {
   final own = [
     for (final MapEntry(key: id, value: p) in state.provinces.entries)
@@ -263,6 +268,10 @@ GameState _build(GameState state, GameMap map, String playerId) {
         (capitalId, Building.fortress),
       if (p(capitalId).levelOf(Building.factory) == 0)
         (capitalId, Building.factory),
+      if (p(capitalId).levelOf(Building.fortress) > 0 &&
+          p(capitalId).levelOf(Building.factory) > 0)
+        if (_stationAt(state, map, own, capitalId) case final id?)
+          (id, Building.railwayStation),
       (capitalId, Building.fortress),
       if (p(capitalId).levelOf(Building.factory) < botFactoryLevel)
         (capitalId, Building.factory),
@@ -282,6 +291,65 @@ GameState _build(GameState state, GameMap map, String playerId) {
         _affords(next, map, playerId, id, building)) {
       next = orderBuild(next, playerId, id, building);
     }
+  }
+  return next;
+}
+
+/// Where among its [own] cities a bot builds its next railway station: the
+/// one with the most roads to its other cities that no station of its own
+/// can reach yet and that have no whole railway; on a tie, its capital.
+/// Null if there is no such road, or while another station is being built.
+String? _stationAt(
+  GameState state,
+  GameMap map,
+  List<String> own,
+  String capitalId,
+) {
+  ProvinceState p(String id) => state.provinces[id]!;
+  bool hasStation(String id) =>
+      p(id).buildings.contains(Building.railwayStation);
+  if (own.any(
+    (id) => p(id).construction?.building == Building.railwayStation,
+  )) {
+    return null;
+  }
+  String? best;
+  var most = 0;
+  for (final id in [capitalId, ...own]) {
+    if (hasStation(id)) continue;
+    final roads = map.roadsOf(id).where((road) {
+      final other = road.otherEnd(id);
+      return own.contains(other) &&
+          !hasStation(other) &&
+          !railwayWhole(state, road);
+    }).length;
+    if (roads > most) {
+      best = id;
+      most = roads;
+    }
+  }
+  return best;
+}
+
+/// The money and materials (each) below which a bot's railway stations
+/// stop: what is left is for its armies and buildings. (placeholder)
+const botRailwayStock = 15000.0;
+
+/// [state] after step 0b of [botOrders]: [playerId]'s railway stations at
+/// work, or paused while one of its cities is threatened (see [threatsTo])
+/// or its stock is below [botRailwayStock]. (Captured ones start paused.)
+GameState _runStations(GameState state, GameMap map, String playerId) {
+  final pause =
+      [
+        Resource.money,
+        Resource.materials,
+      ].any((r) => state.stockOf(playerId, r) < botRailwayStock) ||
+      threatsTo(state, map, playerId).isNotEmpty;
+  var next = state;
+  for (final MapEntry(key: id, value: p) in state.provinces.entries) {
+    if (p.ownerId != playerId || p.railwaysPaused == pause) continue;
+    if (!p.buildings.contains(Building.railwayStation)) continue;
+    next = setRailwaysPaused(next, playerId, id, pause);
   }
   return next;
 }
