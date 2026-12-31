@@ -225,8 +225,8 @@ be balanced by playtesting.
   arrival times count it, so the fastest way there may differ from the
   fastest way back. In the app: each city's height is next to its name, and
   a road's details give the climb and the infantry's time each way.
-  Heights count in battles too (see §5, High ground). Next: guns' range
-  (12 km, ±1 km per 100 m, from 9 to 15 km).
+  Heights count in battles too (see §5, High ground), and in the guns'
+  range (see §5b).
 - MVP: **infantry only**.
 
 **Road control** (`rules/road_control.dart`; built): roads aren't owned
@@ -551,6 +551,11 @@ economy (see Open questions).
     Distance in a straight line; the range is **12 km** *(placeholder)*,
     like heavy guns of 1914–1918 (field guns reached 6–11 km); later,
     technology may raise it.
+  - **Heights** (built): the range is **1 km longer per 100 m** the guns
+    stand above their target, up to **15 km**, and as much shorter below
+    it, down to **9 km** *(placeholders)*. The damage falls evenly to none
+    at that range, so high guns also hit a bit harder at any distance.
+    Both sides may differ: one can shell the other out of its reach.
   - The damage **falls evenly with distance**: full at 0 km, half at 6,
     none at 12. Full damage: a gun kills its worth (100 men) per story
     day, a bit more than a battle's pace; × the army's morale / 100 × luck
@@ -593,11 +598,14 @@ economy (see Open questions).
     **Bombard** button, under the march orders, then a click on the
     target on the map (an enemy army, or a city with a hostile garrison;
     Esc cancels). A popup asks **from how far**: a slider from 0 to
-    11.5 km by half km, showing the target, how far it is now, and
+    11.5 km on the flat (up to 14.5 km if a road runs high enough above
+    the target, less if all of them are below it) by half km, showing the target, how far it is now, and
     "6.0 km · 50 % damage · ~250 men a day (5 guns)". It starts at
     **6 km**, then at the last distance chosen (kept between runs).
     Each army then goes to the **soonest spot that far** from the target
     (where a road crosses that circle; it stays if already that close),
+    counting only spots its guns reach the target from; if there are none
+    that far, it goes closer, half a km at a time, and the popup says so,
     and fires at **that target, locked**: before any other, whatever its
     mode (Hold fire becomes Return fire). It does not chase a target that
     moves away; it drops the order once the target is gone. Any move
@@ -606,7 +614,9 @@ economy (see Open questions).
   - **On the map** (3b): the selected army with guns shows its **range
     disc**, in its owner's colour, strong at the centre and fading to
     nothing at the edge as the damage does, with a thin ring at half
-    damage; hovered armies' discs are lighter. While choosing where an
+    damage; hovered armies' discs are lighter. The disc is the range on
+    the flat (12 km); a **red ring** marks each enemy the selected army's
+    guns do reach, higher or lower. While choosing where an
     army with guns goes (a drag, Move to), its disc shows **where it would
     stop**, and the note by the pointer adds what its guns would hit from
     there: the nearest enemy within range and the men a day, e.g.
@@ -645,8 +655,8 @@ economy (see Open questions).
     as in a battle; an army shelled to its last man is destroyed.
     Shelling never takes a city: that needs an army in it.
   - Open: whether city guns fire at range, defence bonuses against range
-    fire (forts, terrain), whether shelling can break an army, terrain
-    changing the range, the bots' fire modes.
+    fire (forts, terrain), whether shelling can break an army, the
+    bots' fire modes.
 
 ## 6. Capture, morale and rebellion
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,16 +7,19 @@ import '../map/details.dart' show coverNote, formatMen;
 import 'resource_bar.dart' show ShellsOutlook, enoughShells, shellsNote;
 
 /// Asks from how far [gunners] (our armies with guns) should bombard
-/// [targetName], now [nowKm] away, behind [cover]: a slider from 0 to just
-/// under the guns' range, starting at [initialKm], showing the share of
-/// full damage and the men a day they would kill there, at the strength
-/// [shells] pays. Returns the distance in km, or null if cancelled.
+/// [targetName], now [nowKm] away, behind [cover]: a slider from 0 to
+/// [maxKm], starting at [initialKm], showing the share of full damage and
+/// the men a day they would kill from where [spotOf] says they would stand
+/// (null: that far, at the target's height), at the strength [shells] pays.
+/// Returns the distance in km, or null if cancelled.
 Future<double?> showBombardDialog(
   BuildContext context, {
   required String targetName,
   required List<Army> gunners,
   required double initialKm,
   double? nowKm,
+  double maxKm = BombardDialog.flatMaxKm,
+  BombardSpotOf? spotOf,
   double cover = 1,
   ShellsOutlook shells = enoughShells,
 }) => showDialog<double>(
@@ -24,6 +29,8 @@ Future<double?> showBombardDialog(
     gunners: gunners,
     initialKm: initialKm,
     nowKm: nowKm,
+    maxKm: maxKm,
+    spotOf: spotOf,
     cover: cover,
     shells: shells,
   ),
@@ -37,6 +44,8 @@ class BombardDialog extends StatefulWidget {
     required this.gunners,
     required this.initialKm,
     this.nowKm,
+    this.maxKm = flatMaxKm,
+    this.spotOf,
     this.cover = 1,
     this.shells = enoughShells,
   });
@@ -45,29 +54,48 @@ class BombardDialog extends StatefulWidget {
   final List<Army> gunners;
   final double initialKm;
   final double? nowKm;
+
+  /// The farthest it can be asked for: beyond, the guns do nothing.
+  final double maxKm;
+  final BombardSpotOf? spotOf; // where each army would really stand
   final double cover; // the target's: range fire is divided by it
   final ShellsOutlook shells; // what the materials pay
 
-  /// The farthest it can be asked for: beyond, the guns do nothing.
-  static const maxKm = gunRangeKm - 0.5;
+  /// [maxKm] where all is at one height.
+  static const flatMaxKm = gunRangeKm - bombardMarginKm;
 
   @override
   State<BombardDialog> createState() => _BombardDialogState();
 }
 
 class _BombardDialogState extends State<BombardDialog> {
-  late double _km = widget.initialKm.clamp(0.0, BombardDialog.maxKm);
+  late double _km = widget.initialKm.clamp(0.0, widget.maxKm);
+
+  /// Where [army] would stand, ordered from [_km] away.
+  ({double km, double range}) _spot(Army army) =>
+      widget.spotOf?.call(army, _km) ?? (km: _km, range: gunRangeKm);
 
   @override
   Widget build(BuildContext context) {
     final guns = widget.gunners.fold(0, (n, a) => n + a.guns);
-    final perDay =
-        widget.shells.share *
-        widget.gunners.fold(
-          0.0,
-          (sum, a) =>
-              sum + rangeDamageAt(a.guns, a.morale, _km, cover: widget.cover),
-        );
+    final spots = [for (final a in widget.gunners) (a, _spot(a))];
+    // The men a day all of them kill from their spots, and right by it.
+    var there = 0.0;
+    var close = 0.0;
+    for (final (a, spot) in spots) {
+      there += rangeDamageAt(
+        a.guns,
+        a.morale,
+        spot.km,
+        cover: widget.cover,
+        range: spot.range,
+      );
+      close += rangeDamageAt(a.guns, a.morale, 0, cover: widget.cover);
+    }
+    final perDay = there * widget.shells.share;
+    final damage = close == 0 ? 0 : (there / close * 100).round();
+    // Already closer, or no spot that far is high enough.
+    final closer = spots.map((x) => x.$2.km).where((km) => km < _km - 0.05);
     final shells = shellsNote(widget.shells);
     final hint = Theme.of(context).textTheme.bodySmall;
     final now = widget.nowKm;
@@ -88,16 +116,23 @@ class _BombardDialogState extends State<BombardDialog> {
             Text('Behind its walls: $note.', style: hint),
           Slider(
             value: _km,
-            max: BombardDialog.maxKm,
-            divisions: (BombardDialog.maxKm * 2).round(), // half km steps
+            max: widget.maxKm,
+            divisions: math.max(1, (widget.maxKm * 2).round()), // half km steps
             label: '${_km.toStringAsFixed(1)} km',
             onChanged: (km) => setState(() => _km = km),
           ),
           Text(
             '${_km.toStringAsFixed(1)} km · '
-            '${(rangeFactor(_km) * 100).round()} % damage · '
+            '$damage % damage · '
             '~${formatMen(perDay.round())} men a day ($guns guns)',
           ),
+          if (closer.isNotEmpty)
+            Text(
+              '${closer.length == spots.length ? 'They' : 'Some'} would fire '
+              'from ${closer.reduce(math.min).toStringAsFixed(1)} km: already '
+              'closer, or the ground farther off is too low.',
+              style: hint,
+            ),
           if (shells.isNotEmpty)
             Text(
               'Short of materials: $shells.',

@@ -250,6 +250,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       gunners: game.selectedGunners,
       initialKm: bombardKm.value,
       nowKm: game.bombardDistance(target),
+      maxKm: game.farthestBombardOf(target),
+      spotOf: game.bombardSpotOf(target),
       cover: game.bombardCover(target),
       shells: shellsOutlook(
         game.state,

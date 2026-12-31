@@ -192,7 +192,9 @@ class MapPainter extends CustomPainter {
     // 2c. Under the cities too: the range of the selected army's guns, a
     //     disc in its owner's colour, strong at its centre and fading to
     //     nothing at its edge, as the damage does; a thin ring at half
-    //     damage. Hovered armies' discs are lighter.
+    //     damage. It is the range at their own height: a red ring marks
+    //     each enemy they do reach, higher or lower. Hovered armies' discs
+    //     are lighter.
     final kmToPx = layout.scale * layout.zoom;
     for (final army in state.armies) {
       if (army.guns == 0) continue;
@@ -206,6 +208,7 @@ class MapPainter extends CustomPainter {
         s,
         alpha: selectedOne ? 0.35 : 0.18,
       );
+      if (selectedOne) _drawReached(canvas, layout, army, s);
     }
 
     // While choosing where armies go (a drag, Move to): those with guns
@@ -213,7 +216,8 @@ class MapPainter extends CustomPainter {
     final spots = <(double, double)>{};
     for (final moving in drag?.armies ?? const <Army>[]) {
       if (moving.guns == 0) continue;
-      final end = plannedRouteOf(moving, state, map).last;
+      final there = plannedEndOf(moving, state, map);
+      final end = positionOf(there, map);
       if (!spots.add((end.x, end.y))) continue;
       _drawRange(
         canvas,
@@ -223,6 +227,7 @@ class MapPainter extends CustomPainter {
         s,
         alpha: 0.35,
       );
+      _drawReached(canvas, layout, there, s);
     }
 
     // 3. Cities: a circle filled with the owner's colour (it hides the road
@@ -344,7 +349,7 @@ class MapPainter extends CustomPainter {
         toScreen(positionOf(from, map)),
         toScreen(to),
         colorOf(state, b.ownerId),
-        rangeFactor(b.km),
+        rangeFactor(b.km, range: b.range),
         s,
       );
     }
@@ -493,6 +498,29 @@ class MapPainter extends CustomPainter {
       ring..color = color.withValues(alpha: alpha * 1.5),
     );
     canvas.drawCircle(c, radius, ring..color = color.withValues(alpha: alpha));
+  }
+
+  /// A thin red ring around everything [army]'s guns reach from where it
+  /// stands: a city (its garrison, or an army in it), or an army's spot.
+  void _drawReached(Canvas canvas, MapLayout layout, Army army, double s) {
+    final ring = Paint()
+      ..color = Colors.red.shade700
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5 * s;
+    final armies = {for (final a in state.armies) a.id: a};
+    final rings = <(Offset, double)>{};
+    for (final t in targetsInRange(state, map, army)) {
+      final target = armies[t.armyId];
+      if (target != null && target.roadId != null) {
+        rings.add((layout.toScreen(positionOf(target, map)), 9 * s));
+      } else {
+        final city = map.province(t.provinceId);
+        rings.add((layout.toScreen(city.city), layout.radiusOf(city) + 5 * s));
+      }
+    }
+    for (final (center, radius) in rings) {
+      canvas.drawCircle(center, radius, ring);
+    }
   }
 
   /// Fire from [from] to [to] in [color], at [strength] (0 to 1: the share

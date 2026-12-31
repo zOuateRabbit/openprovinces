@@ -456,12 +456,10 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
       return 'Guns: holding fire';
     }
     final first = gunners.any((a) => a.fireMode == FireMode.atWill);
-    final at = plannedRouteOf(gunners.first, game.state, game.map).last;
-    final target = targetsFrom(
+    final target = targetsInRange(
       game.state,
       game.map,
-      at,
-      gunners.first.ownerId,
+      plannedEndOf(gunners.first, game.state, game.map),
     ).firstOrNull;
     if (target == null) return 'Guns: nothing in range';
     final who = target.armyId == null
@@ -479,7 +477,13 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
           0.0,
           (sum, a) =>
               sum +
-              rangeDamageAt(a.guns, a.morale, target.km, cover: target.cover),
+              rangeDamageAt(
+                a.guns,
+                a.morale,
+                target.km,
+                cover: target.cover,
+                range: target.range,
+              ),
         );
     final shellsText = shellsNote(shells);
     return 'Guns: $who ${formatMen(target.men)} '

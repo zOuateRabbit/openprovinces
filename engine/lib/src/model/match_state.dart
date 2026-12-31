@@ -837,6 +837,7 @@ class Barrage {
   final DateTime startedAt; // when it began firing at this target
   final DateTime stepStartedAt; // when the current hour began
   final double km; // the distance when the hour was planned
+  final double range; // how far the guns reached then, in km (see gunRangeAt)
 
   /// The target's cover when the hour was planned: the fire is divided by
   /// it (1: none, on a road; a city's defence bonus in it).
@@ -864,6 +865,7 @@ class Barrage {
     required this.startedAt,
     required this.stepStartedAt,
     required this.km,
+    this.range = 12, // gunRangeKm: what it was before heights
     this.cover = 1,
     required this.loss,
     this.applied = 0,
@@ -897,6 +899,7 @@ class Barrage {
     startedAt: startedAt,
     stepStartedAt: stepStartedAt,
     km: km,
+    range: range,
     cover: cover,
     loss: loss,
     applied: applied,

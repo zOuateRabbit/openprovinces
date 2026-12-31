@@ -570,6 +570,17 @@ class GameController extends ChangeNotifier {
     return coverOf(_state, map, army.provinceId);
   }
 
+  /// The farthest [target] can be bombarded from, in km.
+  double farthestBombardOf(BombardTarget target) =>
+      farthestBombard(_state, map, target);
+
+  /// Where each of our armies would bombard [target] from, if ordered from
+  /// so many km away (see bombardFrom), as the match is now.
+  BombardSpotOf bombardSpotOf(BombardTarget target) {
+    final now = _state;
+    return (army, km) => bombardFrom(now, map, army, target, km);
+  }
+
   /// Every selected army of ours with guns sent to bombard
   /// [pendingBombard] from [km] away (see orderBombard).
   void bombardSelected(double km) {

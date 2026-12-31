@@ -739,7 +739,10 @@ void main() {
     game.clickOn(army: army);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Guns fire (range 12 km):'), findsOneWidget);
+    expect(
+      find.text('Guns fire (range 12 km, more from higher ground):'),
+      findsOneWidget,
+    );
 
     await tester.ensureVisible(
       find.byTooltip('At will: at any enemy within range'),
@@ -777,7 +780,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text("Bombard Eastholm's ${theirs.name}"), findsOneWidget);
-    expect(find.textContaining('4.0 km · 67 % damage · ~'), findsOneWidget);
+    // 75 m above Eastholm there: a range of 12.7 km, not 12 (67 %).
+    expect(find.textContaining('4.0 km · 69 % damage · ~'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Bombard'));
     await tester.pump();

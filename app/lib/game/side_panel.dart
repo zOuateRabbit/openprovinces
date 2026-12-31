@@ -518,7 +518,11 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Guns fire (range ${gunRangeKm.round()} km):', style: hint),
+        Text(
+          'Guns fire (range ${gunRangeKm.round()} km'
+          '${game.map.hasHeights ? ', more from higher ground' : ''}):',
+          style: hint,
+        ),
         const SizedBox(height: 4),
         SegmentedButton<FireMode>(
           segments: const [

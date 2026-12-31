@@ -508,6 +508,7 @@ _Json _barrageToJson(Barrage b) => {
   'startedAt': _time(b.startedAt),
   'stepStartedAt': _time(b.stepStartedAt),
   'km': b.km,
+  'range': b.range,
   'cover': b.cover,
   'loss': b.loss,
   'applied': b.applied,
@@ -527,6 +528,7 @@ Barrage _barrageFromJson(_Json json) => Barrage(
   startedAt: _parseTime(json['startedAt']),
   stepStartedAt: _parseTime(json['stepStartedAt']),
   km: _double(json['km']),
+  range: _doubleOrNull(json['range']) ?? 12, // new: may miss
   cover: _double(json['cover']),
   loss: json['loss'] as int,
   applied: json['applied'] as int,

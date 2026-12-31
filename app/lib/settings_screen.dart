@@ -1,3 +1,4 @@
+import 'package:engine/engine.dart' show mostBombardKm;
 import 'package:material_ui/material_ui.dart';
 
 import 'about.dart';
@@ -209,9 +210,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           'The distance first proposed; then your last one.',
                         ),
                         Slider(
-                          value: bombardKm.value.clamp(0, 11.5),
-                          max: 11.5,
-                          divisions: 23, // by half km, as in the popup
+                          value: bombardKm.value.clamp(0, mostBombardKm),
+                          max: mostBombardKm,
+                          divisions: (mostBombardKm * 2)
+                              .round(), // by half km, as in the popup
                           label: '${bombardKm.value.toStringAsFixed(1)} km',
                           onChanged: (km) => bombardKm.value = km,
                         ),

@@ -66,6 +66,7 @@ void main() {
       ownerId: neutralSide,
       men: 1000,
       km: 8.0,
+      range: gunRangeKm, // a flat map
       cover: 1.5, // a hills city: 1.25 × 1.2
     ));
     // It opens fire at once.
@@ -77,7 +78,13 @@ void main() {
     // 15 km away, out of range.
     expect(
       [
-        for (final t in targetsFrom(start, map, const Point(14, 15), 'p1'))
+        for (final t in targetsFrom(
+          start,
+          map,
+          const Point(14, 15),
+          'p1',
+          height: 0,
+        ))
           t.km,
       ],
       [1.0],
@@ -132,6 +139,7 @@ void main() {
         map,
         map.province('E').city,
         'p1',
+        height: 0,
       ).firstWhere((t) => t.armyId == east.id);
       expect(eastFrom(state).cover, coverOf(state, map, 'E'));
       final marching = state.copyWith(

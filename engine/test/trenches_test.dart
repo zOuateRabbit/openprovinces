@@ -83,6 +83,7 @@ void main() {
       map,
       positionOf(army(state, 'e'), map),
       'p1',
+      height: 0,
     ).firstWhere((t) => t.armyId == 'e');
     expect(target.cover, 1.5);
   });

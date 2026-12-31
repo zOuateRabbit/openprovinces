@@ -1,6 +1,7 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'heights.dart';
 import 'movement.dart';
 import 'orders.dart';
 import 'trains.dart';
@@ -12,6 +13,15 @@ Point positionOf(Army army, GameMap map) {
 
   final road = map.road(roadId);
   return pointOnRoad(road, army.provinceId, army.progress * road.length);
+}
+
+/// How high [army] stands, in metres: at its city's height, or its spot's
+/// along its road.
+double heightOf(Army army, GameMap map) {
+  final roadId = army.roadId;
+  if (roadId == null) return map.province(army.provinceId).height;
+  final road = map.road(roadId);
+  return heightAt(road, kmFromA(road, army.provinceId, army.progress));
 }
 
 /// Where a battle is: its city, or its spot on its road.
@@ -86,6 +96,13 @@ List<Point> plannedRouteOf(Army army, GameState state, GameMap map) {
     for (final leg in rest)
       if (leg.moving) ...routeOf(leg, map).skip(1),
   ];
+}
+
+/// [army] at the end of its whole planned route, its last stop; as it is
+/// when it is not moving.
+Army plannedEndOf(Army army, GameState state, GameMap map) {
+  final last = legsOf(army, state, map).last;
+  return last.moving ? atRouteEnd(last, map) : last;
 }
 
 /// Story days until [army] reaches the end of its whole planned route, its

@@ -7,6 +7,7 @@ import '../model/match_state.dart';
 import 'battle.dart';
 import 'buildings.dart';
 import 'guns.dart';
+import 'heights.dart';
 import 'luck.dart';
 import 'movement.dart';
 import 'orders.dart';
@@ -15,8 +16,23 @@ import 'trenches.dart';
 
 /// How far guns reach, in km in a straight line: their damage falls evenly
 /// from full at 0 km to none here. Like heavy guns of 1914–1918 (field
-/// guns reached 6–11 km). (placeholder; later, technology may raise it)
+/// guns reached 6–11 km). This at a target as high as them: see
+/// [gunRangeAt]. (placeholder; later, technology may raise it)
 const gunRangeKm = 12.0;
+
+/// What each 100 m above their target adds to the guns' range, and each
+/// 100 m below it takes off, in km. (placeholder)
+const rangePer100m = 1.0;
+
+/// The most that heights add to the guns' range, or take off it, in km.
+/// (placeholder)
+const maxRangeChange = 3.0;
+
+/// How far guns reach a target [above] metres under them (below 0: over
+/// them), in km.
+double gunRangeAt(double above) =>
+    gunRangeKm +
+    (above / 100 * rangePer100m).clamp(-maxRangeChange, maxRangeChange);
 
 /// The share of its worth ([gunWorth] men) a gun kills per story day at
 /// 0 km: all of it, a bit more than a battle's pace ([damagePerDay]).
@@ -26,19 +42,22 @@ const rangeDamagePerDay = 1.0;
 /// Range fire is planned hour by hour, like a battle.
 const fireStep = Duration(hours: 1);
 
-/// The share of full damage at [km]: 1 at 0 km, falling evenly to 0 at
-/// [gunRangeKm] and beyond.
-double rangeFactor(double km) => km >= gunRangeKm ? 0 : 1 - km / gunRangeKm;
+/// The share of full damage at [km]: 1 at 0 km, falling evenly to 0 at the
+/// guns' [range] and beyond.
+double rangeFactor(double km, {double range = gunRangeKm}) =>
+    km >= range ? 0 : 1 - km / range;
 
 /// Something guns can fire at: an enemy army ([armyId]), or the garrison of
 /// an enemy (or neutral) city ([armyId] null, in [provinceId]'s city), with
-/// its [men], its distance in [km], and its [cover] (see [coverOf]).
+/// its [men], its distance in [km], how far the guns reach at its height
+/// ([range]: see [gunRangeAt]), and its [cover] (see [coverOf]).
 typedef FireTarget = ({
   String? armyId,
   String provinceId,
   String ownerId,
   int men,
   double km,
+  double range,
   double cover,
 });
 
@@ -94,14 +113,20 @@ bool canFire(GameState state, Army army) =>
     battleOf(state, army) == null;
 
 /// The men a day [guns] guns at [morale] kill at [km], on average (luck
-/// aside): [gunWorth] each at 0 km, falling evenly to none at [gunRangeKm];
+/// aside): [gunWorth] each at 0 km, falling evenly to none at their [range];
 /// divided by the target's [cover].
-double rangeDamageAt(int guns, double morale, double km, {double cover = 1}) =>
+double rangeDamageAt(
+  int guns,
+  double morale,
+  double km, {
+  double cover = 1,
+  double range = gunRangeKm,
+}) =>
     guns *
     gunWorth *
     morale /
     100 *
-    rangeFactor(km) *
+    rangeFactor(km, range: range) *
     rangeDamagePerDay /
     cover;
 
@@ -109,16 +134,23 @@ double rangeDamageAt(int guns, double morale, double km, {double cover = 1}) =>
 /// larger, then by id): other players' armies, and the garrisons of other
 /// players' and neutral cities. Whatever its fire mode allows.
 List<FireTarget> targetsInRange(GameState state, GameMap map, Army army) =>
-    targetsFrom(state, map, positionOf(army, map), army.ownerId);
+    targetsFrom(
+      state,
+      map,
+      positionOf(army, map),
+      army.ownerId,
+      height: heightOf(army, map),
+    );
 
-/// What [ownerId]'s guns would have within range at [from] (a spot an army
-/// could move to), as [targetsInRange] gives it.
+/// What [ownerId]'s guns would have within range at [from], [height] metres
+/// high (a spot an army could move to), as [targetsInRange] gives it.
 List<FireTarget> targetsFrom(
   GameState state,
   GameMap map,
   Point from,
-  String ownerId,
-) {
+  String ownerId, {
+  required double height,
+}) {
   final targets = <FireTarget>[
     for (final MapEntry(key: id, value: p) in state.provinces.entries)
       if (garrisonSide(p) != ownerId && troopCount(p.garrison) > 0)
@@ -128,6 +160,7 @@ List<FireTarget> targetsFrom(
           ownerId: garrisonSide(p),
           men: troopCount(p.garrison),
           km: from.distanceTo(map.province(id).city),
+          range: gunRangeAt(height - map.province(id).height),
           cover: coverOf(state, map, id),
         ),
     for (final a in state.armies)
@@ -138,11 +171,12 @@ List<FireTarget> targetsFrom(
           ownerId: a.ownerId,
           men: troopCount(a.units),
           km: from.distanceTo(positionOf(a, map)),
+          range: gunRangeAt(height - heightOf(a, map)),
           cover: a.roadId == null
               ? coverOf(state, map, a.provinceId)
               : trenchCover(a),
         ),
-  ]..removeWhere((t) => t.km >= gunRangeKm);
+  ]..removeWhere((t) => t.km >= t.range);
   return targets..sort((a, b) {
     final byKm = a.km.compareTo(b.km);
     if (byKm != 0) return byKm;
@@ -228,10 +262,77 @@ Point? bombardSpot(GameState state, GameMap map, BombardTarget target) {
   return army == null ? null : positionOf(army, map);
 }
 
+/// How high [target] is now, in metres (0 if the army is gone).
+double _bombardHeight(GameState state, GameMap map, BombardTarget target) {
+  final armyId = target.armyId;
+  if (armyId == null) return map.province(target.provinceId).height;
+  final army = state.armies.where((a) => a.id == armyId).firstOrNull;
+  return army == null ? 0 : heightOf(army, map);
+}
+
+/// How far inside their range guns are placed to bombard, in km: at its
+/// very end, they do nothing.
+const bombardMarginKm = 0.5;
+
+/// The farthest anything can be bombarded from, in km: from far above it.
+const mostBombardKm = gunRangeKm + maxRangeChange - bombardMarginKm;
+
+/// Whether guns [height] metres high can usefully bombard a target
+/// [targetHeight] high from [km] away.
+bool _canBombardFrom(double height, double targetHeight, double km) =>
+    km <= gunRangeAt(height - targetHeight) - bombardMarginKm + 1e-6;
+
+/// The farthest [target] can be bombarded from, in km, by half km: from the
+/// highest spots on the roads around it. 0 if it is gone, or nowhere.
+double farthestBombard(GameState state, GameMap map, BombardTarget target) {
+  final at = bombardSpot(state, map, target);
+  if (at == null) return 0;
+  final height = _bombardHeight(state, map, target);
+  for (var km = mostBombardKm; km > 0; km -= 0.5) {
+    if (map.roads.any((r) => _spotsAt(r, at, height, km).isNotEmpty)) {
+      return km;
+    }
+  }
+  return 0;
+}
+
+/// From where an army would bombard a target it is ordered to from [km]
+/// away: see [bombardFrom].
+typedef BombardSpotOf = ({double km, double range})? Function(
+  Army army,
+  double km,
+);
+
+/// From where [army] would bombard [target] if ordered to from [km] away
+/// (see [orderBombard]): how far it would stand from where [target] is now,
+/// and its guns' range there. Null if [target] is gone.
+({double km, double range})? bombardFrom(
+  GameState state,
+  GameMap map,
+  Army army,
+  BombardTarget target,
+  double km,
+) {
+  final at = bombardSpot(state, map, target);
+  if (at == null) return null;
+  final sent = orderBombard(state, map, army.ownerId, army.id, target, km);
+  final end = plannedEndOf(
+    sent.armies.firstWhere((a) => a.id == army.id),
+    sent,
+    map,
+  );
+  return (
+    km: positionOf(end, map).distanceTo(at),
+    range: gunRangeAt(heightOf(end, map) - _bombardHeight(state, map, target)),
+  );
+}
+
 /// [state] with army [armyId] of [playerId], which has guns, ordered to
 /// bombard [target] from [km] away: sent to the spot on a road that far
 /// from it (in a straight line) that it reaches soonest, unless it is
-/// already that close (then it stays). While [target] is within range,
+/// already that close (then it stays). Its guns must reach from there: if
+/// no spot that far is high enough, it goes closer, half a km at a time.
+/// While [target] is within range,
 /// its guns fire only at it, whatever its fire mode allows; one holding
 /// its fire goes back to returning it. A new move order or fire mode
 /// cancels it. No chase: an army target that moves away is fired at only
@@ -256,8 +357,15 @@ GameState orderBombard(
   if (at == null) throw ArgumentError('No target $target');
 
   var next = state;
-  if (positionOf(army, map).distanceTo(at) > km + 1e-6) {
-    next = _toSoonestSpot(state, map, playerId, armyId, at, km);
+  final now = positionOf(army, map).distanceTo(at);
+  final height = _bombardHeight(state, map, target);
+  final stays =
+      now <= km + 1e-6 && _canBombardFrom(heightOf(army, map), height, now);
+  if (!stays) {
+    for (var from = min(km, now); from >= 0; from -= 0.5) {
+      next = _toSoonestSpot(state, map, playerId, armyId, at, height, from);
+      if (!identical(next, state)) break;
+    }
   }
   return next.copyWith(
     armies: [
@@ -277,20 +385,22 @@ GameState orderBombard(
 }
 
 /// [state] with army [armyId] sent to the spot [km] from [at] (in a
-/// straight line), on any road, that it reaches soonest; [state] unchanged
-/// if it can reach none.
+/// straight line), on any road, that it reaches soonest and whose guns
+/// reach a target there, [height] metres high; [state] unchanged if it can
+/// reach none.
 GameState _toSoonestSpot(
   GameState state,
   GameMap map,
   String playerId,
   String armyId,
   Point at,
+  double height,
   double km,
 ) {
   GameState? best;
   var bestDays = double.infinity;
   for (final road in map.roads) {
-    for (final spot in _spotsAt(road, at, km)) {
+    for (final spot in _spotsAt(road, at, height, km)) {
       final sent = orderMoveTo(state, map, playerId, armyId, road.id, spot);
       if (identical(sent, state)) continue; // no route
       final days = daysToArrive(
@@ -309,8 +419,9 @@ GameState _toSoonestSpot(
 
 /// Where along [road] (in km from its provinceA end) it is exactly [km]
 /// from [at] in a straight line: where each of its segments crosses the
-/// circle of that radius around [at].
-List<double> _spotsAt(Road road, Point at, double km) {
+/// circle of that radius around [at]. Only those high enough for guns there
+/// to reach a target at [at], [height] metres high.
+List<double> _spotsAt(Road road, Point at, double height, double km) {
   final spots = <double>[];
   var walked = 0.0;
   for (var i = 0; i + 1 < road.points.length; i++) {
@@ -336,7 +447,10 @@ List<double> _spotsAt(Road road, Point at, double km) {
     }
     walked += length;
   }
-  return spots;
+  return [
+    for (final spot in spots)
+      if (_canBombardFrom(heightAt(road, spot), height, km)) spot,
+  ];
 }
 
 /// [state] with army [armyId]'s guns fired up to the current story time.
@@ -433,7 +547,7 @@ bool _allowed(GameState state, Army army, FireTarget target) =>
       gunWorth *
       army.morale /
       100 *
-      rangeFactor(target.km) *
+      rangeFactor(target.km, range: target.range) *
       perStep *
       roll *
       shells /
@@ -461,6 +575,7 @@ bool _allowed(GameState state, Army army, FireTarget target) =>
       startedAt: same ? previous.startedAt : t,
       stepStartedAt: t,
       km: target.km,
+      range: target.range,
       cover: target.cover,
       loss: loss,
       lost: same ? previous.lost : 0,

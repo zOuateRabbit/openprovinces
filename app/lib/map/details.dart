@@ -125,6 +125,7 @@ class DetailLines extends StatelessWidget {
       army.morale,
       b.km,
       cover: b.cover,
+      range: b.range,
     ).round();
     return ' (~${formatMen(perDay)}/day${coverNote(b.cover, ', ')})';
   }
