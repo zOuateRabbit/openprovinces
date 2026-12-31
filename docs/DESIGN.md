@@ -269,9 +269,9 @@ and armies do.
   has to board again). A forced march adds nothing on a train and costs no
   morale there. A broken army flees on foot.
 - Bots ride trains, and build stations (see §9, Bots).
-- **Gauges** (built, but no way to choose yours yet): each nation's track is
-  standard or wide. Stations lay their owner's gauge, and each piece of
-  track keeps its own when it changes hands.
+- **Gauges** (built): each nation's track is standard or wide. Stations lay
+  their owner's gauge, and each piece of track keeps its own when it
+  changes hands.
   - A station **keeps** track of the other gauge, only repaired (the
     default, also after a capture), or **converts** it to its owner's,
     damaged or not, at half the price and twice the speed of new track
@@ -282,9 +282,10 @@ and armies do.
   - The choice is under the station's switch, with the km and the price,
     also while the station is off. Track of the other gauge than the
     player's has purple sleepers; hovering a road gives its gauge.
-  - Next (decided, not built): a first **new game screen**: your nation,
-    and a match setting: "Same for everyone" (the default: all standard)
-    or "Each nation its own", with your gauge.
+  - Chosen on the **new game screen** (built, for games on this device):
+    "Same for everyone" (the default: all standard) or "Each nation its
+    own", with your gauge; the bot has the other one. The screen also asks
+    your nation (the bot plays the other) and how to win (see Victory).
 
 ## 5. Recruitment
 
@@ -789,14 +790,15 @@ Chosen by the match creator:
 - **Speed** (online: 1× to 60×)
 - **Night pause** schedule, or none
 - **Victory**: any combination of all capitals (the default), holding X % of
-  provinces, reaching a target score, or a maximum duration in **real time**
-  (then the highest score wins); the first condition reached ends the match
+  provinces, holding X % of the points, or a maximum duration in **real
+  time** (later; then the most points win); the first condition reached ends
+  the match
   - Built in the engine (`rules/victory.dart`): a nation with **no city and
     no army left** is defeated, for good (a city that rebels against its
     conqueror goes neutral, not back to it). The **last nation standing**
     always wins, at once.
-  - All capitals and a share of the provinces win once **held for 1 story
-    day** without a break *(placeholder)*: everyone gets an event when it
+  - All capitals and the two shares win once **held for 1 story day**
+    without a break *(placeholder)*: everyone gets an event when it
     starts, and when it is stopped.
   - Once won, the match is over: no time, no orders; one can still look
     around. Online, the server marks it finished.
@@ -804,9 +806,17 @@ Chosen by the match creator:
     a card at the top of the map; at the end a window says who won, how,
     and what each nation has left. It opens by itself once, then from
     "Match over" in the bar. A finished match still opens from My games.
-  - Next: the choice on the new game screen. Later:
-    target score and duration, which need the score formula.
-- **Score** formula for the time limit (provinces, army size, …)
+  - Chosen on the new game screen (built): all capitals (on at first),
+    a share of the provinces (60, 80 or 100 %), and a share of the points
+    (60, 70 or 80 %). Later: the duration.
+- **Points** (built, `rules/points.dart`; all values *placeholders*): a city
+  10, any nation's capital 10 more, each building level 2 (none while
+  damaged), 1 per 2,000 men, 1 per 20 guns
+  - What counts is the **share** of all the points on the map, the neutral
+    cities' included, so no map needs a target of its own (Supremacy also
+    shares out a fixed pool). On the test map a nation starts with 45 %.
+  - The player's share is in the top bar of every match; a click opens
+    every nation's points and what gives them.
 
 **Eras** (later): the same game in different periods, e.g. medieval
 (infantry, archers, cavalry…), Napoleonic (line infantry, artillery…),
@@ -1319,7 +1329,7 @@ class MatchSettings {
 class VictoryRules {
   bool allCapitals;
   int? provincePercent;
-  int? targetScore;
+  int? pointsPercent;
   Duration? timeLimit;      // real time
 }
 
@@ -1364,7 +1374,7 @@ class Battle {
 - Combat, recruitment and morale formulas: real numbers, by playtesting
 - Economy: decided in §5b, with its buildings; their costs, times and
   effects are placeholders to tune
-- Score formula for time-limit victories
+- Points: what each thing gives, by playtesting
 - How Postgres stores a match: one row per province and army (fog of war by
   Row Level Security) or one JSON document per match (same as the save file)
 - Map look: drawn province shapes, or real-world borders (Natural Earth,

@@ -14,6 +14,7 @@ import '../game/save_files.dart';
 import '../game/event_toasts.dart';
 import '../game/game_controller.dart';
 import '../game/history_sheet.dart';
+import '../game/points_window.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
 import '../game/victory_window.dart';
@@ -370,6 +371,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         title: const Text('OpenProvinces'),
         actions: [
           ClockBar(game: g, onVictory: _showVictory),
+          PointsButton(game: g),
           IconButton(
             icon: const Icon(Icons.timeline),
             tooltip: 'History (H)',

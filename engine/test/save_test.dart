@@ -26,7 +26,7 @@ void main() {
           start: Duration(hours: 22),
           end: Duration(hours: 6),
         ),
-        victory: VictoryRules(provincePercent: 60),
+        victory: VictoryRules(provincePercent: 60, pointsPercent: 70),
       ),
       startingGuns: 50,
       cityGarrison: 1000,

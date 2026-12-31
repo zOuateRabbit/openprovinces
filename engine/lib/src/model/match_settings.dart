@@ -11,13 +11,13 @@ class NightPause {
 class VictoryRules {
   final bool allCapitals; // own every capital
   final int? provincePercent; // e.g. 60 = hold 60 % of the provinces
-  final int? targetScore; // first to reach this score wins
-  final Duration? timeLimit; // real time; then the highest score wins
+  final int? pointsPercent; // hold this share of the points (points.dart)
+  final Duration? timeLimit; // real time; then the most points win
 
   const VictoryRules({
     this.allCapitals = true,
     this.provincePercent,
-    this.targetScore,
+    this.pointsPercent,
     this.timeLimit,
   });
 }

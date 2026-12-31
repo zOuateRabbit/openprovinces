@@ -58,6 +58,8 @@ void main() {
 
     await tester.tap(find.text('New game'));
     await settle(tester);
+    await tester.tap(find.text('Start'));
+    await settle(tester);
     final game = tester.widget<MapView>(find.byType(MapView)).game;
     expect(game.paused, isTrue);
     game.togglePause();
@@ -108,6 +110,8 @@ void main() {
     await openHome(tester, games: games);
     await tester.tap(find.text('New game'));
     await settle(tester);
+    await tester.tap(find.text('Start'));
+    await settle(tester);
     await tester.tap(find.byTooltip('Home'));
     await settle(tester);
     expect(find.text('New game'), findsOneWidget);
@@ -119,6 +123,8 @@ void main() {
   ) async {
     await openHome(tester, games: _FullDisk());
     await tester.tap(find.text('New game'));
+    await settle(tester);
+    await tester.tap(find.text('Start'));
     await settle(tester);
     tester.widget<MapView>(find.byType(MapView)).game.togglePause();
     await tester.pump(const Duration(milliseconds: 200));
@@ -152,6 +158,8 @@ void main() {
     await settle(tester);
     expect(find.textContaining('no folder'), findsOneWidget);
     await tester.tap(find.text('New game'));
+    await settle(tester);
+    await tester.tap(find.text('Start'));
     await settle(tester);
     expect(find.byType(MapView), findsOneWidget);
   });

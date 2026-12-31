@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../map/army_details.dart' show realTime;
 import 'game_controller.dart';
 
 /// Story date, pause/play and speed, for the AppBar. Online (the server
@@ -31,7 +32,9 @@ class ClockBar extends StatelessWidget {
             onPressed: game.togglePause,
           ),
           Tooltip(
-            message: 'Speed (keys 1 to 4)',
+            message:
+                '${speedLabel(game.speed)}: ${speedMeaning(game.speed)}\n'
+                'Speed (keys 1 to 4)',
             child: DropdownButton<int>(
               value: game.speed.toInt(),
               items: [
@@ -43,7 +46,9 @@ class ClockBar extends StatelessWidget {
           ),
         ] else
           Tooltip(
-            message: "Online: the server keeps the match's time",
+            message:
+                '${speedLabel(game.speed)}: ${speedMeaning(game.speed)}\n'
+                "Online: the server keeps the match's time",
             child: Padding(
               padding: const EdgeInsets.only(left: 12),
               child: Text('Online · ${speedLabel(game.speed)}'),
@@ -58,6 +63,20 @@ class ClockBar extends StatelessWidget {
 /// "60×", or "1.5×".
 String speedLabel(double speed) =>
     '${speed == speed.roundToDouble() ? speed.toInt() : speed}×';
+
+/// What [speed] is in real time: "1 story day every hour", or "every 6
+/// minutes".
+String speedMeaning(double speed) {
+  final day = realTime(const Duration(days: 1), speed);
+  final seconds = day.inMicroseconds / Duration.microsecondsPerSecond;
+  final (amount, unit) = seconds >= 3600
+      ? (seconds / 3600, 'hour')
+      : seconds >= 60
+      ? (seconds / 60, 'minute')
+      : (seconds, 'second');
+  final text = amount.toStringAsFixed(1).replaceFirst('.0', '');
+  return '1 story day every ${text == '1' ? unit : '$text ${unit}s'}';
+}
 
 const _months = [
   'January',

@@ -187,7 +187,7 @@ _Json _settingsToJson(MatchSettings s) => {
   'victory': {
     'allCapitals': s.victory.allCapitals,
     'provincePercent': s.victory.provincePercent,
-    'targetScore': s.victory.targetScore,
+    'pointsPercent': s.victory.pointsPercent,
     'timeLimit': s.victory.timeLimit?.inMicroseconds,
   },
 };
@@ -207,7 +207,8 @@ MatchSettings _settingsFromJson(_Json json) {
     victory: VictoryRules(
       allCapitals: victory['allCapitals'] as bool,
       provincePercent: victory['provincePercent'] as int?,
-      targetScore: victory['targetScore'] as int?,
+      // Missing in saves from before points.
+      pointsPercent: victory['pointsPercent'] as int?,
       timeLimit: limit == null ? null : Duration(microseconds: limit),
     ),
   );

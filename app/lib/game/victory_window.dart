@@ -14,6 +14,8 @@ String heldToWin(GameState state, VictoryCondition condition) =>
       VictoryCondition.allCapitals => 'all capitals',
       VictoryCondition.provinceShare =>
         '${state.settings.victory.provincePercent} % of the provinces',
+      VictoryCondition.pointsShare =>
+        '${state.settings.victory.pointsPercent} % of the points',
     };
 
 /// The victory window's title, for [playerId].
@@ -32,12 +34,12 @@ String victoryReason(GameState state, Victory victory) {
   return switch (victory.condition) {
     VictoryCondition.enemiesDefeated =>
       '$name defeated every other nation: no city and no army left.',
-    final held => '$name held ${heldToWin(state, held)} for $_holdText.',
+    final held => '$name held ${heldToWin(state, held)} for $holdText.',
   };
 }
 
 /// [victoryHold] in words.
-final _holdText = victoryHold == const Duration(days: 1)
+final holdText = victoryHold == const Duration(days: 1)
     ? 'a story day'
     : formatDuration(victoryHold);
 

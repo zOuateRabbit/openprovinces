@@ -131,10 +131,19 @@ final List<WikiArticle> wikiArticles = [
       ),
       const WikiTitle('Winning'),
       WikiText(
-        'Hold every nation\'s capital for ${_time(victoryHold)} and you win. '
-        'Everyone is told when that time starts to run, and can still stop '
-        'it. A nation with no city and no army left is defeated; the last '
-        'one standing wins at once.',
+        'Hold every nation\'s capital, a share of the provinces, or a share '
+        'of the points, for ${_time(victoryHold)} and you win: a new game '
+        'asks which of them count. Everyone is told when that time starts to '
+        'run, and can still stop it. A nation with no city and no army left '
+        'is defeated; the last one standing wins at once.',
+      ),
+      WikiText(
+        'Points come from cities (${pointsPerCity.toInt()} each, a capital '
+        '${pointsPerCapital.toInt()} more), buildings '
+        '(${pointsPerBuildingLevel.toInt()} per level, none while damaged), '
+        'men (1 per $menPerPoint) and guns (1 per $gunsPerPoint). Your share '
+        'of all the points on the map is in the top bar: click it to see '
+        'every nation\'s.',
       ),
     ],
   ),

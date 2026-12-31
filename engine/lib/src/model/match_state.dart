@@ -33,7 +33,12 @@ class Player {
 }
 
 /// What can win a match (see victory.dart).
-enum VictoryCondition { enemiesDefeated, allCapitals, provinceShare }
+enum VictoryCondition {
+  enemiesDefeated,
+  allCapitals,
+  provinceShare,
+  pointsShare,
+}
 
 /// A player holding a [condition] that will win the match, [since] when.
 class VictoryClaim {

@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openprovinces/app_bar_buttons.dart';
 import 'package:openprovinces/main.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, rootBundle;
 import 'package:openprovinces/game/game_controller.dart';
 import 'package:openprovinces/game/local_games.dart';
 import 'package:openprovinces/game/side_panel.dart';
@@ -34,6 +34,9 @@ import 'package:openprovinces/map/map_view.dart';
 import 'package:openprovinces/map/unit_symbols.dart';
 
 void main() {
+  // An asset read in one test would wait for that test's clock in the next.
+  setUp(rootBundle.clear);
+
   /// Starts the app, then a new game from the home screen, and waits until
   /// its map is loaded and drawn.
   Future<void> startApp(WidgetTester tester) async {
@@ -47,13 +50,17 @@ void main() {
     );
     await tester.pump();
     // Widget tests run on a fake clock, where real file reading never
-    // finishes; runAsync lets the asset load for real.
-    await tester.runAsync(() async {
-      await tester.tap(find.text('New game'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump(); // the game screen starts to come in
-    await tester.pump(const Duration(seconds: 1)); // and is there
+    // finishes; runAsync lets the assets load for real.
+    for (final button in ['New game', 'Start']) {
+      await tester.tap(find.text(button));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 1)); // the next page is there
+    }
   }
 
   testWidgets('loads the test map and shows it', (tester) async {

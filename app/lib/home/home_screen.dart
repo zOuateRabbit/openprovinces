@@ -15,6 +15,7 @@ import '../online/match_server.dart';
 import '../online/open_match.dart';
 import '../settings_screen.dart';
 import 'game_card.dart';
+import 'new_game_screen.dart';
 import 'play_game.dart';
 
 /// Where this device keeps its games: files, or in a browser (which has
@@ -112,6 +113,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _local = games.games();
       _askMatches();
     });
+  }
+
+  /// Asks how the new game should be, then opens it.
+  Future<void> _newGame() async {
+    final setup = await showNewGame(context);
+    if (setup == null || !mounted) return;
+    await _open((games) => newTestGame(games, setup));
   }
 
   /// Asks which save file to load, then opens it.
@@ -328,9 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
               : () => _open((games) => openLocalGame(local.game, games)),
           onDelete: _opening ? null : () => _delete(local.game),
         ),
-        last: _NewGameCard(
-          onTap: games == null || _opening ? null : () => _open(newTestGame),
-        ),
+        last: _NewGameCard(onTap: games == null || _opening ? null : _newGame),
       ),
     ];
   }
@@ -418,7 +424,7 @@ class _NewGameCard extends StatelessWidget {
               Icon(Icons.add, size: 40),
               SizedBox(height: 8),
               Text('New game'),
-              Text('Westmark against a bot'),
+              Text('Against a bot'),
             ],
           ),
         ),

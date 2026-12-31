@@ -16,17 +16,59 @@ Future<OpenGame> openLocalGame(SavedGame game, LocalGames games) async => (
   backend: LocalBackend(canSave: games is SaveStore),
 );
 
-/// A new test game against the bot, on the test map (until maps and
-/// scenarios can be chosen), to keep in [games].
-Future<OpenGame> newTestGame(LocalGames games) async {
-  const asset = 'test_map';
+/// The map of a new game (until maps and scenarios can be chosen).
+const newGameMap = 'test_map';
+
+/// The nations of a new game, by player id: their name and capital.
+const newGameNations = {
+  'p1': (name: 'Westmark', capitalId: 'A'),
+  'p2': (name: 'Eastholm', capitalId: 'E'),
+};
+
+/// What the player chooses for a new game (see NewGameScreen).
+class NewGameSetup {
+  const NewGameSetup({
+    this.playerId = 'p1',
+    this.gauge,
+    this.victory = const VictoryRules(),
+  });
+
+  /// Their nation, of [newGameNations]; a bot plays the other one.
+  final String playerId;
+
+  /// The gauge of their railways, the bot having the other one; null: the
+  /// standard one for everyone.
+  final RailGauge? gauge;
+
+  final VictoryRules victory;
+
+  RailGauge gaugeOf(String id) => switch (gauge) {
+    null => RailGauge.standard,
+    final own when id == playerId => own,
+    final own => RailGauge.values.firstWhere((g) => g != own),
+  };
+}
+
+/// A new game against the bot, as [setup] says, to keep in [games].
+Future<OpenGame> newTestGame(
+  LocalGames games, [
+  NewGameSetup setup = const NewGameSetup(),
+]) async {
+  const asset = newGameMap;
   final map = await loadMap(asset);
   final state = newGame(
     map: map,
-    players: const [
-      Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
-      Player(id: 'p2', name: 'Eastholm', capitalId: 'E', isBot: true),
+    players: [
+      for (final MapEntry(key: id, value: nation) in newGameNations.entries)
+        Player(
+          id: id,
+          name: nation.name,
+          capitalId: nation.capitalId,
+          isBot: id != setup.playerId,
+          gauge: setup.gaugeOf(id),
+        ),
     ],
+    settings: MatchSettings(victory: setup.victory),
     start: DateTime.utc(1914, 6, 1), // placeholder until eras
     extraOwners: {'B': 'p1', 'D': 'p2'},
     cityGarrison: 1000, // to try: every other city defends
@@ -37,7 +79,7 @@ Future<OpenGame> newTestGame(LocalGames games) async {
     game: (
       gameId: newGameId(DateTime.now()),
       state: state,
-      playerId: 'p1', // you play Westmark
+      playerId: setup.playerId,
       mapAsset: asset,
     ),
     backend: LocalBackend(canSave: games is SaveStore),

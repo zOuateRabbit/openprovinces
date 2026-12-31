@@ -8,6 +8,7 @@ import '../game/clock_bar.dart' show formatStoryTime;
 import '../game/local_games.dart';
 import '../game/open_game.dart';
 import '../home/home_screen.dart';
+import '../home/new_game_screen.dart';
 import '../home/play_game.dart';
 import '../map/player_colors.dart' show playerName;
 import '../online/account.dart';
@@ -85,6 +86,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     if (!mounted) return;
     setState(() => _opening = false);
     await _findLast();
+  }
+
+  /// Asks how the new game should be, then plays it.
+  Future<void> _newGame() async {
+    final setup = await showNewGame(context);
+    if (setup == null || !mounted) return;
+    await _play((games) => newTestGame(games, setup));
   }
 
   Future<void> _showGames() async {
@@ -222,9 +230,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         _MainButton(
           icon: Icons.add,
           title: 'New game',
-          note: 'Westmark against a bot, on this device',
+          note: 'Against a bot, on this device',
           filled: last == null,
-          onPressed: ready ? () => _play(newTestGame) : null,
+          onPressed: ready ? _newGame : null,
         ),
         const SizedBox(height: 12),
         _MainButton(

@@ -2,6 +2,7 @@ import '../model/events.dart';
 import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
+import 'points.dart';
 
 /// How long a condition has to be held before it wins the match.
 /// (placeholder)
@@ -38,6 +39,9 @@ bool meets(GameState state, String playerId, VictoryCondition condition) {
       final all = state.provinces.values;
       final held = all.where((p) => p.ownerId == playerId).length;
       return held * 100 >= percent * all.length;
+    case VictoryCondition.pointsShare:
+      final percent = rules.pointsPercent;
+      return percent != null && pointsShare(state, playerId) >= percent;
   }
 }
 

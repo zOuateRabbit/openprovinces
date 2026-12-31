@@ -60,6 +60,8 @@ void main() {
     expect(find.text('Continue'), findsNothing);
     await tester.tap(find.text('New game'));
     await settle(tester);
+    await tester.tap(find.text('Start'));
+    await settle(tester);
     tester.widget<MapView>(find.byType(MapView)).game.togglePause();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));

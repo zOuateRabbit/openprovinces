@@ -119,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.gameFiles)
-                  _Section('This game', [
+                  SettingsSection('This game', [
                     ListTile(
                       leading: const Icon(Icons.save_outlined),
                       title: const Text('Save'),
@@ -135,8 +135,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Navigator.of(context).pop(GameFileAction.load),
                     ),
                   ]),
-                _Section('Look', [
-                  _Choice<ThemeMode>(
+                SettingsSection('Look', [
+                  SettingsChoice<ThemeMode>(
                     title: 'Theme',
                     value: themeMode.value,
                     options: const {
@@ -153,7 +153,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (on) => movingWelcome.value = on,
                   ),
                 ]),
-                _Section('Map', [
+                SettingsSection('Map', [
                   ListTile(
                     title: const Text('Unit symbols'),
                     subtitle: Padding(
@@ -188,8 +188,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (on) => panelOpen.value = on,
                   ),
                 ]),
-                _Section('Game', [
-                  _Choice<int>(
+                SettingsSection('Game', [
+                  SettingsChoice<int>(
                     title: 'Speed at the start',
                     note: 'For games on this device. They open paused.',
                     value: startSpeed.value,
@@ -217,8 +217,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ]),
                 if (widget.account case final account?)
-                  _Section('Account', _account(account)),
-                _Section('About', [
+                  SettingsSection('Account', _account(account)),
+                SettingsSection('About', [
                   ListTile(
                     leading: const Icon(Icons.info_outline),
                     title: const Text('Licence and source code'),
@@ -272,8 +272,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 /// A title, then its settings in a card.
-class _Section extends StatelessWidget {
-  const _Section(this.title, this.children);
+class SettingsSection extends StatelessWidget {
+  const SettingsSection(this.title, this.children, {super.key});
 
   final String title;
   final List<Widget> children;
@@ -307,8 +307,9 @@ class _Section extends StatelessWidget {
 }
 
 /// A setting with a few [options]: a row of buttons under its title.
-class _Choice<T> extends StatelessWidget {
-  const _Choice({
+class SettingsChoice<T> extends StatelessWidget {
+  const SettingsChoice({
+    super.key,
     required this.title,
     required this.value,
     required this.options,
