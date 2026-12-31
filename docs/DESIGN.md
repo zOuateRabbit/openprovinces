@@ -238,7 +238,7 @@ and armies do.
 - **Shown** (built): each stretch of the road in its owner's colour, a bit
   softened, grey if neutral; hovering a road says who holds how many km.
 
-### Railways (track built and shown; riding to come)
+### Railways (built)
 
 - A **railway station** (a building: 10k money, 10k materials, 1 day) lays
   track by itself along all its city's roads, 5 km a day on each, as far
@@ -259,8 +259,16 @@ and armies do.
 - **Shown**: sleepers across the road where trains can run, red crosses
   where the track is damaged; hovering the road gives the km of each. The
   resource tooltips have a "Railways" line.
-- To come: armies **ride** by themselves where it pays off, at 3× the
-  marching speed after a few hours to board; bots don't build stations.
+- **Riding** is automatic: on working track its owner holds, an army takes
+  the train if it arrives sooner that way, at 75 km a day (3× infantry),
+  guns as fast as men, no limit on men. Boarding takes 6 hours anywhere
+  along the track, 2 in its owner's city with a working station, so short
+  trips are made on foot. (placeholders) Routes and arrival times count it.
+- It stays on board through cities and its own stops, and gets off in no
+  time: where the track ends, to turn back, on Stop, or to fight (then it
+  has to board again). A forced march adds nothing on a train and costs no
+  morale there. A broken army flees on foot.
+- Bots ride trains, but don't build stations yet.
 - After riding: **gauges**, a match setting. "Same for everyone" (the
   default) is the rule above. With "Each nation its own", every nation
   picks standard or wide track, and trains only run on their own gauge.

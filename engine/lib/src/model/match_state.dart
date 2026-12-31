@@ -424,6 +424,11 @@ class Army {
   /// enters a city (see trenches.dart).
   final double dugIn;
 
+  /// Whether it is on a train (see trains.dart): null, on foot; above 0, it
+  /// is boarding one, with that many story days left; 0, it is riding. Only
+  /// while it is [moving].
+  final double? train;
+
   // Not `const`: the map and the list are copied into unmodifiable ones, so
   // nobody can change an army's troops or path after it is created.
   Army({
@@ -448,6 +453,7 @@ class Army {
     this.bombard,
     this.gatherId,
     this.dugIn = 0,
+    this.train,
   }) : units = Map.unmodifiable(units),
        path = List.unmodifiable(path),
        waypoints = List.unmodifiable(waypoints);
@@ -492,6 +498,33 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn ?? this.dugIn,
+    train: moving == false ? null : train, // stopped: it gets off
+  );
+
+  /// This army boarding a train, or on it (see [Army.train]); null: on foot.
+  Army withTrain(double? train) => Army(
+    id: id,
+    name: name,
+    ownerId: ownerId,
+    units: units,
+    morale: morale,
+    provinceId: provinceId,
+    roadId: roadId,
+    progress: progress,
+    path: path,
+    moving: moving,
+    stopKm: stopKm,
+    waypoints: waypoints,
+    targetMen: targetMen,
+    forcedMarch: forcedMarch,
+    guns: guns,
+    gunWear: gunWear,
+    targetGuns: targetGuns,
+    fireMode: fireMode,
+    bombard: bombard,
+    gatherId: gatherId,
+    dugIn: dugIn,
+    train: train,
   );
 
   /// This army stopping at [km] on the last road of its route (null: at its
@@ -518,6 +551,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn,
+    train: train,
   );
 
   /// This army with a troop target of [men] (null: it doesn't refill).
@@ -543,6 +577,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn,
+    train: train,
   );
 
   /// This army with a gun target of [guns] (null: it neither takes nor
@@ -569,6 +604,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn,
+    train: train,
   );
 
   /// This army ordered to bombard [target] (null: no such order).
@@ -594,6 +630,7 @@ class Army {
     bombard: target,
     gatherId: gatherId,
     dugIn: dugIn,
+    train: train,
   );
 
   /// This army taking part in the Gather order [id] (null: in none).
@@ -619,6 +656,7 @@ class Army {
     bombard: bombard,
     gatherId: id,
     dugIn: dugIn,
+    train: train,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
@@ -644,7 +682,7 @@ class Army {
   );
 
   /// This army leaving its province on [roadId], with [path] still to take
-  /// after it.
+  /// after it (on its train still, if it was on one).
   Army startRoad(String roadId, List<String> path) => Army(
     id: id,
     name: name,
@@ -665,6 +703,7 @@ class Army {
     fireMode: fireMode,
     bombard: bombard,
     gatherId: gatherId,
+    train: train,
   );
 }
 

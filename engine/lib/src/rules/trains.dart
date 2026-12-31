@@ -1,0 +1,237 @@
+import 'dart:math' as math;
+
+import '../model/game_map.dart';
+import '../model/game_state.dart';
+import '../model/match_state.dart';
+import 'battle.dart';
+import 'movement.dart';
+import 'road_control.dart';
+
+/// How fast an army travels by train, guns or not, in km per story day.
+/// (placeholder: 3 times an infantry march)
+const trainKmPerDay = 75.0;
+
+/// How long an army takes to board a train along the track. (placeholder)
+const boardingTime = Duration(hours: 6);
+
+/// How long it takes in one of its owner's cities with a working railway
+/// station. (placeholder)
+const stationBoardingTime = Duration(hours: 2);
+
+/// Pieces of road shorter than this are rounding leftovers: not told apart
+/// from their neighbour (a train doesn't stop at them).
+const _tinyKm = 1e-5;
+
+/// One step of an army's way: on foot, boarding, or by train.
+class MarchStep {
+  final double days; // how long it takes
+  final double kmPerDay; // 0 while boarding
+
+  /// [Army.train] when it starts: null on foot, the days of boarding left,
+  /// or 0 on the train.
+  final double? train;
+
+  const MarchStep({
+    required this.days,
+    required this.kmPerDay,
+    required this.train,
+  });
+}
+
+/// A piece of road, all the same for the army going along it.
+class _Piece {
+  final double km;
+  final double footPace; // the share of its speed it marches at there
+  final bool rail; // whether it can go by train there
+  final double boardingDays; // to board where it starts
+
+  const _Piece(this.km, this.footPace, this.boardingDays, {required this.rail});
+
+  double daysOnFoot(double speed) => km / (speed * footPace);
+  double get daysByTrain => km / trainKmPerDay;
+}
+
+/// How [army] goes along the rest of its route, for each of its roads: the
+/// fastest way with the roads and the track as they are in [state], walking
+/// or by train (see railways.dart). Trains run on the working track its
+/// owner holds. It can board anywhere along it ([boardingTime], less in a
+/// city with a station), stays on through cities, and gets off in no time.
+/// A broken army flees on foot. Empty if it isn't moving.
+List<List<MarchStep>> marchSteps(Army army, GameState state, GameMap map) {
+  if (!army.moving) return const [];
+  final speed = armySpeed(army);
+  final roadIds = [army.roadId!, ...army.path];
+  final pieces = <List<_Piece>>[];
+  var at = army.provinceId;
+  for (final (i, id) in roadIds.indexed) {
+    final road = map.road(id);
+    if (!road.touches(at)) {
+      throw StateError('Army ${army.id}: road $id does not start at $at');
+    }
+    pieces.add(
+      _piecesOf(
+        state,
+        road,
+        army,
+        from: at,
+        progress: i == 0 ? army.progress : 0,
+        until: i == roadIds.length - 1 ? stopProgress(army, map) : 1,
+      ),
+    );
+    at = road.otherEnd(at);
+  }
+
+  // From the end back: the days left from the start of each piece, on foot
+  // and on a train.
+  final all = [for (final road in pieces) ...road];
+  final onFoot = List.filled(all.length + 1, 0.0);
+  final byTrain = List.filled(all.length + 1, 0.0);
+  for (var i = all.length - 1; i >= 0; i--) {
+    final p = all[i];
+    final walk = p.daysOnFoot(speed) + onFoot[i + 1];
+    final ride = p.rail ? p.daysByTrain + byTrain[i + 1] : double.infinity;
+    onFoot[i] = math.min(walk, p.boardingDays + ride);
+    byTrain[i] = math.min(ride, onFoot[i]);
+  }
+
+  // Then forward, taking the faster way at each piece.
+  var train = army.train;
+  var i = 0;
+  final steps = <List<MarchStep>>[];
+  for (final road in pieces) {
+    final onRoad = <MarchStep>[];
+    for (final p in road) {
+      final walk = p.daysOnFoot(speed) + onFoot[i + 1];
+      final ride = p.rail ? p.daysByTrain + byTrain[i + 1] : double.infinity;
+      final boarding = train ?? p.boardingDays;
+      i++;
+      // (On a train, 0 days of boarding: never slower than walking.)
+      if (p.rail && boarding + ride < walk) {
+        if (boarding > 0) {
+          onRoad.add(MarchStep(days: boarding, kmPerDay: 0, train: boarding));
+        }
+        onRoad.add(
+          MarchStep(days: p.daysByTrain, kmPerDay: trainKmPerDay, train: 0),
+        );
+        train = 0;
+      } else {
+        onRoad.add(
+          MarchStep(
+            days: p.daysOnFoot(speed),
+            kmPerDay: speed * p.footPace,
+            train: null,
+          ),
+        );
+        train = null;
+      }
+    }
+    steps.add(onRoad);
+  }
+  return steps;
+}
+
+/// How long [steps] take together, in story days.
+double daysOf(Iterable<MarchStep> steps) =>
+    steps.fold(0.0, (days, s) => days + s.days);
+
+/// Whether [army] arrives at the end of its route on a train.
+bool arrivesByTrain(Army army, GameState state, GameMap map) =>
+    marchSteps(army, state, map).expand((s) => s).lastOrNull?.train == 0;
+
+/// The fewest story days for [army] to go along [road] from [from]'s end,
+/// at [progress] (0–1), to the other end: arriving there on foot (or
+/// getting off), and still on a train (infinity: it can't). [train] is
+/// [Army.train] when it starts.
+({double onFoot, double byTrain}) daysAlong(
+  GameState state,
+  Road road,
+  Army army, {
+  required String from,
+  double progress = 0,
+  double? train,
+}) {
+  final speed = _speedOf(army);
+  var onFoot = 0.0;
+  var byTrain = train ?? double.infinity;
+  for (final p in _piecesOf(
+    state,
+    road,
+    army,
+    from: from,
+    progress: progress,
+    until: 1,
+  )) {
+    final off = math.min(onFoot, byTrain);
+    byTrain = p.rail
+        ? math.min(byTrain, onFoot + p.boardingDays) + p.daysByTrain
+        : double.infinity;
+    onFoot = off + p.daysOnFoot(speed);
+  }
+  return (onFoot: math.min(onFoot, byTrain), byTrain: byTrain);
+}
+
+/// [army]'s speed on foot; infantry's if it has no troops at all.
+double _speedOf(Army army) {
+  final speed = armySpeed(army);
+  return speed.isFinite ? speed : unitSpeedsKmPerDay['infantry']!;
+}
+
+/// [road] as [army] finds it from [from]'s end, between [progress] and
+/// [until] (0–1), cut where its holder or its track changes.
+List<_Piece> _piecesOf(
+  GameState state,
+  Road road,
+  Army army, {
+  required String from,
+  required double progress,
+  required double until,
+}) {
+  final start = kmFromA(road, from, progress);
+  final end = kmFromA(road, from, until);
+  final low = math.min(start, end);
+  final high = math.max(start, end);
+  if (high <= low) return const [];
+  final track = isBroken(army)
+      ? const <KmSpan>[]
+      : state.railways[road.id]?.working ?? const <KmSpan>[];
+
+  // Where something changes, in order, without the tiny pieces.
+  final changes = [
+    for (final s in stretchesOf(state, road)) s.toKm,
+    for (final t in track) ...[t.fromKm, t.toKm],
+  ]..sort();
+  final cuts = [low];
+  for (final km in changes) {
+    if (km > cuts.last + _tinyKm && km < high - _tinyKm) cuts.add(km);
+  }
+  cuts.add(high);
+
+  final inCity = progress <= 0;
+  final pieces = <_Piece>[];
+  for (var i = 0; i < cuts.length - 1; i++) {
+    final middle = (cuts[i] + cuts[i + 1]) / 2;
+    final own = roadOwnerAt(state, road, middle) == army.ownerId;
+    final first = start <= end ? i == 0 : i == cuts.length - 2;
+    pieces.add(
+      _Piece(
+        cuts[i + 1] - cuts[i],
+        marchPace(road, own: own),
+        _boardingDays(state, army, first && inCity ? from : null),
+        rail: own && track.any((t) => t.fromKm <= middle && middle <= t.toKm),
+      ),
+    );
+  }
+  return start <= end ? pieces : pieces.reversed.toList();
+}
+
+/// How long [army] takes to board in [cityId]'s city (null: along the
+/// track), in story days.
+double _boardingDays(GameState state, Army army, String? cityId) {
+  final city = cityId == null ? null : state.provinces[cityId];
+  final station =
+      city != null &&
+      city.ownerId == army.ownerId &&
+      city.works(Building.railwayStation);
+  return (station ? stationBoardingTime : boardingTime).inMicroseconds /
+      Duration.microsecondsPerDay;
+}

@@ -199,6 +199,15 @@ final List<WikiArticle> wikiArticles = [
         'take the road back; once it leaves, the line drifts back to the '
         'middle. A broken army holds nothing.',
       ),
+      const WikiTitle('By train'),
+      WikiText(
+        'Where your railway works, an army takes the train by itself if it '
+        'gets there sooner: ${_num(trainKmPerDay)} km a story day, guns or '
+        'not. Boarding takes ${_time(boardingTime)}, but only '
+        '${_time(stationBoardingTime)} in a city with a working railway '
+        'station, so short trips are made on foot. It gets off where the '
+        'track ends, and to fight. A broken army flees on foot.',
+      ),
       const WikiTitle('Orders'),
       const WikiList([
         'Move to (M), then click a city or any spot on a road. Or drag the '
@@ -230,7 +239,8 @@ final List<WikiArticle> wikiArticles = [
       const WikiTitle('Forced march'),
       WikiText(
         'Forced (F), an army goes ×${_num(forcedMarchSpeed)} faster but '
-        'loses ${_num(forcedMarchMoralePerDay)} morale a day. At '
+        'loses ${_num(forcedMarchMoralePerDay)} morale a day (neither on a '
+        'train). At '
         '${_num(forcedMarchMinMorale)} morale it is too tired, and slows '
         'down by itself.',
       ),

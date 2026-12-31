@@ -7,6 +7,15 @@ void main() {
   final map = loadTestMap();
   final home = allWestmark(map); // at full speed everywhere
 
+  /// An infantry army of [playerId]'s, in Westmark (A).
+  Army army(String playerId) => Army(
+    id: 'army1',
+    name: 'Test Army',
+    ownerId: playerId,
+    units: const {'infantry': 100},
+    provinceId: 'A',
+  );
+
   test('D to E: through Midvale when the direct road is held by others', () {
     // The direct road: 24.8 km at 80%, like 31 km. Through Midvale: 30 km.
     final state = home.copyWith(
@@ -15,25 +24,25 @@ void main() {
         'r8': [RoadStretch('p2', map.road('r8').length)],
       },
     );
-    expect(findPath(state, map, 'p1', 'D', 'E'), ['r5', 'r7']);
-    expect(findPath(state, map, 'p2', 'D', 'E'), ['r8']);
+    expect(findPath(state, map, army('p1'), 'D', 'E')?.path, ['r5', 'r7']);
+    expect(findPath(state, map, army('p2'), 'D', 'E')?.path, ['r8']);
   });
 
   test('A to E: through Midvale', () {
-    expect(findPath(home, map, 'p1', 'A', 'E'), ['r2', 'r7']);
+    expect(findPath(home, map, army('p1'), 'A', 'E')?.path, ['r2', 'r7']);
   });
 
   test('A to D: round through Midvale rather than the slow track', () {
     // r3 (the track) costs 141.4; r2 + r5 cost 100
-    expect(findPath(home, map, 'p1', 'A', 'D'), ['r2', 'r5']);
+    expect(findPath(home, map, army('p1'), 'A', 'D')?.path, ['r2', 'r5']);
   });
 
   test('works in both directions', () {
-    expect(findPath(home, map, 'p1', 'E', 'A'), ['r7', 'r2']);
+    expect(findPath(home, map, army('p1'), 'E', 'A')?.path, ['r7', 'r2']);
   });
 
   test('from a province to itself: empty path', () {
-    expect(findPath(home, map, 'p1', 'A', 'A'), isEmpty);
+    expect(findPath(home, map, army('p1'), 'A', 'A')?.path, isEmpty);
   });
 
   test('no road between them: null', () {
@@ -65,27 +74,21 @@ void main() {
       players: const [Player(id: 'p1', name: 'X', capitalId: 'X')],
       start: DateTime.utc(1914, 6, 1),
     );
-    expect(findPath(state, islands, 'p1', 'X', 'Z'), isNull);
+    expect(findPath(state, islands, army('p1'), 'X', 'Z')?.path, isNull);
   });
 
   test('an unknown province is an error', () {
     expect(
-      () => findPath(home, map, 'p1', 'A', 'Nowhere'),
+      () => findPath(home, map, army('p1'), 'A', 'Nowhere')?.path,
       throwsArgumentError,
     );
   });
 
   test('an army following the path found reaches its destination', () {
-    final path = findPath(home, map, 'p1', 'A', 'E')!;
-    final army = Army(
-      id: 'army1',
-      name: 'Test Army',
-      ownerId: 'p1',
-      units: {'infantry': 100},
-      provinceId: 'A',
-    ).startRoad(path.first, path.sublist(1));
+    final path = findPath(home, map, army('p1'), 'A', 'E')!.path;
+    final sent = army('p1').startRoad(path.first, path.sublist(1));
 
-    final arrived = advanceArmy(army, home, map, const Duration(days: 10)).army;
+    final arrived = advanceArmy(sent, home, map, const Duration(days: 10)).army;
     expect(arrived.provinceId, 'E');
     expect(arrived.moving, isFalse);
   });

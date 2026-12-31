@@ -51,6 +51,38 @@ void main() {
     ),
   );
 
+  testWidgets('by train: boarding, then riding', (tester) async {
+    // Westmark to Midvale, on track laid all the way.
+    final start = newGame(
+      map: map,
+      players: const [
+        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      ],
+      start: DateTime.utc(1914, 6, 1),
+      extraOwners: {'C': 'p1'},
+    );
+    final sent = orderMove(
+      start.copyWith(
+        railways: {
+          'r2': Railway(working: [KmSpan(0, map.road('r2').length)]),
+        },
+      ),
+      map,
+      'p1',
+      'army-1',
+      'C',
+    );
+    final boarding = advance(sent, map, const Duration(hours: 1));
+    await show(tester, boarding, boarding.armies.first);
+    expect(find.text('To Midvale, boarding a train'), findsOneWidget);
+    expect(find.byIcon(Icons.train), findsOneWidget);
+
+    final riding = advance(boarding, map, const Duration(hours: 6));
+    await show(tester, riding, riding.armies.first);
+    expect(find.text('To Midvale, by train'), findsOneWidget);
+  });
+
   test('formatCountdown: precise under a day', () {
     expect(formatCountdown(Duration.zero), '0:00');
     expect(formatCountdown(const Duration(milliseconds: 200)), '0:01');

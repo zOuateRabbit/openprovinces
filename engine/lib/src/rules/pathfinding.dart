@@ -1,69 +1,103 @@
 import '../model/game_map.dart';
 import '../model/game_state.dart';
-import 'road_control.dart';
+import '../model/match_state.dart';
+import 'trains.dart';
 
-/// The fastest roads from [from] to [to] for an army of [playerId]'s, or
-/// null if [to] can't be reached (Dijkstra's algorithm). A road's cost is
-/// its [roadCost]: its travel time at any speed, with its stretches as they
-/// are now. An empty list means [from] is [to].
-List<String>? findPath(
+/// Where a way can start: a city [army] can be in after [days], on a train
+/// ([byTrain]) or not.
+typedef WayStart = ({String provinceId, bool byTrain, double days});
+
+/// A way found: from which city, along which roads, in how many story days
+/// (those to get to that city included).
+typedef Way = ({String from, List<String> path, double days});
+
+/// The fastest roads from [from] to [to] for [army], and the story days it
+/// takes, on foot or by train where that is faster (see trains.dart), with
+/// the roads as they are now; null if [to] can't be reached. An empty path
+/// means [from] is [to].
+Way? findPath(
   GameState state,
   GameMap map,
-  String playerId,
+  Army army,
   String from,
+  String to, {
+  bool byTrain = false,
+}) => findWay(state, map, army, [
+  (provinceId: from, byTrain: byTrain, days: 0),
+], to);
+
+/// The fastest way for [army] to [to] from any of [starts] (on a tie, the
+/// first), or null if there is none. Dijkstra's algorithm, where being in a
+/// city on foot and being there on a train are two different places: the
+/// train may go on, without boarding again.
+Way? findWay(
+  GameState state,
+  GameMap map,
+  Army army,
+  List<WayStart> starts,
   String to,
 ) {
-  if (!map.hasProvince(from)) throw ArgumentError('No province $from');
-  if (!map.hasProvince(to)) throw ArgumentError('No province $to');
+  for (final id in [for (final s in starts) s.provinceId, to]) {
+    if (!map.hasProvince(id)) throw ArgumentError('No province $id');
+  }
+  final days = <_Place, double>{}; // best so far; absent = not reached
+  final cameBy = <_Place, ({_Place from, Road road})>{};
+  final done = <_Place>{}; // finalised places
+  for (final s in starts) {
+    final place = (s.provinceId, s.byTrain);
+    if (s.days < (days[place] ?? double.infinity)) days[place] = s.days;
+  }
 
-  final cost = <String, double>{from: 0}; // best so far; absent = not reached
-  final cameBy = <String, Road>{}; // the road each province was reached by
-  final done = <String>{}; // finalised provinces
-
+  _Place end;
   while (true) {
-    // The cheapest province reached but not finalised yet (a simple scan:
-    // fast enough for maps of a few hundred provinces).
-    String? current;
-    for (final MapEntry(key: province, value: c) in cost.entries) {
-      if (done.contains(province)) continue;
-      if (current == null || c < cost[current]!) current = province;
+    // The nearest place reached but not finalised yet (a simple scan: fast
+    // enough for maps of a few hundred provinces).
+    _Place? current;
+    for (final MapEntry(key: place, value: d) in days.entries) {
+      if (done.contains(place)) continue;
+      if (current == null || d < days[current]!) current = place;
     }
     if (current == null) return null; // nothing left to explore: unreachable
-    if (current == to) break; // the destination is finalised
+    if (current.$1 == to) {
+      end = current; // the destination is finalised
+      break;
+    }
     done.add(current);
 
-    // Would going through [current] be cheaper for its neighbours?
-    for (final road in map.roadsOf(current)) {
-      final next = road.otherEnd(current);
-      if (done.contains(next)) continue;
-      final viaCurrent =
-          cost[current]! + roadCost(state, road, playerId, 0, road.length);
-      if (viaCurrent < (cost[next] ?? double.infinity)) {
-        cost[next] = viaCurrent;
-        cameBy[next] = road;
+    // Would going through [current] be faster for its neighbours?
+    final (city, onTrain) = current;
+    for (final road in map.roadsOf(city)) {
+      final next = road.otherEnd(city);
+      final along = daysAlong(
+        state,
+        road,
+        army,
+        from: city,
+        train: onTrain ? 0 : null,
+      );
+      for (final (place, d) in [
+        ((next, false), along.onFoot),
+        ((next, true), along.byTrain),
+      ]) {
+        if (d.isInfinite || done.contains(place)) continue;
+        final viaCurrent = days[current]! + d;
+        if (viaCurrent < (days[place] ?? double.infinity)) {
+          days[place] = viaCurrent;
+          cameBy[place] = (from: current, road: road);
+        }
       }
     }
   }
 
-  // Walk back from [to] to [from] along cameBy, then reverse.
+  // Walk back from [to] to the start along cameBy, then reverse.
   final path = <String>[];
-  var province = to;
-  while (province != from) {
-    final road = cameBy[province]!;
-    path.add(road.id);
-    province = road.otherEnd(province);
+  var place = end;
+  for (var came = cameBy[place]; came != null; came = cameBy[place]) {
+    path.add(came.road.id);
+    place = came.from;
   }
-  return path.reversed.toList();
+  return (from: place.$1, path: path.reversed.toList(), days: days[end]!);
 }
 
-/// The cost for an army of [playerId]'s to follow [path] (road ids): the
-/// sum of its roads' [roadCost], the same measure findPath minimises.
-double pathCost(
-  GameState state,
-  GameMap map,
-  String playerId,
-  List<String> path,
-) => path.fold(0.0, (sum, id) {
-  final road = map.road(id);
-  return sum + roadCost(state, road, playerId, 0, road.length);
-});
+/// A city, and whether the army is there on a train.
+typedef _Place = (String provinceId, bool byTrain);

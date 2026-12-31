@@ -5,8 +5,7 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'guns.dart';
 import 'orders.dart';
-import 'pathfinding.dart';
-import 'road_control.dart';
+import 'trains.dart';
 
 /// Marching speed of each unit type on a normal road its owner holds, in km
 /// per story day.
@@ -69,73 +68,49 @@ double stopProgress(Army army, GameMap map) {
 double kmFromA(Road road, String fromProvinceId, double progress) =>
     (fromProvinceId == road.provinceA ? progress : 1 - progress) * road.length;
 
-/// What the rest of its road costs [army], up to its stop if it has one
-/// there (see [roadCost]).
-double _costOnRoad(Army army, GameState state, GameMap map) {
-  final road = map.road(army.roadId!);
-  final until = army.path.isEmpty ? stopProgress(army, map) : 1.0;
-  return roadCost(
-    state,
-    road,
-    army.ownerId,
-    kmFromA(road, army.provinceId, army.progress),
-    kmFromA(road, army.provinceId, until),
-  );
-}
-
 /// Story days until [army] leaves its road, or stops on it; infinity if it
 /// isn't moving.
-double daysOnRoad(Army army, GameState state, GameMap map) => army.moving
-    ? _costOnRoad(army, state, map) / armySpeed(army)
-    : double.infinity;
+double daysOnRoad(Army army, GameState state, GameMap map) =>
+    army.moving ? daysOf(marchSteps(army, state, map).first) : double.infinity;
 
 /// Story days until [army] reaches the end of its path (or its stop on the
-/// last road), with the roads held as they are now; 0 if not moving.
-double daysToArrive(Army army, GameState state, GameMap map) {
-  if (!army.moving) return 0;
-  var cost = _costOnRoad(army, state, map);
-  if (army.path.isNotEmpty) {
-    cost += pathCost(
-      state,
-      map,
-      army.ownerId,
-      army.path.sublist(0, army.path.length - 1),
-    );
-    // Its last road, up to its stop.
-    final last = map.road(army.path.last);
-    final from = last.otherEnd(destinationOf(army, map));
-    cost += roadCost(
-      state,
-      last,
-      army.ownerId,
-      kmFromA(last, from, 0),
-      kmFromA(last, from, stopProgress(army, map)),
-    );
-  }
-  return cost / armySpeed(army); // km at its full speed / (km/day) = days
-}
+/// last road), on foot or by train, with the roads as they are now; 0 if
+/// not moving.
+double daysToArrive(Army army, GameState state, GameMap map) =>
+    daysOf(marchSteps(army, state, map).expand((road) => road));
 
-/// [army] moved on along its road for a [cost] (see [roadCost]), at the
-/// furthest to its end.
-Army marchedOn(Army army, GameState state, GameMap map, double cost) {
-  final road = map.road(army.roadId!);
-  final towardB = army.provinceId == road.provinceA;
-  final km = kmReached(
-    state,
-    road,
-    army.ownerId,
-    kmFromA(road, army.provinceId, army.progress),
-    towardB: towardB,
-    cost: cost,
-  );
-  return army.copyWith(
-    progress: towardB ? km / road.length : 1 - km / road.length,
-  );
+/// [army] after [days] more story days along its road (boarding a train
+/// and riding it included), at the furthest to its end.
+Army marchedOn(Army army, GameState state, GameMap map, double days) =>
+    _marched(
+      army,
+      map.road(army.roadId!),
+      marchSteps(army, state, map).first,
+      days,
+    );
+
+/// [army] after [days] of [steps] along [road].
+Army _marched(Army army, Road road, List<MarchStep> steps, double days) {
+  var km = 0.0;
+  var train = army.train;
+  var left = days;
+  for (final step in steps) {
+    final spent = math.min(left, step.days);
+    km += step.kmPerDay * spent;
+    final boarding = step.train;
+    train = boarding == null ? null : math.max(0.0, boarding - spent);
+    left -= spent;
+    if (left <= 0) break;
+  }
+  return army
+      .copyWith(progress: math.min(1.0, army.progress + km / road.length))
+      .withTrain(train);
 }
 
 /// [army], at the end of its route, set off toward its next stop by the
 /// fastest way; stops it is already at, or can't reach, are skipped. With
-/// no stop left, [army] as it is.
+/// no stop left, [army] as it is. On a train, it can stay on it; if it
+/// goes nowhere, it gets off.
 Army onToNextStop(Army army, GameState state, GameMap map) {
   while (army.waypoints.isNotEmpty) {
     final [stop, ...rest] = army.waypoints;
@@ -143,7 +118,7 @@ Army onToNextStop(Army army, GameState state, GameMap map) {
     final leg = routeTo(army, state, map, stop);
     if (leg != null && leg.moving) return leg;
   }
-  return army;
+  return army.withTrain(null);
 }
 
 /// A stretch of [road] an army walked, in km from its provinceA end.
@@ -158,8 +133,9 @@ typedef Walked = ({Road road, double fromKm, double toKm});
 /// one it is on. The original army is left unchanged.
 ///
 /// It marches slower on the stretches of road its owner doesn't hold in
-/// [state] (see road_control.dart). What happens in those cities (capture,
-/// later battles), and to the road it walked, is up to advance().
+/// [state] (see road_control.dart), and goes by train where that is faster
+/// (see trains.dart). What happens in those cities (capture, later battles),
+/// and to the road it walked, is up to advance().
 ({Army army, List<String> entered, List<Walked> walked}) advanceArmy(
   Army army,
   GameState state,
@@ -177,22 +153,24 @@ typedef Walked = ({Road road, double fromKm, double toKm});
   ));
 
   if (!army.moving || elapsed <= Duration.zero) return result(army);
-  // What it can still march: the km it would do on its own roads (see
-  // roadCost). Microseconds, not seconds: a frame at 1× is under a story
-  // second, and inSeconds would round it down to 0.
-  var left =
-      armySpeed(army) * elapsed.inMicroseconds / Duration.microsecondsPerDay;
+  // The story days it can still march. Microseconds, not seconds: a frame
+  // at 1× is under a story second, and inSeconds would round it down to 0.
+  var left = elapsed.inMicroseconds / Duration.microsecondsPerDay;
 
-  while (army.moving && left > 0) {
+  // Road by road, as long as there is time left.
+  for (final steps in marchSteps(army, state, map)) {
+    if (left <= 0) break;
     final road = map.road(army.roadId!);
-    final cost = _costOnRoad(army, state, map);
+    final days = daysOf(steps);
 
     // Not enough time to reach its stop or the end: move partway.
-    if (left < cost) {
-      final moved = marchedOn(army, state, map, left);
+    if (left < days) {
+      final moved = _marched(army, road, steps, left);
       walk(road, army, moved.progress);
       return result(moved);
     }
+    // Still on the train at the end of this road?
+    final train = steps.isEmpty ? army.train : steps.last.train;
 
     // Its last road, with a stop on it: halt there.
     if (army.path.isEmpty && army.stopKm != null) {
@@ -200,34 +178,28 @@ typedef Walked = ({Road road, double fromKm, double toKm});
       walk(road, army, stop);
       final stopped = army
           .copyWith(progress: stop, moving: false)
-          .withStop(null);
+          .withStop(null)
+          .withTrain(train);
       return result(onToNextStop(stopped, state, map));
     }
 
     // Arrives: spend the time needed, enter the city at the other end.
     walk(road, army, 1);
-    left -= cost;
+    left -= days;
     final rest = army.path; // read it now: enterCity() empties the path
     army = army.enterCity(road.otherEnd(army.provinceId));
     entered.add(army.provinceId);
 
     // More roads to take? Start the next one and loop with the time left.
     if (rest.isNotEmpty) {
-      final next = map.road(rest.first);
-      if (!next.touches(army.provinceId)) {
-        throw StateError(
-          'Army ${army.id}: road ${next.id} does not start at '
-          '${army.provinceId}',
-        );
-      }
-      army = army.startRoad(next.id, rest.sublist(1));
+      army = army.startRoad(rest.first, rest.sublist(1)).withTrain(train);
     } else {
       // Arrived: its route is done. On to its next stop, if it has one:
       // that leg starts in the next slice, so what advance() does with the
       // cities entered here (a battle halting the army) keeps to this one.
       army = army.withStop(null);
       if (army.waypoints.isEmpty) break;
-      return result(onToNextStop(army, state, map));
+      return result(onToNextStop(army.withTrain(train), state, map));
     }
   }
   return result(army);

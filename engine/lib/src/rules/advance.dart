@@ -113,10 +113,18 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    may rebel.
   next = restArmies(driftMorale(next, map, elapsed), elapsed);
   // Armies on a forced march tire, and stop forcing at their route's end.
-  next = tireForcedMarches(next, elapsed, {
-    for (final a in before.armies)
-      if (a.moving) a.id,
-  });
+  next = tireForcedMarches(
+    next,
+    elapsed,
+    {
+      for (final a in before.armies)
+        if (a.moving) a.id,
+    },
+    byTrain: {
+      for (final a in [...before.armies, ...next.armies])
+        if (a.train != null) a.id,
+    },
+  );
   // Armies standing still on a road dig in; the others have no trenches.
   next = digIn(next, elapsed);
   final midnight = nextMidnight(before.gameTime);

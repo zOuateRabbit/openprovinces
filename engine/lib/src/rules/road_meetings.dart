@@ -7,6 +7,7 @@ import '../model/match_state.dart';
 import 'battle.dart';
 import 'movement.dart';
 import 'road_control.dart';
+import 'trains.dart';
 
 /// How far an army of [men] reaches along a road, in km: two enemy armies
 /// on the same road meet when they are no further apart than their reaches
@@ -87,6 +88,7 @@ double? _meetingIn(GameState state, Army a, Army b, GameMap map, double days) {
       _runsFrom(b, _kmFromA(a, road), road);
   return _reachedIn(
     state,
+    map,
     road,
     a,
     b,
@@ -144,6 +146,7 @@ double? _joiningIn(
   if (km == null) return null;
   return _reachedIn(
     state,
+    map,
     road,
     army,
     null, // the armies fighting there don't move
@@ -155,10 +158,12 @@ double? _joiningIn(
 
 /// In how many story days [army] and [other], which is at [otherKm] on the
 /// same [road] (null: a spot there), are [reach] km apart or less, if
-/// within [limit] days; null if not. Their speeds change where the road's
-/// stretches do, so it is looked for from one change to the next.
+/// within [limit] days; null if not. Their speeds change along the road
+/// (whose it is, boarding a train, riding it), so it is looked for from one
+/// change to the next.
 double? _reachedIn(
   GameState state,
+  GameMap map,
   Road road,
   Army army,
   Army? other,
@@ -166,45 +171,47 @@ double? _reachedIn(
   required double reach,
   required double limit,
 }) {
+  final a = _speeds(state, map, army, road);
+  final b = _speeds(state, map, other, road);
   var km = _kmFromA(army, road);
   var at = 0.0;
   while (true) {
-    final a = _steady(state, army, road, km);
-    final b = _steady(state, other, road, otherKm);
-    final days = [limit - at, a.days, b.days].reduce(min);
+    final nowA = a.firstWhere((s) => s.untilDays > at);
+    final nowB = b.firstWhere((s) => s.untilDays > at);
+    final until = [limit, nowA.untilDays, nowB.untilDays].reduce(min);
     final t = _withinIn(
       gap: otherKm - km,
-      closing: b.kmPerDay - a.kmPerDay,
+      closing: nowB.kmPerDay - nowA.kmPerDay,
       reach: reach,
-      limit: days,
+      limit: until - at,
     );
     if (t != null) return at + t;
-    at += days;
-    // (0 days: at the road's end, a rounding hair before the limit.)
-    if (at >= limit || days <= 0) return null;
-    km += a.kmPerDay * days;
-    otherKm += b.kmPerDay * days;
+    if (until >= limit) return null;
+    km += nowA.kmPerDay * (until - at);
+    otherKm += nowB.kmPerDay * (until - at);
+    at = until;
   }
 }
 
-/// [army]'s speed on [road] at [km] (from its provinceA end), in km per
-/// story day toward its provinceB end (negative toward provinceA), and how
-/// many days it keeps it: until the stretch it is on ends. Not moving, or
-/// no army: 0, forever.
-({double kmPerDay, double days}) _steady(
+/// [army]'s speeds along the rest of [road], in turn: in km per story day
+/// toward its provinceB end (negative toward provinceA), each until so many
+/// days from now. The last, 0 forever: arrived, not moving, or no army.
+List<({double kmPerDay, double untilDays})> _speeds(
   GameState state,
+  GameMap map,
   Army? army,
   Road road,
-  double km,
 ) {
-  if (army == null || !army.moving) return (kmPerDay: 0, days: double.infinity);
-  final towardB = army.provinceId == road.provinceA;
-  final ahead = paceAhead(state, road, army.ownerId, km, towardB: towardB);
-  final speed = armySpeed(army) * ahead.pace;
-  return (
-    kmPerDay: towardB ? speed : -speed,
-    days: (ahead.untilKm - km).abs() / speed,
-  );
+  final speeds = <({double kmPerDay, double untilDays})>[];
+  if (army != null && army.moving) {
+    final way = army.provinceId == road.provinceA ? 1 : -1;
+    var at = 0.0;
+    for (final step in marchSteps(army, state, map).first) {
+      at += step.days;
+      speeds.add((kmPerDay: step.kmPerDay * way, untilDays: at));
+    }
+  }
+  return [...speeds, (kmPerDay: 0, untilDays: double.infinity)];
 }
 
 /// In how many story days a [gap] (km, signed) that changes by [closing]
@@ -231,9 +238,8 @@ double _kmFromA(Army army, Road road) =>
 
 /// [x] moved on along its road for [inDays] story days (if it was
 /// marching), and stopped there.
-Army _stopped(GameState state, GameMap map, Army x, double inDays) => x.moving
-    ? marchedOn(x, state, map, inDays * armySpeed(x)).copyWith(moving: false)
-    : x;
+Army _stopped(GameState state, GameMap map, Army x, double inDays) =>
+    x.moving ? marchedOn(x, state, map, inDays).copyWith(moving: false) : x;
 
 /// [state] with the road between where an army was ([before]) and where it
 /// has stopped ([after]) its owner's (see [takeRoad]).

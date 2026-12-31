@@ -210,14 +210,13 @@ double _ownDefence(GameState state, GameMap map, String city, String playerId) {
 /// The army of [armies] that reaches [city] fastest, or null if none can.
 Army? _nearest(GameState state, GameMap map, List<Army> armies, String city) {
   Army? best;
-  var bestCost = double.infinity;
+  var bestDays = double.infinity;
   for (final a in armies) {
-    final path = findPath(state, map, a.ownerId, a.provinceId, city);
-    if (path == null) continue;
-    final cost = pathCost(state, map, a.ownerId, path);
-    if (cost < bestCost) {
+    final way = findPath(state, map, a, a.provinceId, city);
+    if (way == null) continue;
+    if (way.days < bestDays) {
       best = a;
-      bestCost = cost;
+      bestDays = way.days;
     }
   }
   return best;
@@ -414,22 +413,21 @@ String? _target(GameState state, GameMap map, Army army, Set<String> taken) {
       state.provinces[id]!.ownerId == army.ownerId ||
       strength >= botAttackRatio * defenceOf(state, map, id, army.ownerId);
   String? best;
-  var bestCost = double.infinity;
+  var bestDays = double.infinity;
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {
     if (p.ownerId == army.ownerId || taken.contains(id)) continue;
     if (!beatable(id)) continue;
-    final path = findPath(state, map, army.ownerId, army.provinceId, id);
-    if (path == null) continue;
+    final way = findPath(state, map, army, army.provinceId, id);
+    if (way == null) continue;
     // The cities passed through: every road's far end but the last.
     var at = army.provinceId;
     final passed = [
-      for (final roadId in path) at = map.road(roadId).otherEnd(at),
+      for (final roadId in way.path) at = map.road(roadId).otherEnd(at),
     ]..removeLast();
     if (!passed.every(beatable)) continue;
-    final cost = pathCost(state, map, army.ownerId, path);
-    if (cost < bestCost) {
+    if (way.days < bestDays) {
       best = id;
-      bestCost = cost;
+      bestDays = way.days;
     }
   }
   return best;

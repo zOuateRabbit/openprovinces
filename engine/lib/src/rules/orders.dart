@@ -6,7 +6,7 @@ import '../model/match_state.dart';
 import 'battle.dart';
 import 'movement.dart';
 import 'pathfinding.dart';
-import 'road_control.dart';
+import 'trains.dart';
 
 /// [state] with army [armyId] sent to province [destination] along the
 /// fastest route. Only the army's owner, [playerId], may order it. If no
@@ -217,43 +217,62 @@ GameState orderStop(GameState state, String playerId, String armyId) {
 /// [army] on its way to [destination], or null if there is no route.
 Army? _route(Army army, GameState state, GameMap map, String destination) {
   final roadId = army.roadId;
-  final owner = army.ownerId;
 
-  // In a city: the fastest path from here.
+  // In a city (passing through it on a train, or not): the fastest path
+  // from here.
   if (roadId == null) {
-    final path = findPath(state, map, owner, army.provinceId, destination);
+    final path = findPath(
+      state,
+      map,
+      army,
+      army.provinceId,
+      destination,
+      byTrain: army.train == 0,
+    )?.path;
     if (path == null) return null;
     if (path.isEmpty) return army; // already there
     return army.startRoad(path.first, path.sublist(1));
   }
 
-  // On a road: compare going ahead with turning back.
+  // On a road: the fastest of going ahead and turning back. Ahead, it stays
+  // on its train if it is on one; to turn back, it gets off.
   final road = map.road(roadId);
   final ahead = road.otherEnd(army.provinceId);
   final behind = army.provinceId;
-  final pathAhead = findPath(state, map, owner, ahead, destination);
-  final pathBack = findPath(state, map, owner, behind, destination);
-  if (pathAhead == null || pathBack == null) return null;
-
-  final km = kmFromA(road, behind, army.progress);
-  final costAhead =
-      roadCost(state, road, owner, km, kmFromA(road, behind, 1)) +
-      pathCost(state, map, owner, pathAhead);
-  final costBack =
-      roadCost(state, road, owner, km, kmFromA(road, behind, 0)) +
-      pathCost(state, map, owner, pathBack);
-
-  if (costAhead <= costBack) {
-    return army.copyWith(moving: true, path: pathAhead);
-  }
+  final toAhead = daysAlong(
+    state,
+    road,
+    army,
+    from: behind,
+    progress: army.progress,
+    train: army.train,
+  );
+  final toBehind = daysAlong(
+    state,
+    road,
+    army,
+    from: ahead,
+    progress: 1 - army.progress,
+  );
+  final way = findWay(state, map, army, [
+    for (final (city, days) in [(ahead, toAhead), (behind, toBehind)]) ...[
+      (provinceId: city, byTrain: false, days: days.onFoot),
+      if (days.byTrain.isFinite)
+        (provinceId: city, byTrain: true, days: days.byTrain),
+    ],
+  ], destination);
+  if (way == null) return null;
+  if (way.from == ahead) return army.copyWith(moving: true, path: way.path);
   // Turning back: the army now "comes from" the far end, and has already
   // walked the rest of the road from there.
-  return army.copyWith(
-    provinceId: ahead,
-    progress: 1 - army.progress,
-    moving: true,
-    path: pathBack,
-  );
+  return army
+      .copyWith(
+        provinceId: ahead,
+        progress: 1 - army.progress,
+        moving: true,
+        path: way.path,
+      )
+      .withTrain(null);
 }
 
 /// The army [armyId], checked to belong to [playerId].

@@ -42,93 +42,9 @@ String? roadOwnerAt(GameState state, Road road, double km) {
   return stretches.last.ownerId;
 }
 
-/// What marching [road] costs an army of [playerId]'s, from [fromKm] to
-/// [toKm] (either way; in km from its provinceA end): the km it would march
-/// on a normal road of its own in the same time. Divided by the army's
-/// speed: the days it takes.
-double roadCost(
-  GameState state,
-  Road road,
-  String playerId,
-  double fromKm,
-  double toKm,
-) {
-  final low = math.min(fromKm, toKm);
-  final high = math.max(fromKm, toKm);
-  var cost = 0.0;
-  var start = 0.0;
-  for (final s in stretchesOf(state, road)) {
-    final km = math.min(high, s.toKm) - math.max(low, start);
-    if (km > 0) cost += km / _pace(road, s.ownerId == playerId);
-    start = s.toKm;
-  }
-  return cost;
-}
-
-/// Where an army of [playerId]'s on [road] at [fromKm] gets to for a [cost]
-/// (see [roadCost]), marching toward its provinceB end or the other; at the
-/// furthest, that end. In km from its provinceA end.
-double kmReached(
-  GameState state,
-  Road road,
-  String playerId,
-  double fromKm, {
-  required bool towardB,
-  required double cost,
-}) {
-  final end = towardB ? road.length : 0.0;
-  var km = fromKm;
-  var left = cost;
-  while (km != end) {
-    final ahead = paceAhead(state, road, playerId, km, towardB: towardB);
-    final needed = (ahead.untilKm - km).abs() / ahead.pace;
-    if (left < needed) {
-      return towardB ? km + left * ahead.pace : km - left * ahead.pace;
-    }
-    left -= needed;
-    km = ahead.untilKm;
-  }
-  return end;
-}
-
-/// The stretch an army of [playerId]'s on [road] at [km] has just ahead of
-/// it, marching toward its provinceB end or the other: the share of its
-/// speed it marches at there (the road's quality included), and where that
-/// stretch ends.
-({double pace, double untilKm}) paceAhead(
-  GameState state,
-  Road road,
-  String playerId,
-  double km, {
-  required bool towardB,
-}) {
-  final stretches = stretchesOf(state, road);
-  final last = stretches.length - 1;
-  if (towardB) {
-    // The first one that ends further on.
-    var i = 0;
-    while (i < last && stretches[i].toKm <= km + _tinyKm) {
-      i++;
-    }
-    return (
-      pace: _pace(road, stretches[i].ownerId == playerId),
-      untilKm: i == last ? road.length : stretches[i].toKm,
-    );
-  }
-  // The last one that starts before it.
-  var i = last;
-  while (i > 0 && stretches[i - 1].toKm >= km - _tinyKm) {
-    i--;
-  }
-  return (
-    pace: _pace(road, stretches[i].ownerId == playerId),
-    untilKm: i == 0 ? 0 : stretches[i - 1].toKm,
-  );
-}
-
 /// The share of its speed an army marches at on [road], on its owner's own
 /// stretches or on others'.
-double _pace(Road road, bool own) =>
+double marchPace(Road road, {required bool own}) =>
     own ? road.quality : road.quality * foreignRoadSpeed;
 
 /// [state] with every road's stretches in it: the ones missing, as at a

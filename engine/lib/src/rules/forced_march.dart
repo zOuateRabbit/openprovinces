@@ -39,17 +39,19 @@ GameState setForcedMarch(
 }
 
 /// [state] after a slice of [elapsed] story time in which the armies whose
-/// ids are in [marched] were marching (at the slice's start). Each of them
-/// on a forced march:
-/// - loses [forcedMarchMoralePerDay]; at [forcedMarchMinMorale] it is
-///   exhausted ([ArmyExhausted]) and stops forcing;
+/// ids are in [marched] were marching (at the slice's start), those in
+/// [byTrain] on a train or boarding one. Each of them on a forced march:
+/// - loses [forcedMarchMoralePerDay] (nothing by train); at
+///   [forcedMarchMinMorale] it is exhausted ([ArmyExhausted]) and stops
+///   forcing;
 /// - stops forcing if it reached the end of its route (no road left, no
 ///   stop to come, not held up by a battle).
 GameState tireForcedMarches(
   GameState state,
   Duration elapsed,
-  Set<String> marched,
-) {
+  Set<String> marched, {
+  Set<String> byTrain = const {},
+}) {
   final cost =
       forcedMarchMoralePerDay *
       elapsed.inMicroseconds /
@@ -57,8 +59,9 @@ GameState tireForcedMarches(
   final events = <GameEvent>[];
   Army tired(Army a) {
     if (!a.forcedMarch || !marched.contains(a.id)) return a;
-    final morale = a.morale - cost;
-    if (morale <= forcedMarchMinMorale) {
+    final rides = byTrain.contains(a.id);
+    final morale = rides ? a.morale : a.morale - cost;
+    if (!rides && morale <= forcedMarchMinMorale) {
       events.add(
         ArmyExhausted(
           state.gameTime,

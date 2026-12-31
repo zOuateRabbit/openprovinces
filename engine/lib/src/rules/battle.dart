@@ -763,19 +763,14 @@ List<_Troop> _troopsIn(GameState state, Battle battle) {
 /// The way from [army]'s city to the nearest other province of its owner,
 /// by marching time, or null if it has none it can reach.
 List<String>? retreatPath(GameState state, GameMap map, Army army) {
-  List<String>? best;
-  var bestCost = double.infinity;
+  Way? best;
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {
     if (p.ownerId != army.ownerId || id == army.provinceId) continue;
-    final path = findPath(state, map, army.ownerId, army.provinceId, id);
-    if (path == null) continue;
-    final cost = pathCost(state, map, army.ownerId, path);
-    if (cost < bestCost) {
-      best = path;
-      bestCost = cost;
-    }
+    final way = findPath(state, map, army, army.provinceId, id);
+    if (way == null) continue;
+    if (best == null || way.days < best.days) best = way;
   }
-  return best;
+  return best?.path;
 }
 
 /// [a] and [b] added up, player by player.

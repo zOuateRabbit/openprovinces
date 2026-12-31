@@ -134,14 +134,26 @@ class ArmyDetails extends StatelessWidget {
               .round(),
     );
     return _Fact(
-      icon: const Icon(Icons.arrow_forward, size: _iconSize),
-      text: 'To ${destinationName(army, map)}${_stopsNote(army)}',
+      icon: Icon(
+        army.train == null ? Icons.arrow_forward : Icons.train,
+        size: _iconSize,
+      ),
+      text:
+          'To ${destinationName(army, map)}${_stopsNote(army)}'
+          '${_trainNote(army)}',
       more:
           'in ${formatCountdown(realTime(left, speed))} · '
           '${formatStoryTime(state.gameTime.add(left))}',
       tooltip: 'On its way: real time left, then the date it arrives',
     );
   }
+
+  /// ", boarding a train", ", by train", or "" on foot.
+  static String _trainNote(Army a) => switch (a.train) {
+    null => '',
+    > 0 => ', boarding a train',
+    _ => ', by train',
+  };
 
   /// " via 2 stops": the stops before its last one (the end of its current
   /// route among them); "" with none.

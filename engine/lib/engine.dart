@@ -36,5 +36,6 @@ export 'src/rules/range_fire.dart';
 export 'src/rules/recruitment.dart';
 export 'src/rules/road_control.dart';
 export 'src/rules/road_meetings.dart';
+export 'src/rules/trains.dart';
 export 'src/rules/trenches.dart';
 export 'src/rules/upkeep.dart';

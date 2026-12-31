@@ -3,6 +3,7 @@ import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'movement.dart';
 import 'orders.dart';
+import 'trains.dart';
 
 /// Where [army] is on the map, in km: its city, or a point along its road.
 Point positionOf(Army army, GameMap map) {
@@ -102,7 +103,10 @@ List<Army> legsOf(Army army, GameState state, GameMap map) {
   final legs = [army];
   if (!army.moving) return legs;
   for (final stop in army.waypoints) {
-    final end = atRouteEnd(legs.last, map).copyWith(waypoints: const []);
+    // Still on its train there, if it arrives on one.
+    final end = atRouteEnd(legs.last, map)
+        .copyWith(waypoints: const [])
+        .withTrain(arrivesByTrain(legs.last, state, map) ? 0 : null);
     final leg = routeTo(end, state, map, stop);
     if (leg == null) break;
     legs.add(leg);
