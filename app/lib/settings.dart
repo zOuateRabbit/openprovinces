@@ -1,3 +1,4 @@
+import 'package:engine/engine.dart' show defaultSpeed;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,12 +21,11 @@ final unitSymbols = ValueNotifier(UnitSymbolStyle.military);
 /// (6 km, half damage, at first).
 final bombardKm = ValueNotifier(6.0);
 
-/// The speeds a game on this device can start at.
-const startSpeeds = [1, 10, 60];
+/// The speeds a new game on this device can have (1: real time).
+const startSpeeds = [1, 24, 240, 1440];
 
-/// The speed games on this device start at, one of [startSpeeds]. (Online,
-/// the match has its own.)
-final startSpeed = ValueNotifier(1);
+/// The speed first proposed for a new game, one of [startSpeeds].
+final startSpeed = ValueNotifier(defaultSpeed);
 
 /// Whether the player's news shows as small cards on the map (it is in the
 /// Events tab anyway).
@@ -40,7 +40,7 @@ void resetSettings() {
   panelOpen.value = true;
   unitSymbols.value = UnitSymbolStyle.military;
   bombardKm.value = 6.0;
-  startSpeed.value = 1;
+  startSpeed.value = defaultSpeed;
   newsOnMap.value = true;
   movingWelcome.value = true;
 }
@@ -49,7 +49,8 @@ const _themeKey = 'themeMode';
 const _panelKey = 'panelOpen';
 const _symbolsKey = 'unitSymbols';
 const _bombardKey = 'bombardKm';
-const _speedKey = 'startSpeed';
+const _speedKey = 'startPace';
+const _oldSpeedKey = 'startSpeed'; // its 1 was 24 times real time
 const _newsKey = 'newsOnMap';
 const _movingKey = 'movingWelcome';
 
@@ -66,7 +67,10 @@ Future<void> loadSettings() async {
   unitSymbols.addListener(
     () => saved.setString(_symbolsKey, unitSymbols.value.name),
   );
-  startSpeed.value = startSpeedOf(await saved.getInt(_speedKey));
+  startSpeed.value = startSpeedOf(
+    await saved.getInt(_speedKey),
+    old: await saved.getInt(_oldSpeedKey),
+  );
   newsOnMap.value = await saved.getBool(_newsKey) ?? true;
   movingWelcome.value = await saved.getBool(_movingKey) ?? true;
   startSpeed.addListener(() => saved.setInt(_speedKey, startSpeed.value));
@@ -76,8 +80,12 @@ Future<void> loadSettings() async {
   );
 }
 
-/// The start speed saved as [speed]; 1 if none, or not on offer (any more).
-int startSpeedOf(int? speed) => startSpeeds.contains(speed) ? speed! : 1;
+/// The start speed saved as [speed], or else by an older version as [old],
+/// in 24ths; the default if none, or not on offer (any more).
+int startSpeedOf(int? speed, {int? old}) {
+  final saved = speed ?? (old == null ? null : 24 * old);
+  return startSpeeds.contains(saved) ? saved! : defaultSpeed;
+}
 
 /// The theme mode saved as [name] ("light", "dark", "system"); as the
 /// system if none or unknown.

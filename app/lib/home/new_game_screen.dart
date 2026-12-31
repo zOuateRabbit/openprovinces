@@ -1,10 +1,12 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/clock_bar.dart' show speedMeaning;
 import '../game/open_game.dart';
 import '../game/victory_window.dart' show holdText;
 import '../map/map_loader.dart';
 import '../map/player_colors.dart' show playerColorAt;
+import '../settings.dart' show startSpeed, startSpeeds;
 import '../settings_screen.dart' show SettingsChoice, SettingsSection;
 
 /// Asks how the new game should be; null if the player goes back.
@@ -20,8 +22,8 @@ const victoryShares = [60, 80, 100];
 /// starts with about 45.
 const pointsShares = [60, 70, 80];
 
-/// The choices for a new game on this device: your nation, the railways'
-/// gauges and how to win. Start closes it with them.
+/// The choices for a new game on this device: your nation, the pace, the
+/// railways' gauges and how to win. Start closes it with them.
 class NewGameScreen extends StatefulWidget {
   const NewGameScreen({super.key});
 
@@ -31,6 +33,7 @@ class NewGameScreen extends StatefulWidget {
 
 class _NewGameScreenState extends State<NewGameScreen> {
   String _playerId = newGameNations.keys.first;
+  int _speed = startSpeed.value;
   bool _ownGauges = false;
   RailGauge _gauge = RailGauge.standard;
   bool _allCapitals = true;
@@ -59,6 +62,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
   void _start() => Navigator.of(context).pop(
     NewGameSetup(
       playerId: _playerId,
+      speed: _speed,
       gauge: _ownGauges ? _gauge : null,
       victory: VictoryRules(
         allCapitals: _allCapitals,
@@ -90,6 +94,7 @@ class _NewGameScreenState extends State<NewGameScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SettingsSection('Your nation', [_nations(bot.value.name)]),
+                SettingsSection('Pace', [_paces()]),
                 SettingsSection('Railways', [
                   SettingsChoice<bool>(
                     title: 'Track gauge',
@@ -182,6 +187,28 @@ class _NewGameScreenState extends State<NewGameScreen> {
       ),
     );
   }
+
+  /// The speeds, each with what it means: "24×", "1 story day every hour".
+  Widget _paces() => RadioGroup<int>(
+    groupValue: _speed,
+    onChanged: (speed) => setState(() => _speed = speed!),
+    child: Column(
+      children: [
+        const ListTile(
+          subtitle: Text(
+            'Time runs while the game is open. You can pause and change the '
+            'speed at any time.',
+          ),
+        ),
+        for (final speed in startSpeeds)
+          RadioListTile<int>(
+            value: speed,
+            title: Text(speed == 1 ? '1×, real time' : '$speed×'),
+            subtitle: Text(speedMeaning(speed.toDouble())),
+          ),
+      ],
+    ),
+  );
 
   /// The nations, each with its colour on the map.
   Widget _nations(String botName) => RadioGroup<String>(

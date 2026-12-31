@@ -21,17 +21,19 @@ be balanced by playtesting.
   clock **is the story calendar**: the date the player reads ("14 June
   1914"). There is no other "game time". All rules are in story units:
   km per day, troops per day, one battle round per day.
-- **Speed** sets how much story time one real minute covers. **1× = 24 story
-  minutes per real minute, i.e. 1 story day per real hour**: a 3-week match
-  covers about 1.4 years of story. Online the match creator picks the speed,
-  up to 60× (1 story day per real minute, one battle round per server run);
-  locally the player picks 1×, 10× or 60× and can pause. A **developer
-  speed** (1000×: a story day in about 4 real seconds) exists for testing,
-  hidden later. Whether offline games against bots allow any speed is
-  decided when bots exist.
+- **Speed** is story time per real time: **1× = real time** (a story day in
+  a real day), 10× = 10 story days per real day. The default is **24×, a
+  story day per real hour**: a 3-week match covers about 1.4 years of
+  story. Online the match creator picks the speed, from 1× (for years-long
+  games) up to 1440× (1 story day per real minute, one battle round per
+  server run). Locally the player picks 1×, 24×, 240× or 1440× on the new
+  game screen, each shown with its pace ("1 story day every hour"), and can
+  change it or pause at any time. A **developer speed** (24000×: a story day
+  in 3.6 real seconds) exists for testing, hidden later. (Until 2026-12-31,
+  1× meant today's 24×: older saves are converted when read.)
 - **Online**, a server job runs every real minute and advances each running
-  match by the real time since its last run × `speed × 24` (story minutes
-  per real minute): a late or missed run catches up. **Locally**, a timer
+  match by the real time since its last run × its speed: a late or missed
+  run catches up. **Locally**, a timer
   in the app does the same.
 - Within one advance, the engine processes **events in time order**: an
   arrival at 03:12, a battle round at 06:00, another arrival at 14:45. So a
@@ -787,7 +789,7 @@ display next):
 Chosen by the match creator:
 
 - **Era**, later (see below)
-- **Speed** (online: 1× to 60×)
+- **Speed** (1× to 1440×; the default 24×, see §2)
 - **Night pause** schedule, or none
 - **Victory**: any combination of all capitals (the default), holding X % of
   provinces, holding X % of the points, or a maximum duration in **real

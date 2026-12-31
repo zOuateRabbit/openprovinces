@@ -343,7 +343,7 @@ void main() {
       // The 1st Army marches to Northwood, in under a story day.
       final first = game.state.armies.firstWhere((a) => a.id == 'army-1');
       game.dropArmies([first], province: game.map.province('B'));
-      game.speed = 1000; // a story day in about 3.6 s
+      game.speed = 24000; // a story day in about 3.6 s
       game.togglePause();
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -536,7 +536,7 @@ void main() {
     final game = tester.widget<MapView>(find.byType(MapView)).game;
     game.clickOn(province: game.map.province('B'));
     game.buildInSelected(Building.recruitmentOffice); // ready in 1 day
-    game.speed = 1000; // a story day in about 3.6 s
+    game.speed = 24000; // a story day in about 3.6 s
     game.togglePause(); // play: it starts paused
     final toast = find.text('Westmark built a recruitment office in Northwood');
     for (var i = 0; i < 50 && toast.evaluate().isEmpty; i++) {
@@ -811,7 +811,7 @@ void main() {
     expect(find.text('Forced march (F)'), findsOneWidget);
   });
 
-  testWidgets('starts paused; keys: Space plays, 2 sets 10×, Escape clears', (
+  testWidgets('starts paused; keys: Space plays, 3 sets 240×, Escape clears', (
     tester,
   ) async {
     await startApp(tester);
@@ -820,8 +820,8 @@ void main() {
     game.clickOn(province: game.map.province('A'));
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     expect(game.paused, isFalse);
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
-    expect(game.speed, 10);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    expect(game.speed, 240);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(game.selectedProvince, isNull);
   });

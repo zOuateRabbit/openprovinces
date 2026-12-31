@@ -31,7 +31,7 @@ void main() {
     WidgetTester tester,
     GameState state,
     Army army, {
-    double speed = 1,
+    double speed = 24,
   }) => tester.pumpWidget(
     MaterialApp(
       home: Material(
@@ -96,9 +96,9 @@ void main() {
     expect(formatCountdown(const Duration(seconds: -3)), '0:00');
   });
 
-  test('realTime: a story day is an hour at speed 1', () {
-    expect(realTime(const Duration(days: 1), 1), const Duration(hours: 1));
-    expect(realTime(const Duration(days: 1), 10), const Duration(minutes: 6));
+  test('realTime: a story day is an hour at speed 24', () {
+    expect(realTime(const Duration(days: 1), 24), const Duration(hours: 1));
+    expect(realTime(const Duration(days: 1), 240), const Duration(minutes: 6));
   });
 
   testWidgets('standing: men, guns, morale, where it is', (tester) async {

@@ -112,7 +112,7 @@ final List<WikiArticle> wikiArticles = [
       const WikiTitle('Your first moves'),
       const WikiList([
         'A game on this device opens paused. Look around, then press Space '
-            'to let time run. Keys 1 to 4 change the speed.',
+            'to let time run. Keys 1 to 5 change the speed.',
         'Click your army, press M, then click a city: it marches there. Or '
             'just drag the army to where it should go.',
         'Take the neutral city between you and the enemy early: it is '
@@ -156,19 +156,21 @@ final List<WikiArticle> wikiArticles = [
     blocks: const [
       WikiText(
         'The date at the top is the time that counts: marches, buildings '
-        'and recruits are all in story days. At 1×, a story day lasts one '
-        'real hour.',
+        'and recruits are all in story days. The speed says how much faster '
+        'than real time it goes: at 24×, 24 story days pass in a real day.',
       ),
       WikiTable(
         ['Speed', 'A story day lasts'],
         [
-          ['1×', '1 hour'],
-          ['10×', '6 minutes'],
-          ['60×', '1 minute'],
+          ['1×', '1 real day'],
+          ['24×', '1 hour'],
+          ['240×', '6 minutes'],
+          ['1440×', '1 minute'],
         ],
       ),
       WikiText(
-        'In a game on this device, you choose the speed and can pause. '
+        'In a game on this device, you choose the speed when you make it, '
+        'can change it at any time, and can pause. '
         'Online, the match has its own speed and goes on while you are away.',
       ),
       WikiText(

@@ -49,14 +49,18 @@ void main() {
     }
   }
 
-  testWidgets('at 1×, one real second adds 24 story seconds', (tester) async {
+  testWidgets('at 24× (the default), a real second adds 24 story ones', (
+    tester,
+  ) async {
     final game = await newController(tester);
     await frames(tester, 10, const Duration(milliseconds: 100));
     expect(game.state.gameTime, start.add(const Duration(seconds: 24)));
   });
 
-  testWidgets('at 60×, one real second adds 24 story minutes', (tester) async {
-    final game = (await newController(tester))..speed = 60;
+  testWidgets('at 1440×, one real second adds 24 story minutes', (
+    tester,
+  ) async {
+    final game = (await newController(tester))..speed = 1440;
     await frames(tester, 10, const Duration(milliseconds: 100));
     expect(game.state.gameTime, start.add(const Duration(minutes: 24)));
   });
@@ -496,7 +500,7 @@ void main() {
             Player(id: 'p2', name: 'Eastholm', capitalId: 'E', isBot: true),
           ],
           start: start,
-          settings: const MatchSettings(speed: 60),
+          settings: const MatchSettings(speed: 1440),
         ),
         vsync: const TestVSync(),
         paused: true, // ignored: the backend has the clock
@@ -517,7 +521,7 @@ void main() {
         ..togglePause()
         ..speed = 1;
       expect(game.paused, isFalse);
-      expect(game.speed, 60);
+      expect(game.speed, 1440);
       // 7 story hours, frame by frame (two bot times passed).
       await frames(tester, 175, const Duration(milliseconds: 100));
       expect(game.state.gameTime, start.add(const Duration(hours: 7)));
@@ -526,7 +530,7 @@ void main() {
         var s = first;
         for (var i = 0; i < 175; i++) {
           final from = s.gameTime;
-          s = advance(s, map, const Duration(milliseconds: 100) * (24 * 60));
+          s = advance(s, map, const Duration(milliseconds: 100) * 1440);
           if (bots && botsDue(from, s.gameTime)) s = runBots(s, map);
         }
         return s;

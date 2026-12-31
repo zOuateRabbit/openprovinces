@@ -62,6 +62,7 @@ void main() {
     await settle(tester);
     final setup = answers.single!;
     expect(setup.playerId, 'p1');
+    expect(setup.speed, 24);
     expect(setup.gauge, isNull);
     expect(setup.victory.allCapitals, isTrue);
     expect(setup.victory.provincePercent, isNull);
@@ -71,6 +72,8 @@ void main() {
   testWidgets('everything chosen, on a phone', (tester) async {
     final answers = await open(tester, size: const Size(360, 640));
     await tap(tester, 'Eastholm');
+    expect(find.text('1 story day every hour'), findsOneWidget); // 24×
+    await tap(tester, '1×, real time');
     await tap(tester, 'Each nation its own');
     expect(find.text('Westmark has the other one.'), findsOneWidget);
     await tap(tester, 'Wide');
@@ -88,6 +91,7 @@ void main() {
     await settle(tester);
     final setup = answers.single!;
     expect(setup.playerId, 'p2');
+    expect(setup.speed, 1);
     expect(setup.gauge, RailGauge.wide);
     expect(setup.victory.allCapitals, isFalse);
     expect(setup.victory.provincePercent, 60);
@@ -107,6 +111,7 @@ void main() {
         MemoryGames(),
         const NewGameSetup(
           playerId: 'p2',
+          speed: 240,
           gauge: RailGauge.wide,
           victory: VictoryRules(allCapitals: false, provincePercent: 60),
         ),
@@ -114,6 +119,7 @@ void main() {
     );
     final (:gameId, :state, :playerId, :mapAsset) = open!.game;
     expect(playerId, 'p2');
+    expect(state.settings.speed, 240);
     final [westmark, eastholm] = state.players;
     expect((westmark.isBot, eastholm.isBot), (true, false));
     expect(westmark.gauge, RailGauge.standard); // the bot: the other one

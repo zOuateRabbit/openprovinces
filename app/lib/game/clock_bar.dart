@@ -34,7 +34,7 @@ class ClockBar extends StatelessWidget {
           Tooltip(
             message:
                 '${speedLabel(game.speed)}: ${speedMeaning(game.speed)}\n'
-                'Speed (keys 1 to 4)',
+                'Speed (keys 1 to ${GameController.speeds.length})',
             child: DropdownButton<int>(
               value: game.speed.toInt(),
               items: [
@@ -64,12 +64,14 @@ class ClockBar extends StatelessWidget {
 String speedLabel(double speed) =>
     '${speed == speed.roundToDouble() ? speed.toInt() : speed}×';
 
-/// What [speed] is in real time: "1 story day every hour", or "every 6
-/// minutes".
+/// What [speed] is in real time: "1 story day every hour", "every 6
+/// minutes", or "every real day".
 String speedMeaning(double speed) {
   final day = realTime(const Duration(days: 1), speed);
   final seconds = day.inMicroseconds / Duration.microsecondsPerSecond;
-  final (amount, unit) = seconds >= 3600
+  final (amount, unit) = seconds >= 24 * 3600
+      ? (seconds / (24 * 3600), 'real day')
+      : seconds >= 3600
       ? (seconds / 3600, 'hour')
       : seconds >= 60
       ? (seconds / 60, 'minute')

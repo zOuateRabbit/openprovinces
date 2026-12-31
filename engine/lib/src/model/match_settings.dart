@@ -22,14 +22,19 @@ class VictoryRules {
   });
 }
 
+/// The speed of a match unless another is chosen: a story day per real
+/// hour. (placeholder)
+const defaultSpeed = 24;
+
 /// Everything the match creator chooses.
 class MatchSettings {
-  final double speed; // 1 = 1 story day per real hour
+  /// Story time per real time: 1 = real time (a story day in a real day).
+  final double speed;
   final NightPause? nightPause;
   final VictoryRules victory;
 
   const MatchSettings({
-    this.speed = 1,
+    this.speed = defaultSpeed * 1.0,
     this.nightPause,
     this.victory = const VictoryRules(),
   });

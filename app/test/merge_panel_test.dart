@@ -113,7 +113,7 @@ void main() {
     expect(find.textContaining('To Northwood, to merge'), findsNWidgets(2));
     expect(find.textContaining('In Northwood, to merge'), findsOneWidget);
 
-    game.speed = 1000; // a story day in about 3.6 s
+    game.speed = 24000; // a story day in about 3.6 s
     game.togglePause();
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 100));

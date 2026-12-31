@@ -179,7 +179,7 @@ Map<Resource, double> _resourcesFromJson(_Json json) => {
 // --- Settings and players ------------------------------------------------
 
 _Json _settingsToJson(MatchSettings s) => {
-  'speed': s.speed,
+  'pace': s.speed,
   'nightPause': switch (s.nightPause) {
     null => null,
     final n => {'start': n.start.inMicroseconds, 'end': n.end.inMicroseconds},
@@ -197,7 +197,10 @@ MatchSettings _settingsFromJson(_Json json) {
   final victory = json['victory'] as _Json;
   final limit = victory['timeLimit'] as int?;
   return MatchSettings(
-    speed: _double(json['speed']),
+    // Older saves have a 'speed' instead, whose 1 was 24 times real time.
+    speed: json.containsKey('pace')
+        ? _double(json['pace'])
+        : 24 * _double(json['speed']),
     nightPause: night == null
         ? null
         : NightPause(

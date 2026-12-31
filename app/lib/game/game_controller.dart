@@ -790,13 +790,17 @@ class GameController extends ChangeNotifier {
     ];
   }
 
-  /// Speeds on offer. 1× = 1 story day per real hour; 1000× is for
-  /// developers (a story day in about 4 s), hidden later.
-  static const speeds = [1, 10, 60, 1000];
+  /// Speeds on offer. 1× is real time, 24× a story day per real hour;
+  /// 24000× is for developers (a story day in 3.6 s), hidden later.
+  static const speeds = [1, 24, 240, 1440, 24000];
 
-  /// The speed the player picked (one of [speeds]); when the backend has
-  /// the clock (online), the match's own speed instead.
-  int _speed = 1;
+  /// The speed the player picked (one of [speeds]), at first the one
+  /// chosen for the game; when the backend has the clock (online), the
+  /// match's own speed instead.
+  late int _speed = speeds.firstWhere(
+    (s) => s == _state.settings.speed,
+    orElse: () => defaultSpeed,
+  );
   double get speed =>
       backend.controlsTime ? _speed.toDouble() : _state.settings.speed;
   set speed(num value) {
@@ -839,9 +843,8 @@ class GameController extends ChangeNotifier {
     _lastTick = now;
     if (paused) return;
     if (real > maxFrame) real = maxFrame;
-    // 1× = 24 story minutes per real minute.
     final from = _state.gameTime;
-    _state = advance(_state, map, real * (24 * speed));
+    _state = advance(_state, map, real * speed);
     // Every few story hours, the bots look at the game and give orders
     // (online, the server runs them).
     if (backend.runsBots && botsDue(from, _state.gameTime)) {

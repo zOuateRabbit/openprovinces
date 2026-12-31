@@ -24,8 +24,8 @@ typedef PendingOrder = ({
 typedef OrderOutcome = ({int id, DateTime? storyTime, String? reason});
 
 /// [match] after a tick at real time [now], and what became of [orders]:
-/// advanced by the real time since its last tick × its speed (1× = 24
-/// story minutes per real minute), the bots playing on the way. Each order
+/// advanced by the real time since its last tick × its speed (1× is real
+/// time), the bots playing on the way. Each order
 /// is given at its story moment (its arrival, turned into story time
 /// likewise), oldest first: time stops there, it is applied, then time goes
 /// on. One the rules refuse, or whose JSON is bad, is rejected; the others
@@ -44,7 +44,7 @@ typedef OrderOutcome = ({int id, DateTime? storyTime, String? reason});
     return (match: match, outcomes: const []);
   }
   final start = match.state.gameTime;
-  final factor = 24 * match.state.settings.speed;
+  final factor = match.state.settings.speed;
   // A real time, turned into story time: from the last tick, up to now.
   DateTime storyAt(DateTime real) {
     if (last == null || !real.isAfter(last)) return start;

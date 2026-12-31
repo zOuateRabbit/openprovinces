@@ -63,6 +63,15 @@ void main() {
     expect(loaded.settings.nightPause!.start, const Duration(hours: 22));
   });
 
+  test("an older save's speed, in 24ths, keeps its pace", () {
+    final json = gameStateToJson(played(1));
+    final settings = {...json['settings'] as Map<String, dynamic>};
+    expect(settings.remove('pace'), 2);
+    settings['speed'] = 60;
+    final loaded = gameStateFromJson({...json, 'settings': settings});
+    expect(loaded.settings.speed, 1440);
+  });
+
   test('a loaded match goes on exactly as the saved one would', () {
     final state = played(2 * 24);
     var saved = state;

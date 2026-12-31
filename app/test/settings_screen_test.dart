@@ -36,18 +36,18 @@ void main() {
     await tap(tester, find.text('App icons'));
     await tap(tester, find.text('News on the map'));
     await tap(tester, find.text('Side panel'));
-    await tap(tester, find.text('10×'));
+    await tap(tester, find.text('240×'));
     expect(themeMode.value, ThemeMode.dark);
     expect(movingWelcome.value, isFalse);
     expect(unitSymbols.value, UnitSymbolStyle.icons);
     expect(newsOnMap.value, isFalse);
     expect(panelOpen.value, isFalse);
-    expect(startSpeed.value, 10);
+    expect(startSpeed.value, 240);
     expect(find.text('Account'), findsNothing); // no online game
 
     await tap(tester, find.text('Reset the settings'));
     await tap(tester, find.text('Cancel'));
-    expect(startSpeed.value, 10);
+    expect(startSpeed.value, 240);
     await tap(tester, find.text('Reset the settings'));
     await tap(tester, find.text('Reset'));
     expect(themeMode.value, ThemeMode.system);
@@ -55,7 +55,7 @@ void main() {
     expect(unitSymbols.value, UnitSymbolStyle.military);
     expect(newsOnMap.value, isTrue);
     expect(panelOpen.value, isTrue);
-    expect(startSpeed.value, 1);
+    expect(startSpeed.value, 24);
   });
 
   testWidgets('the account: who is signed in, and out', (tester) async {
@@ -82,8 +82,7 @@ void main() {
   });
 
   testWidgets('from a running game: it waits, keys do nothing, then it goes '
-      'on; the start speed and the news settings count', (tester) async {
-    startSpeed.value = 60;
+      'on; the news setting counts', (tester) async {
     final games = MemoryGames();
     final open = await tester.runAsync(() => newTestGame(games));
     await tester.pumpWidget(
@@ -92,7 +91,6 @@ void main() {
       ),
     );
     final game = tester.widget<MapView>(find.byType(MapView)).game;
-    expect(game.speed, 60);
     expect(find.byType(EventToasts), findsOneWidget);
     game.togglePause();
     await tester.pump(const Duration(milliseconds: 100));
@@ -111,8 +109,11 @@ void main() {
   });
 
   test('a saved start speed: only one on offer', () {
-    expect(startSpeedOf(60), 60);
-    expect(startSpeedOf(1000), 1);
-    expect(startSpeedOf(null), 1);
+    expect(startSpeedOf(1440), 1440);
+    expect(startSpeedOf(1000), 24);
+    expect(startSpeedOf(null), 24);
+    // Saved by an older version, whose 1 was 24 times real time.
+    expect(startSpeedOf(null, old: 10), 240);
+    expect(startSpeedOf(1, old: 10), 1);
   });
 }

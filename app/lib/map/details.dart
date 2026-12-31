@@ -14,7 +14,7 @@ class DetailLines extends StatelessWidget {
     required this.map,
     required this.state,
     required this.item,
-    this.speed = 1,
+    this.speed = defaultSpeed * 1.0,
   });
 
   final GameMap map;

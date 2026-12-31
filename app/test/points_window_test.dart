@@ -59,8 +59,12 @@ void main() {
   testWidgets('when points win, it says how many', (tester) async {
     await open(
       tester,
-      setup: const NewGameSetup(victory: VictoryRules(pointsPercent: 70)),
+      setup: const NewGameSetup(
+        speed: 240,
+        victory: VictoryRules(pointsPercent: 70),
+      ),
     );
+    expect(find.text('240×'), findsOneWidget); // the game opens at its pace
     expect(
       find.text('Holding 70 % of the points for a story day wins the match.'),
       findsOneWidget,

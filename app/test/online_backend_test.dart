@@ -24,7 +24,7 @@ void main() {
       Player(id: 'p2', name: 'Eastholm', capitalId: 'E', isBot: true),
     ],
     start: start,
-    settings: const MatchSettings(speed: 60),
+    settings: const MatchSettings(speed: 1440),
   );
 
   String json(GameState s) => jsonEncode(gameStateToJson(s));

@@ -14,7 +14,7 @@ void main() {
   final noon = DateTime.utc(2026, 12, 29, 12);
 
   /// Westmark (p1, human) against Eastholm (p2, a bot), at [speed].
-  GameState game({double speed = 1}) => newGame(
+  GameState game({double speed = 24}) => newGame(
     map: map,
     players: const [
       Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
@@ -24,7 +24,7 @@ void main() {
     settings: MatchSettings(speed: speed),
   );
 
-  ServerMatch match({double speed = 1, DateTime? updatedAt}) =>
+  ServerMatch match({double speed = 24, DateTime? updatedAt}) =>
       (map: 'test_map', updatedAt: updatedAt, state: game(speed: speed));
 
   group('tickMatch', () {
@@ -34,7 +34,7 @@ void main() {
       expect(ticked.state.gameTime, game().gameTime);
     });
 
-    test('real time × speed: 1× is 24 story minutes a real minute', () {
+    test('real time × speed: at 24×, 24 story minutes a real minute', () {
       final minute = noon.add(const Duration(minutes: 1));
       final ticked = tickMatch(match(updatedAt: noon), map, minute);
       expect(ticked.updatedAt, minute);
@@ -44,11 +44,15 @@ void main() {
       );
     });
 
-    test('at 60×, a real minute is a story day, the bots playing', () {
+    test('at 1440×, a real minute is a story day, the bots playing', () {
       final minute = noon.add(const Duration(minutes: 1));
-      final ticked = tickMatch(match(speed: 60, updatedAt: noon), map, minute);
+      final ticked = tickMatch(
+        match(speed: 1440, updatedAt: noon),
+        map,
+        minute,
+      );
       final byEngine = advanceWithBots(
-        game(speed: 60),
+        game(speed: 1440),
         map,
         const Duration(days: 1),
       );
@@ -78,15 +82,15 @@ void main() {
     }) => (id: id, playerId: playerId, body: body, receivedAt: noon.add(after));
 
     test('an order is given at its story moment, time going on after', () {
-      // At 60×, half a real minute is half a story day.
+      // At 1440×, half a real minute is half a story day.
       final ticked = tickWithOrders(
-        match(speed: 60, updatedAt: noon),
+        match(speed: 1440, updatedAt: noon),
         map,
         minute,
         [pending(7, march.toJson())],
       );
       final half = const Duration(hours: 12);
-      var expected = advanceWithBots(game(speed: 60), map, half);
+      var expected = advanceWithBots(game(speed: 1440), map, half);
       expected = march.apply(expected, map, 'p1');
       expected = advanceWithBots(expected, map, half);
       expect(gameStateToJson(ticked.match.state), gameStateToJson(expected));
@@ -98,7 +102,7 @@ void main() {
 
     test('oldest first; refused or bad ones rejected, the others go on', () {
       final ticked = tickWithOrders(
-        match(speed: 60, updatedAt: noon),
+        match(speed: 1440, updatedAt: noon),
         map,
         minute,
         [
@@ -128,7 +132,7 @@ void main() {
     });
 
     test('a match won on the way: it stops there, later orders refused', () {
-      final start = game(speed: 60);
+      final start = game(speed: 1440);
       // Eastholm has nothing left: Westmark wins at the first step.
       final won = start.copyWith(
         armies: [

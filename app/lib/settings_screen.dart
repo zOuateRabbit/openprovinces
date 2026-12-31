@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'about.dart';
+import 'game/clock_bar.dart' show speedLabel, speedMeaning;
 import 'map/unit_symbols.dart';
 import 'online/account.dart';
 import 'online/account_screen.dart';
@@ -190,8 +191,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ]),
                 SettingsSection('Game', [
                   SettingsChoice<int>(
-                    title: 'Speed at the start',
-                    note: 'For games on this device. They open paused.',
+                    title: 'Pace of a new game',
+                    note:
+                        'First proposed when you make one. '
+                        '${speedLabel(startSpeed.value.toDouble())}: '
+                        '${speedMeaning(startSpeed.value.toDouble())}.',
                     value: startSpeed.value,
                     options: {for (final s in startSpeeds) s: '$s×'},
                     onPicked: (s) => startSpeed.value = s,

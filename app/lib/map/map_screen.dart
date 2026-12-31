@@ -18,7 +18,7 @@ import '../game/points_window.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
 import '../game/victory_window.dart';
-import '../settings.dart' show bombardKm, newsOnMap, panelOpen, startSpeed;
+import '../settings.dart' show bombardKm, newsOnMap, panelOpen;
 import '../settings_screen.dart';
 import 'map_view.dart';
 
@@ -67,8 +67,6 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       paused: true, // online, the server has the clock: never paused
       backend: open.backend,
     );
-    // Before anyone listens. (Online, it has no effect.)
-    game.speed = startSpeed.value;
     _notices?.cancel();
     _notices = game.notices.listen(_note); // e.g. an order refused online
     game.addListener(_askBombardDistance);
@@ -301,7 +299,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   }
 
   /// The game's keys, wherever the keyboard focus is: Space pauses or
-  /// plays, 1 to 4 pick a speed, S stops the selected army, M chooses
+  /// plays, 1 to 5 pick a speed, S stops the selected army, M chooses
   /// where it goes (Move to), F forces its march (or not), Escape ends that (or Add stop), else clears
   /// the selection, P hides or shows the panel, H opens the History,
   /// Ctrl+S saves, Ctrl+O loads (where there are files; a browser keeps
@@ -327,6 +325,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       LogicalKeyboardKey.digit2: 1,
       LogicalKeyboardKey.digit3: 2,
       LogicalKeyboardKey.digit4: 3,
+      LogicalKeyboardKey.digit5: 4,
     };
     if (key == LogicalKeyboardKey.space) {
       game.togglePause();

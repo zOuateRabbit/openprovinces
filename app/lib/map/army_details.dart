@@ -231,10 +231,10 @@ class _Fact extends StatelessWidget {
   );
 }
 
-/// The real time that [story] time takes at [speed]: at 1, a story day
+/// The real time that [story] time takes at [speed]: at 24, a story day
 /// lasts an hour.
 Duration realTime(Duration story, double speed) =>
-    Duration(microseconds: (story.inMicroseconds / (24 * speed)).round());
+    Duration(microseconds: (story.inMicroseconds / speed).round());
 
 /// Real time left: "0:09", "36:48", "1:12:05", and from a day on
 /// "2 d 4 h". Rounded up to the second, so it reaches 0:00 only at the end.

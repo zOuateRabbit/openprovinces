@@ -62,7 +62,7 @@ class OnlineBackend implements GameBackend {
     var real = now.difference(tick);
     if (real > maxCatchUp) real = maxCatchUp;
     final speed = snapshot.state.settings.speed;
-    return advance(snapshot.state, map, real * (24 * speed));
+    return advance(snapshot.state, map, real * speed);
   }
 
   /// The most real time [present] catches up.

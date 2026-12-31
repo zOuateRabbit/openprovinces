@@ -29,12 +29,16 @@ const newGameNations = {
 class NewGameSetup {
   const NewGameSetup({
     this.playerId = 'p1',
+    this.speed = defaultSpeed,
     this.gauge,
     this.victory = const VictoryRules(),
   });
 
   /// Their nation, of [newGameNations]; a bot plays the other one.
   final String playerId;
+
+  /// The speed the game opens at; it can be changed while playing.
+  final int speed;
 
   /// The gauge of their railways, the bot having the other one; null: the
   /// standard one for everyone.
@@ -68,7 +72,10 @@ Future<OpenGame> newTestGame(
           gauge: setup.gaugeOf(id),
         ),
     ],
-    settings: MatchSettings(victory: setup.victory),
+    settings: MatchSettings(
+      speed: setup.speed.toDouble(),
+      victory: setup.victory,
+    ),
     start: DateTime.utc(1914, 6, 1), // placeholder until eras
     extraOwners: {'B': 'p1', 'D': 'p2'},
     cityGarrison: 1000, // to try: every other city defends

@@ -84,13 +84,13 @@ void main() {
     // Handled by the game, a key would never reach the field.
     for (final key in [
       LogicalKeyboardKey.space,
-      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
       LogicalKeyboardKey.keyP,
     ]) {
       await tester.sendKeyEvent(key);
     }
     expect(game.paused, isTrue);
-    expect(game.speed, 1);
+    expect(game.speed, 24);
   });
 
   testWidgets('About: the licence and the source code', (tester) async {
