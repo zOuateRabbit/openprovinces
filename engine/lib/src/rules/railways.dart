@@ -58,6 +58,81 @@ GameState setRailwaysPaused(
   );
 }
 
+/// What a railway station is doing: [paused] by its owner; [stopped]
+/// (damaged, its upkeep unpaid, or an enemy army in its city); [waiting]
+/// for money or materials; [working]; or [done], nothing left to do.
+enum StationWork { paused, stopped, waiting, working, done }
+
+/// What [provinceId]'s railway station is doing, and along how many of its
+/// roads there is track to repair, and to lay; null if it has no station.
+({StationWork work, int repairing, int laying})? stationWork(
+  GameState state,
+  GameMap map,
+  String provinceId,
+) {
+  final province = state.provinces[provinceId]!;
+  final owner = province.ownerId;
+  if (owner == null) return null;
+  if (!province.buildings.contains(Building.railwayStation)) return null;
+  var repairing = 0;
+  var laying = 0;
+  for (final road in map.roadsOf(provinceId)) {
+    final left = _workLeft(state, road, provinceId, owner);
+    if (left.toRepair.isNotEmpty) {
+      repairing++;
+    } else if (left.toLay.isNotEmpty) {
+      laying++;
+    }
+  }
+  final short = railwayCostPerKm.keys.any(
+    (r) => state.stockOf(owner, r) < railwayReserve + 1,
+  );
+  final StationWork work;
+  if (province.railwaysPaused) {
+    work = StationWork.paused;
+  } else if (!_canWork(state, provinceId)) {
+    work = StationWork.stopped;
+  } else if (repairing + laying == 0) {
+    work = StationWork.done;
+  } else {
+    work = short ? StationWork.waiting : StationWork.working;
+  }
+  return (work: work, repairing: repairing, laying: laying);
+}
+
+/// What work along one road costs per story day, laying or repairing
+/// (twice the km, at half the price).
+Map<Resource, double> get railwayCostPerRoadDay => {
+  for (final MapEntry(key: r, value: price) in railwayCostPerKm.entries)
+    r: price * railwayKmPerDay,
+};
+
+/// What [playerId]'s railway stations at work cost per story day.
+Map<Resource, double> railwaysCostPerDay(
+  GameState state,
+  GameMap map,
+  String playerId,
+) {
+  var roads = 0;
+  for (final MapEntry(key: id, value: p) in state.provinces.entries) {
+    if (p.ownerId != playerId) continue;
+    final station = stationWork(state, map, id);
+    if (station == null || station.work != StationWork.working) continue;
+    roads += station.repairing + station.laying;
+  }
+  return {
+    for (final MapEntry(key: r, value: cost) in railwayCostPerRoadDay.entries)
+      r: cost * roads,
+  };
+}
+
+/// Whether [provinceId]'s station is in a state to work.
+bool _canWork(GameState state, String provinceId) {
+  final province = state.provinces[provinceId]!;
+  return province.works(Building.railwayStation) &&
+      !hasEnemiesIn(state, provinceId, province.ownerId!);
+}
+
 /// [state] after [elapsed] story time of work by the railway stations. Each
 /// one works along all its city's roads at once, away from the city, as far
 /// as its owner holds the road without a break (so up to the next city, or
@@ -72,13 +147,31 @@ GameState workOnRailways(GameState state, GameMap map, Duration elapsed) {
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {
     final owner = p.ownerId;
     if (owner == null || p.railwaysPaused) continue;
-    if (!p.works(Building.railwayStation)) continue;
-    if (hasEnemiesIn(state, id, owner)) continue;
+    if (!_canWork(state, id)) continue;
     for (final road in map.roadsOf(id)) {
       next = _workOnRoad(next, road, id, owner, days);
     }
   }
   return next;
+}
+
+/// What [owner]'s station in [cityId] can reach along [road] (null:
+/// nothing), and what is left to do there.
+({KmSpan? reach, List<KmSpan> toRepair, List<KmSpan> toLay}) _workLeft(
+  GameState state,
+  Road road,
+  String cityId,
+  String owner,
+) {
+  final fromA = road.provinceA == cityId;
+  final reach = _heldFrom(stretchesOf(state, road), owner, fromA: fromA);
+  if (reach == null) return (reach: null, toRepair: const [], toLay: const []);
+  final railway = state.railways[road.id] ?? Railway();
+  return (
+    reach: reach,
+    toRepair: _shared(railway.damaged, [reach]),
+    toLay: _without([reach], [...railway.working, ...railway.damaged]),
+  );
 }
 
 /// [state] after [days] of work along [road] by [owner]'s station in
@@ -91,7 +184,7 @@ GameState _workOnRoad(
   double days,
 ) {
   final fromA = road.provinceA == cityId;
-  final reach = _heldFrom(stretchesOf(state, road), owner, fromA: fromA);
+  final (:reach, :toRepair, :toLay) = _workLeft(state, road, cityId, owner);
   if (reach == null) return state;
   final before = state.railways[road.id] ?? Railway();
 
@@ -109,7 +202,6 @@ GameState _workOnRoad(
   // Repairs first.
   var stock = {...?state.stocks[owner]};
   const repairPerDay = railwayKmPerDay / railwayRepairShare;
-  final toRepair = _shared(before.damaged, [reach]);
   final repaired = _nearest(
     toRepair,
     math.min(days * repairPerDay, payable(stock, railwayRepairShare)),
@@ -122,7 +214,7 @@ GameState _workOnRoad(
   if (_km(toRepair) - _km(repaired) <= _tinyKm) {
     final daysLeft = days - _km(repaired) / repairPerDay;
     laid = _nearest(
-      _without([reach], [...before.working, ...before.damaged]),
+      toLay,
       math.min(daysLeft * railwayKmPerDay, payable(stock, 1)),
       fromStart: fromA,
     );

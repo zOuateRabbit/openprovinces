@@ -184,6 +184,53 @@ void main() {
     });
   });
 
+  group('what a station is doing', () {
+    test('working, waiting, paused, stopped, done', () {
+      StationWork workOf(GameState s) => stationWork(s, map, 'B')!.work;
+      final state = game();
+      final roads = map.roadsOf('B').length;
+      final now = stationWork(state, map, 'B')!;
+      expect(
+        (now.work, now.repairing, now.laying),
+        (StationWork.working, 0, roads),
+      );
+      expect(
+        railwaysCostPerDay(state, map, 'p1')[Resource.money],
+        3500 * roads,
+      );
+      final poor = game(stock: {Resource.money: 1e5, Resource.materials: 4000});
+      expect(workOf(poor), StationWork.waiting);
+      expect(railwaysCostPerDay(poor, map, 'p1')[Resource.money], 0);
+      expect(
+        workOf(setRailwaysPaused(state, 'p1', 'B', true)),
+        StationWork.paused,
+      );
+      expect(
+        workOf(
+          state.copyWith(
+            provinces: {
+              ...state.provinces,
+              'B': state.provinces['B']!.copyWith(unpaid: true),
+            },
+          ),
+        ),
+        StationWork.stopped,
+      );
+      expect(workOf(workOnRailways(state, map, day * 10)), StationWork.done);
+      expect(stationWork(state, map, 'A'), isNull);
+    });
+
+    test('a captured station is paused, a city without one is not', () {
+      ProvinceState taken(String id) => game().provinces[id]!.takenBy(
+        ownerId: 'p2',
+        previousOwnerId: 'p1',
+        morale: 50,
+      );
+      expect(taken('B').railwaysPaused, isTrue);
+      expect(taken('C').railwaysPaused, isFalse);
+    });
+  });
+
   group('damage and repair', () {
     final whole = Railway(working: const [KmSpan(0, 15)]);
 

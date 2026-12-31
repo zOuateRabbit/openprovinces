@@ -81,8 +81,8 @@ const _icons = {
 
 /// How much [playerId]'s stock of each resource changes per story day:
 /// what its provinces produce, minus what its armies eat, its buildings
-/// (unless unpaid: they take nothing then), its guns and the shells they
-/// fire now.
+/// (unless unpaid: they take nothing then), its guns, the shells they fire
+/// now, and the track its railway stations lay.
 Map<Resource, double> netPerDay(GameState state, GameMap map, String playerId) {
   final parts = perDayParts(state, map, playerId);
   return {
@@ -101,6 +101,7 @@ Map<Resource, List<({String label, double amount})>> perDayParts(
   final produced = nationalProductionPerDay(state, map, playerId);
   final unpaid = buildingsUnpaid(state, playerId);
   final buildings = buildingsUpkeepPerDay(state, playerId);
+  final railways = railwaysCostPerDay(state, map, playerId);
   final costs = <Resource, List<({String label, double amount})>>{
     Resource.food: [
       (label: 'Armies', amount: -foodUpkeepPerDay(state, playerId)),
@@ -118,6 +119,7 @@ Map<Resource, List<({String label, double amount})>> perDayParts(
         (label: 'Production', amount: produced[r] ?? 0),
         if (!unpaid) (label: 'Buildings', amount: -(buildings[r] ?? 0)),
         ...costs[r]!,
+        (label: 'Railways', amount: -(railways[r] ?? 0)),
       ].where((p) => p.label == 'Production' || p.amount != 0).toList(),
   };
 }
@@ -158,7 +160,11 @@ ShellsOutlook shellsOutlook(
           )
           .fold(0, (n, a) => n + a.guns);
   final used = shellsPerDayNow(state, playerId) + added;
-  final net = netPerDay(state, map, playerId)[Resource.materials]! - added;
+  // Railway work stops before the stock runs out: it doesn't take shells.
+  final net =
+      netPerDay(state, map, playerId)[Resource.materials]! +
+      railwaysCostPerDay(state, map, playerId)[Resource.materials]! -
+      added;
   if (used <= 0 || net >= 0) return enoughShells;
   final after = ((net + used) / used).clamp(0.0, 1.0);
   final stock = state.stockOf(playerId, Resource.materials);

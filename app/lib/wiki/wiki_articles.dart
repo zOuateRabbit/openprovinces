@@ -443,6 +443,19 @@ final List<WikiArticle> wikiArticles = [
         'With money, Speed up halves the time left and Finish now ends it.',
         'Double-click a building in the city panel to order it at once.',
       ]),
+      const WikiTitle('Railways'),
+      WikiText(
+        'A railway station lays track along all its city\'s roads, '
+        '${_num(railwayKmPerDay)} km a day on each, as far as you hold them. '
+        'The next city needs its own station to go on. You pay each km '
+        '(${_cost(railwayCostPerKm)}) as it is laid; the work always leaves '
+        '${_num(railwayReserve)} money and materials in your stock.',
+      ),
+      const WikiText(
+        'Track is damaged where its road changes hands. Stations repair it '
+        'by themselves, at half the price. A captured station is off: '
+        'repair it, then switch it on in the city panel.',
+      ),
       const WikiTitle('Upkeep and damage'),
       WikiText(
         'Buildings cost ${_percent(buildingUpkeepShare)} of their price a '

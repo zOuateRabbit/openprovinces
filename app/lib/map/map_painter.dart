@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
 import 'package:engine/engine.dart';
 import 'package:flutter/foundation.dart' show setEquals; // not in material_ui
@@ -128,6 +129,23 @@ class MapPainter extends CustomPainter {
             ..style = PaintingStyle.stroke,
         );
         from = to;
+      }
+      if (state.railways[road.id] case final railway?) {
+        for (final (spans, damaged) in [
+          (railway.working, false),
+          (railway.damaged, true),
+        ]) {
+          for (final span in spans) {
+            _paintTrack(
+              canvas,
+              line,
+              span.fromKm * pxPerKm,
+              span.toKm * pxPerKm,
+              s,
+              damaged: damaged,
+            );
+          }
+        }
       }
     }
 
@@ -815,6 +833,40 @@ class MapPainter extends CustomPainter {
     );
     canvas.drawRRect(box, Paint()..color = _paper);
     label.paint(canvas, topLeft);
+  }
+
+  /// A railway along a road's [line], from [from] to [to] pixels: its
+  /// sleepers, across the road (so its holder's colour still shows).
+  /// [damaged]: small red crosses, further apart.
+  void _paintTrack(
+    Canvas canvas,
+    PathMetric line,
+    double from,
+    double to,
+    double s, {
+    required bool damaged,
+  }) {
+    final paint = Paint()
+      ..color = damaged ? Colors.red.shade700 : _ink
+      ..strokeWidth = 1.5 * s
+      ..style = PaintingStyle.stroke;
+    final gap = (damaged ? 10 : 6) * s;
+    final half = (damaged ? 3 : 4) * s;
+    // At the same spots along the road whatever the span, so they don't
+    // slide as track is laid.
+    for (var i = (from / gap).ceil(); i * gap <= to; i++) {
+      final at = line.getTangentForOffset(i * gap);
+      if (at == null) break;
+      final along = at.vector * half;
+      final across = Offset(-at.vector.dy, at.vector.dx) * half;
+      if (damaged) {
+        final (a, b) = (along + across, along - across);
+        canvas.drawLine(at.position - a, at.position + a, paint);
+        canvas.drawLine(at.position - b, at.position + b, paint);
+      } else {
+        canvas.drawLine(at.position - across, at.position + across, paint);
+      }
+    }
   }
 
   @override

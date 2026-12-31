@@ -188,6 +188,7 @@ class DetailLines extends StatelessWidget {
         'Length: ${r.length.toStringAsFixed(0)} km',
         if (r.quality < 1) 'Slow track (×${r.quality})',
         _heldLine(r),
+        ?_railwayLine(r),
         'Infantry: ${_infantryDays(r).toStringAsFixed(1)} days if all theirs, '
             '${(_infantryDays(r) / foreignRoadSpeed).toStringAsFixed(1)} if not',
       ],
@@ -225,6 +226,18 @@ class DetailLines extends StatelessWidget {
       return only == null ? 'Neutral' : 'Held by ${name(only)}';
     }
     return 'Held by: ${[for (final MapEntry(:key, :value) in held.entries) '${name(key)} ${value.toStringAsFixed(1)} km'].join(', ')}';
+  }
+
+  /// The track along [r]: "Railway: 10.0 of 15.0 km, 2.5 km damaged"; null
+  /// if it has none.
+  String? _railwayLine(Road r) {
+    final railway = state.railways[r.id];
+    if (railway == null) return null;
+    String km(List<KmSpan> spans) =>
+        spans.fold(0.0, (sum, s) => sum + s.length).toStringAsFixed(1);
+    if (railwayWhole(state, r)) return 'Railway: all along';
+    return 'Railway: ${km(railway.working)} of ${r.length.toStringAsFixed(1)} '
+        'km${railway.damaged.isEmpty ? '' : ', ${km(railway.damaged)} km damaged'}';
   }
 
   /// 4.0 -> "4", 2.5 -> "2.5": no ".0" on whole numbers.

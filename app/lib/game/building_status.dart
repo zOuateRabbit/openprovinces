@@ -1,7 +1,7 @@
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../map/details.dart' show formatDuration;
+import '../map/details.dart' show formatDuration, formatMen;
 
 /// Where a building of a city stands, for its icon's colour.
 enum BuildingStatus {
@@ -59,6 +59,35 @@ const buildingIcons = {
   Building.factory: Icons.factory,
   Building.railwayStation: Icons.train,
 };
+
+/// What a railway station is doing, in words: "Laying track on 2 roads ·
+/// 7k money, 10k materials a day".
+String stationLine(({StationWork work, int repairing, int laying}) station) {
+  final (:work, :repairing, :laying) = station;
+  String roads(int n) => '$n road${n == 1 ? '' : 's'}';
+  switch (work) {
+    case StationWork.paused:
+      return 'Paused: no track laid or repaired';
+    case StationWork.stopped:
+      return 'Stopped: station damaged, unpaid or under attack';
+    case StationWork.waiting:
+      return 'Waiting: it leaves ${formatMen(railwayReserve.round())} money '
+          'and materials in your stock';
+    case StationWork.done:
+      return 'All track laid, as far as you hold the roads';
+    case StationWork.working:
+      final cost = [
+        for (final MapEntry(key: r, value: perDay)
+            in railwayCostPerRoadDay.entries)
+          '${formatMen((perDay * (repairing + laying)).round())} ${r.name}',
+      ].join(', ');
+      final what = [
+        if (repairing > 0) 'repairing track on ${roads(repairing)}',
+        if (laying > 0) 'laying track on ${roads(laying)}',
+      ].join(', ');
+      return '${what[0].toUpperCase()}${what.substring(1)} · $cost a day';
+  }
+}
 
 /// What each building improves, and its level 1 factor (a farm: ×1.5
 /// food). The recruitment office has none: it is an on/off switch.

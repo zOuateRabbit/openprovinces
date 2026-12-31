@@ -230,8 +230,9 @@ class ProvinceState {
 
   /// The city as a new owner gets it: every building damaged (all its
   /// levels), the construction in progress and the queue lost, recruitment
-  /// and railways not paused, no garrison or recruits, the gun being made
-  /// lost and no gun target, [guns] of its guns kept (see
+  /// not paused but its railway station, if it has one, paused (its new
+  /// owner chooses when to spend on track), no garrison or recruits, the
+  /// gun being made lost and no gun target, [guns] of its guns kept (see
   /// capturedGunShare); the rest is set by the caller.
   ProvinceState takenBy({
     required String? ownerId,
@@ -245,6 +246,7 @@ class ProvinceState {
     morale: morale,
     levels: levels,
     damaged: buildings,
+    railwaysPaused: levels.containsKey(Building.railwayStation),
     guns: guns,
   );
 }

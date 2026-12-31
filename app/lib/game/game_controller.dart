@@ -292,6 +292,14 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pauses the selected city's railway station, or puts it to work.
+  void setSelectedRailwaysPaused(bool paused) {
+    final province = selectedProvince;
+    if (province == null) return;
+    _give([PauseRailwaysOrder(province.id, paused)]);
+    notifyListeners();
+  }
+
   /// Sets the selected army's troop target to [men] (null: it no longer
   /// refills), if it is ours.
   void setSelectedTroopTarget(int? men) {

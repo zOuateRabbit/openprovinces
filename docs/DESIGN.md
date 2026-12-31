@@ -238,7 +238,7 @@ and armies do.
 - **Shown** (built): each stretch of the road in its owner's colour, a bit
   softened, grey if neutral; hovering a road says who holds how many km.
 
-### Railways (the track is in the engine; riding and display to come)
+### Railways (track built and shown; riding to come)
 
 - A **railway station** (a building: 10k money, 10k materials, 1 day) lays
   track by itself along all its city's roads, 5 km a day on each, as far
@@ -248,19 +248,26 @@ and armies do.
 - **Paid km by km** from the national stock: 700 money and 1k materials
   each (a 15 km road: about 10k and 15k). The work always leaves 5k money
   and 5k materials in the stock, for upkeep and shells; below, it waits.
-  Each station can be **paused**: no work, no cost.
+  Each station can be **paused** in the city panel: no work, no cost.
 - **Captured track is damaged** where the road changes hands, until a
   station repairs it, even if the first owner takes it back. Stations
   repair before they lay, on their own, at half the price and twice the
   speed. An advance outruns its trains.
 - A station does nothing while damaged, unpaid, or with an enemy army in
-  its city.
+  its city. A **captured** one starts paused: its new owner repairs the
+  building, then switches it on.
+- **Shown**: sleepers across the road where trains can run, red crosses
+  where the track is damaged; hovering the road gives the km of each. The
+  resource tooltips have a "Railways" line.
 - To come: armies **ride** by themselves where it pays off, at 3× the
   marching speed after a few hours to board; bots don't build stations.
 - After riding: **gauges**, a match setting. "Same for everyone" (the
   default) is the rule above. With "Each nation its own", every nation
-  picks standard or wide track, and captured track of the other gauge is
-  converted, at the full price and time of laying it, not repaired.
+  picks standard or wide track, and trains only run on their own gauge.
+  Captured track of the other gauge has to be converted, at half the
+  price of new track; plain repairs then drop to a quarter. The gauge is
+  chosen next to a captured station's switch, before it starts spending:
+  keep the track's, or convert it.
 
 ## 5. Recruitment
 

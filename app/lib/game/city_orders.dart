@@ -72,6 +72,15 @@ class _CityOrdersState extends State<CityOrders> {
             value: !province.recruitmentPaused,
             onChanged: (on) => game.setSelectedRecruitmentPaused(!on),
           ),
+        if (stationWork(game.state, game.map, provinceId) case final station?)
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Railways'),
+            subtitle: Text(stationLine(station), style: hint),
+            value: station.work != StationWork.paused,
+            onChanged: (on) => game.setSelectedRailwaysPaused(!on),
+          ),
         const SizedBox(height: 8),
         Text('BUILDINGS', style: theme.textTheme.labelSmall),
         const SizedBox(height: 8),
