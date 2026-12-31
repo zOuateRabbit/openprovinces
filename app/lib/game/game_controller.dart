@@ -307,6 +307,24 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Our armies that [army] of ours can merge with, where it stands.
+  List<Army> mergeableWith(Army army) => [
+    for (final a in _state.armies)
+      if (a.id != army.id && whyNotMerge(_state, map, [army, a]) == null) a,
+  ];
+
+  /// Merges [armies] of ours into one (see mergeArmies), and selects it.
+  /// Nothing happens if they can't (see whyNotMerge).
+  void merge(List<Army> armies) {
+    if (armies.any((a) => a.ownerId != playerId)) return;
+    if (whyNotMerge(_state, map, armies) != null) return;
+    final into = mergedArmy(armies).id;
+    _give([
+      MergeOrder([for (final a in armies) a.id]),
+    ]);
+    clickOn(army: _state.armies.firstWhere((a) => a.id == into));
+  }
+
   /// Our selected armies: the selected army, or the selected group.
   List<Army> get _ourSelectedArmies => [
     for (final a in [?selectedArmy, ...selectedGroup])

@@ -208,6 +208,14 @@ final List<WikiArticle> wikiArticles = [
         'Armies close together share one box: an order to the box goes to '
             'all of them.',
       ]),
+      const WikiTitle('Merging'),
+      WikiText(
+        'Armies in the same city, or stopped within ${_num(mergeKm)} km of '
+        'each other on a road, can merge into one, but not during a battle. '
+        'The biggest keeps its name and orders. Men and guns add up, and '
+        'morale is averaged by men: fresh troops lift tired ones, and tired '
+        'ones pull them down.',
+      ),
       const WikiTitle('Forced march'),
       WikiText(
         'Forced (F), an army goes ×${_num(forcedMarchSpeed)} faster but '

@@ -22,6 +22,7 @@ export 'src/rules/forced_march.dart';
 export 'src/rules/guns.dart';
 export 'src/rules/history.dart';
 export 'src/rules/luck.dart';
+export 'src/rules/merge.dart';
 export 'src/rules/morale.dart';
 export 'src/rules/movement.dart';
 export 'src/rules/new_game.dart';

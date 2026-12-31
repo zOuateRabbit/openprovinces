@@ -218,8 +218,14 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
           Text('Owner: ${_playerName(group.first.ownerId)}'),
           const SizedBox(height: 8),
           Text('Click one to select it:', style: hint),
-          for (final a in group) _armyTile(a, selected: false),
-          if (group.first.ownerId == game.playerId) ...[
+          if (group.first.ownerId != game.playerId)
+            for (final a in group) _armyTile(a, selected: false)
+          else ...[
+            _MergeList(
+              game: game,
+              group: group,
+              tile: (a, tick) => _armyTile(a, selected: false, leading: tick),
+            ),
             const SizedBox(height: 8),
             Text(
               'Move to (M), then click a city or a road to send them all '
@@ -303,6 +309,24 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
             _bombardOrder([army], hint),
             const SizedBox(height: 12),
             _fireModes(hint),
+          ],
+          if (game.mergeableWith(army) case final others
+              when others.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Merge with an army here:', style: hint),
+            for (final other in others) ...[
+              const SizedBox(height: 4),
+              Tooltip(
+                message: _mergePreview([army, other]),
+                child: OutlinedButton.icon(
+                  onPressed: () => game.merge([army, other]),
+                  icon: const Icon(Icons.call_merge),
+                  label: Text(
+                    '${other.name} (${formatMen(troopCount(other.units))})',
+                  ),
+                ),
+              ),
+            ],
           ],
         ],
         if (ourArmy) ...[
@@ -518,15 +542,18 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
     ],
   );
 
-  /// A row for [a]: name, men and where it is; click it to select it.
-  Widget _armyTile(Army a, {required bool selected}) => ListTile(
-    dense: true,
-    contentPadding: EdgeInsets.zero,
-    selected: selected,
-    title: Text(a.name),
-    subtitle: Text('${formatMen(troopCount(a.units))} · ${_where(a)}'),
-    onTap: () => game.selectArmyFromList(a), // and the map looks at it
-  );
+  /// A row for [a]: name, men and where it is, after [leading] if there is
+  /// one; click it to select it.
+  Widget _armyTile(Army a, {required bool selected, Widget? leading}) =>
+      ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: leading,
+        selected: selected,
+        title: Text(a.name),
+        subtitle: Text('${formatMen(troopCount(a.units))} · ${_where(a)}'),
+        onTap: () => game.selectArmyFromList(a), // and the map looks at it
+      );
 
   String _playerName(String id) => playerName(game.state, id);
 
@@ -537,6 +564,79 @@ class _SidePanelState extends State<SidePanel> with TickerProviderStateMixin {
       return 'To ${destinationName(a, game.map)}';
     }
     return armyStatus(game.state, game.map, a);
+  }
+}
+
+/// What [armies] would become if merged: "→ 1st Army: 18k men, 24 guns,
+/// morale 71".
+String _mergePreview(List<Army> armies) {
+  final army = mergedArmy(armies);
+  return [
+    '→ ${army.name}: ${formatMen(troopCount(army.units))} men',
+    if (army.guns > 0) army.guns == 1 ? '1 gun' : '${army.guns} guns',
+    'morale ${army.morale.round()}',
+  ].join(', ');
+}
+
+/// The armies of our selected [group], each with a tick, and the Merge
+/// button for the ticked ones (all of them while none is ticked), with what
+/// they would become, or why they can't merge. The ticks go with the
+/// selection.
+class _MergeList extends StatefulWidget {
+  const _MergeList({
+    required this.game,
+    required this.group,
+    required this.tile,
+  });
+
+  final GameController game;
+  final List<Army> group;
+  final Widget Function(Army army, Widget tick) tile;
+
+  @override
+  State<_MergeList> createState() => _MergeListState();
+}
+
+class _MergeListState extends State<_MergeList> {
+  final _ticked = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final game = widget.game;
+    final armies = _ticked.isEmpty
+        ? widget.group
+        : [
+            for (final a in widget.group)
+              if (_ticked.contains(a.id)) a,
+          ];
+    final why = whyNotMerge(game.state, game.map, armies);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final a in widget.group)
+          widget.tile(
+            a,
+            Checkbox(
+              value: _ticked.contains(a.id),
+              semanticLabel: 'Merge ${a.name}',
+              onChanged: (on) => setState(
+                () => on! ? _ticked.add(a.id) : _ticked.remove(a.id),
+              ),
+            ),
+          ),
+        OutlinedButton.icon(
+          onPressed: why == null ? () => game.merge(armies) : null,
+          icon: const Icon(Icons.call_merge),
+          label: Text(
+            _ticked.isEmpty ? 'Merge all' : 'Merge ticked (${_ticked.length})',
+          ),
+        ),
+        Text(
+          why ?? _mergePreview(armies),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
   }
 }
 

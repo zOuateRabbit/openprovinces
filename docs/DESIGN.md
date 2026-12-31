@@ -95,7 +95,16 @@ be balanced by playtesting.
 - **Army ↔ garrison**, explicit orders in an own city: **reinforce** (take
   N troops from the garrison) and **leave a garrison** (drop N troops into
   it). Armies **never merge automatically**: two armies in one city stay
-  separate (merging two armies may come later, as an order).
+  separate.
+- **Merge** (built), an order: two or more of a player's armies become one,
+  when they stand in the same city (anyone's) or are stopped on the same
+  road within **1 km** *(placeholder)*; not during a battle. The **biggest**
+  takes in the others: it keeps its name, place and orders. Men, guns and
+  the targets they refill to add up; morale and trenches are averaged by
+  men. In the panel: a tick per army in a group's list and a Merge button
+  (none ticked: all), with the result or why they can't; a single army
+  lists those it can merge with. Next: an army **marching to join**
+  another, then **splitting** one.
 - **Troop target** (built): each army has a number of men it **refills
   to** from its owner's garrisons: when it stands in one of its owner's
   cities (not in a battle there), and when it passes through one on its

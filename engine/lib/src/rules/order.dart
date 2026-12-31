@@ -5,6 +5,7 @@ import 'armies.dart';
 import 'buildings.dart';
 import 'forced_march.dart';
 import 'guns.dart';
+import 'merge.dart';
 import 'orders.dart';
 import 'range_fire.dart';
 import 'recruitment.dart';
@@ -74,6 +75,9 @@ Order _fromJson(Map<String, dynamic> j) {
     'raiseArmy' => RaiseArmyOrder(s('provinceId'), i('men')),
     'reinforce' => ReinforceOrder(s('armyId'), i('men')),
     'leaveGarrison' => LeaveGarrisonOrder(s('armyId'), i('men')),
+    'merge' => MergeOrder(
+      (j['armyIds'] as List).map((e) => e as String).toList(),
+    ),
     'troopTarget' => TroopTargetOrder(s('armyId'), j['men'] as int?),
     'armyGunTarget' => ArmyGunTargetOrder(s('armyId'), j['guns'] as int?),
     'cityGunTarget' => CityGunTargetOrder(s('provinceId'), i('guns')),
@@ -255,6 +259,19 @@ final class LeaveGarrisonOrder extends Order {
   @override
   GameState apply(GameState state, GameMap map, String playerId) =>
       leaveGarrison(state, playerId, armyId, men);
+}
+
+/// Armies [armyIds] merged into one (see [mergeArmies]).
+final class MergeOrder extends Order {
+  final List<String> armyIds;
+  const MergeOrder(this.armyIds);
+  @override
+  String get kind => 'merge';
+  @override
+  Map<String, dynamic> _fields() => {'armyIds': armyIds};
+  @override
+  GameState apply(GameState state, GameMap map, String playerId) =>
+      mergeArmies(state, map, playerId, armyIds);
 }
 
 /// Army [armyId]'s troop target set to [men], null for none (see
