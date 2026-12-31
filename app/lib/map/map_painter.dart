@@ -250,7 +250,7 @@ class MapPainter extends CustomPainter {
         );
       }
       _drawLetter(canvas, province.name[0], center, radius);
-      _drawName(canvas, layout, province, center, radius, s);
+      _drawName(canvas, layout, province, center, radius);
 
       // The garrison: a white box at the top left of the circle, with an
       // owner-coloured border (an army's box at the top right is filled).
@@ -807,26 +807,15 @@ class MapPainter extends CustomPainter {
     text.paint(canvas, center - Offset(text.width / 2, text.height / 2));
   }
 
-  /// The province's name, centred under its city's circle.
+  /// The province's name (and height), centred under its city's circle.
   void _drawName(
     Canvas canvas,
     MapLayout layout,
     MapProvince province,
     Offset center,
     double radius,
-    double s, // symbol scale
   ) {
-    final label = TextPainter(
-      text: TextSpan(
-        text: province.name,
-        style: TextStyle(
-          color: _ink,
-          fontSize: 12 * s,
-          fontWeight: province.isCapital ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(); // measures the text: width and height are known after this
+    final label = cityNameText(layout, province, color: _ink);
 
     final topLeft = center + Offset(-label.width / 2, radius + 4);
     // A light rounded box behind the name, so roads don't cross the text.

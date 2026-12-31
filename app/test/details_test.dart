@@ -104,6 +104,64 @@ void main() {
     expect(find.text('Neutral'), findsOneWidget);
   });
 
+  testWidgets('heights: of a city, and the climb of a road', (tester) async {
+    Future<void> show(GameMap on, Object item) => tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailLines(
+            map: on,
+            state: newGame(
+              map: on,
+              players: const [
+                Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+                Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+              ],
+              start: DateTime.utc(1914, 6, 1),
+            ),
+            item: item,
+          ),
+        ),
+      ),
+    );
+    await show(map, map.province('C'));
+    expect(find.text('Height: 400 m'), findsOneWidget);
+    // Westmark (100 m) to Midvale (400 m), 15 km: 2 %, three quarters of
+    // the speed.
+    await show(map, map.road('r2'));
+    expect(
+      find.text(
+        'To Midvale: climbs 300 m, infantry 0.8 days if all theirs, '
+        '1.0 if not',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'To Westmark: no climb, infantry 0.6 days if all theirs, 0.7 if not',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Highest point'), findsNothing);
+    // Northwood (250 m) to Eastholm (120 m), over the ridge.
+    await show(map, map.road('r6'));
+    expect(find.text('Highest point: 500 m'), findsOneWidget);
+    expect(find.textContaining('To Eastholm: climbs 250 m'), findsOneWidget);
+    expect(find.textContaining('To Northwood: climbs 380 m'), findsOneWidget);
+
+    // A map without heights doesn't mention them.
+    final flat = GameMap.fromJson(
+      jsonDecode(File('../engine/test/data/test_map.json').readAsStringSync())
+          as Map<String, dynamic>,
+    );
+    await show(flat, flat.province('C'));
+    expect(find.textContaining('Height'), findsNothing);
+    await show(flat, flat.road('r2'));
+    expect(
+      find.text('Infantry: 0.6 days if all theirs, 0.7 if not'),
+      findsOneWidget,
+    );
+  });
+
   test('armyStatus: in a city, fighting, fighting on its way', () {
     final state = battleInMidvale();
     expect(
@@ -116,7 +174,8 @@ void main() {
   });
 
   /// Westmark marching from Midvale and Eastholm from Eastholm, head on
-  /// along r7, until they meet halfway (about a story day).
+  /// along r7, until they meet (about a story day): nearer Eastholm, as
+  /// Westmark goes downhill.
   GameState battleOnR7() {
     Army on(String id, String owner, String from) => Army(
       id: id,
@@ -145,7 +204,7 @@ void main() {
     final state = battleOnR7();
     expect(
       armyStatus(state, map, state.armies[0]),
-      'Fighting on the road near Midvale, then to Eastholm',
+      'Fighting on the road near Eastholm, then to Eastholm',
     );
     final cornered = state.copyWith(
       battles: [
@@ -154,7 +213,7 @@ void main() {
     );
     expect(
       armyStatus(cornered, map, state.armies[0]),
-      'Cornered, fighting to the end on the road near Midvale, '
+      'Cornered, fighting to the end on the road near Eastholm, '
       'then to Eastholm',
     );
     final stopped = state.copyWith(battles: const []);
@@ -168,7 +227,7 @@ void main() {
         home: DetailLines(map: map, state: state, item: state.battles.single),
       ),
     );
-    expect(find.text('Battle near Midvale'), findsOneWidget);
+    expect(find.text('Battle near Eastholm'), findsOneWidget);
     expect(find.text('On the Midvale–Eastholm road'), findsOneWidget);
     expect(find.textContaining('Westmark: '), findsOneWidget);
     expect(find.textContaining('Eastholm: '), findsOneWidget);

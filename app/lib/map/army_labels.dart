@@ -241,19 +241,33 @@ class Obstacle {
   }
 }
 
-/// The box behind a city's name, under its circle (as the painter draws it).
-Rect cityNameRect(MapLayout layout, MapProvince p) {
+/// A city's name, with its height in small after it ("Midvale 400 m") on a
+/// map that has heights; measured, ready to paint in [color].
+TextPainter cityNameText(MapLayout layout, MapProvince p, {Color? color}) {
   final s = layout.symbolScale;
-  final text = TextPainter(
+  return TextPainter(
     text: TextSpan(
       text: p.name,
       style: TextStyle(
+        color: color,
         fontSize: 12 * s,
         fontWeight: p.isCapital ? FontWeight.bold : FontWeight.normal,
       ),
+      children: [
+        if (layout.map.hasHeights)
+          TextSpan(
+            text: ' ${p.height.round()} m',
+            style: TextStyle(fontSize: 9 * s, fontWeight: FontWeight.normal),
+          ),
+      ],
     ),
     textDirection: TextDirection.ltr,
   )..layout();
+}
+
+/// The box behind a city's name, under its circle (as the painter draws it).
+Rect cityNameRect(MapLayout layout, MapProvince p) {
+  final text = cityNameText(layout, p);
   final center = layout.toScreen(p.city);
   final topLeft = center + Offset(-text.width / 2, layout.radiusOf(p) + 4);
   return (topLeft & text.size).inflate(2);

@@ -2,11 +2,11 @@
   "id": "test-5",
   "name": "Test map (5 provinces)",
   "provinces": [
-    { "id": "A", "name": "Westmark",  "city": [0, 15],  "terrain": "plains", "baseRecruitment": 500, "isCapital": true },
-    { "id": "B", "name": "Northwood", "city": [15, 0],  "terrain": "forest", "baseRecruitment": 300 },
-    { "id": "C", "name": "Midvale",   "city": [15, 15], "terrain": "hills",  "baseRecruitment": 400 },
-    { "id": "D", "name": "Southfen",  "city": [15, 30], "terrain": "plains", "baseRecruitment": 300 },
-    { "id": "E", "name": "Eastholm",  "city": [30, 15], "terrain": "plains", "baseRecruitment": 500, "isCapital": true }
+    { "id": "A", "name": "Westmark",  "city": [0, 15],  "height": 100, "terrain": "plains", "baseRecruitment": 500, "isCapital": true },
+    { "id": "B", "name": "Northwood", "city": [15, 0],  "height": 250, "terrain": "forest", "baseRecruitment": 300 },
+    { "id": "C", "name": "Midvale",   "city": [15, 15], "height": 400, "terrain": "hills",  "baseRecruitment": 400 },
+    { "id": "D", "name": "Southfen",  "city": [15, 30], "height": 40,  "terrain": "plains", "baseRecruitment": 300 },
+    { "id": "E", "name": "Eastholm",  "city": [30, 15], "height": 120, "terrain": "plains", "baseRecruitment": 500, "isCapital": true }
   ],
   "roads": [
     { "id": "r1", "from": "A", "to": "B", "points": [[0, 15], [15, 0]] },
@@ -14,7 +14,7 @@
     { "id": "r3", "from": "A", "to": "D", "points": [[0, 15], [15, 30]], "quality": 0.5 },
     { "id": "r4", "from": "B", "to": "C", "points": [[15, 0], [15, 15]] },
     { "id": "r5", "from": "C", "to": "D", "points": [[15, 15], [15, 30]] },
-    { "id": "r6", "from": "B", "to": "E", "points": [[15, 0], [30, 15]] },
+    { "id": "r6", "from": "B", "to": "E", "points": [[15, 0], [22.5, 7.5, 500], [30, 15]] },
     { "id": "r7", "from": "C", "to": "E", "points": [[15, 15], [30, 15]] },
     { "id": "r8", "from": "D", "to": "E", "points": [[15, 30], [25.5, 28.5], [30, 15]] }
   ]

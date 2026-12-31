@@ -71,6 +71,14 @@ be balanced by playtesting.
 - Each province has a **terrain** (plains, hills, mountains, …) that gives
   defenders a bonus, and some are **capitals**, each the starting point of a
   nation.
+- **Heights** (built, `rules/heights.dart`): each city has a **height** in
+  metres (`height` in the map file), and a road's point may have one too (a
+  third number, `[22.5, 7.5, 500]`: a ridge or a dip). A point without one
+  lies on an even climb between its neighbours that have one. A map without
+  any heights is flat, and shows none. The test map goes from Southfen
+  (40 m) to Midvale (400 m), with a 500 m ridge between Northwood and
+  Eastholm. The engine's own test map stays flat on purpose, so its other
+  tests don't depend on slopes.
 - Each province has a **base recruitment** (men per day), which
   differs from one province to another.
 - The map is static: it is the same for every match played on it, and kept
@@ -211,6 +219,14 @@ be balanced by playtesting.
   `elapsed time × army speed (km/day) × road quality / road length (km)` to the
   progress. The countdown ("arrives in 2 h 15") is computed from the
   progress left; nothing else is stored.
+- **Uphill is slower** (built): each 1 % of slope takes 12.5 % off the
+  marching speed, down to **half at 4 %** and beyond *(placeholders)*.
+  Downhill changes nothing, and **trains don't slow down**. Routes and
+  arrival times count it, so the fastest way there may differ from the
+  fastest way back. In the app: each city's height is next to its name, and
+  a road's details give the climb and the infantry's time each way.
+  Next: higher ground in battles (+25 % at 4 %), and in guns' range
+  (12 km, ±1 km per 100 m, from 9 to 15 km).
 - MVP: **infantry only**.
 
 **Road control** (`rules/road_control.dart`; built): roads aren't owned

@@ -197,6 +197,16 @@ final List<WikiArticle> wikiArticles = [
         ],
       ),
       const WikiText('A poor road slows everyone down.'),
+      const WikiTitle('Uphill'),
+      WikiText(
+        'Marching uphill is slower, the steeper the slower: at a slope of '
+        '${_num(steepSlope / 2)} % (${_num(steepSlope * 5)} m up per km) an '
+        'army goes at ${(climbPace(steepSlope / 2) * 100).round()} % of its '
+        'speed, from ${_num(steepSlope)} % at '
+        '${(steepPace * 100).round()} %. Downhill is no faster than flat, '
+        'and trains don\'t mind slopes. Each city\'s height is next to its '
+        'name; a road\'s details give the climb and the time each way.',
+      ),
       const WikiTitle('Whose road it is'),
       WikiText(
         'That is the speed on your own roads. On the map, each stretch of a '

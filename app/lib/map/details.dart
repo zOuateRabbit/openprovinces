@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:engine/engine.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -170,6 +172,7 @@ class DetailLines extends StatelessWidget {
         if (rebelChance(state, p.id) case final risk when risk > 0)
           'Rebellion risk: ${(risk * 100).round()} % a day',
         'Terrain: ${p.terrain.name}',
+        if (map.hasHeights) 'Height: ${p.height.round()} m',
         _garrisonLine(p),
         'Recruits: ${_number(recruitsPerDay(state, map, p.id))}/day '
             '(base ${_number(p.baseRecruitment)})'
@@ -189,8 +192,7 @@ class DetailLines extends StatelessWidget {
         if (r.quality < 1) 'Slow track (×${r.quality})',
         _heldLine(r),
         ?_railwayLine(r),
-        'Infantry: ${_infantryDays(r).toStringAsFixed(1)} days if all theirs, '
-            '${(_infantryDays(r) / foreignRoadSpeed).toStringAsFixed(1)} if not',
+        ..._marchLines(r),
       ],
       _ => <String>['?'],
     };
@@ -256,10 +258,34 @@ class DetailLines extends StatelessWidget {
   /// 4.0 -> "4", 2.5 -> "2.5": no ".0" on whole numbers.
   String _number(double n) => n.toStringAsFixed(n % 1 == 0 ? 0 : 1);
 
-  /// Days for infantry to march the whole road if its owner holds it all,
-  /// with the same formula as the engine's movement: km/day × road quality.
-  double _infantryDays(Road r) =>
-      r.length / (unitSpeedsKmPerDay['infantry']! * r.quality);
+  /// How long infantry marches along [r]: "Infantry: 0.6 days if all
+  /// theirs, 0.7 if not"; on a road with slopes, its top if it is above
+  /// both cities, then a line each way with what it climbs.
+  List<String> _marchLines(Road r) {
+    String days(String from) {
+      final own = daysToMarch(r, unitSpeedsKmPerDay['infantry']!, from: from);
+      return '${own.toStringAsFixed(1)} days if all theirs, '
+          '${(own / foreignRoadSpeed).toStringAsFixed(1)} if not';
+    }
+
+    if (r.slopes.every((s) => s.slope == 0)) {
+      return ['Infantry: ${days(r.provinceA)}'];
+    }
+    String way(String from, String to) {
+      final climb = metresClimbed(r, from: from).round();
+      return 'To ${map.province(to).name}: '
+          '${climb == 0 ? 'no climb' : 'climbs $climb m'}, '
+          'infantry ${days(from)}';
+    }
+
+    final top = r.heights.reduce(math.max);
+    return [
+      if (top > math.max(r.heights.first, r.heights.last))
+        'Highest point: ${top.round()} m',
+      way(r.provinceA, r.provinceB),
+      way(r.provinceB, r.provinceA),
+    ];
+  }
 }
 
 /// Where an army that isn't marching is: "In Westmark", "Stopped on the

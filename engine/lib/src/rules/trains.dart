@@ -4,6 +4,7 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'battle.dart';
+import 'heights.dart';
 import 'movement.dart';
 import 'railways.dart';
 import 'road_control.dart';
@@ -208,7 +209,7 @@ double _speedOf(Army army) {
 }
 
 /// [road] as [army] finds it from [from]'s end, between [progress] and
-/// [until] (0–1), cut where its holder or its track changes.
+/// [until] (0–1), cut where its holder, its track or its slope changes.
 List<_Piece> _piecesOf(
   GameState state,
   Road road,
@@ -228,6 +229,7 @@ List<_Piece> _piecesOf(
   // Where something changes, in order, without the tiny pieces.
   final changes = [
     for (final s in stretchesOf(state, road)) s.toKm,
+    for (final s in road.slopes) s.toKm,
     for (final t in [...track, ...railway.wide]) ...[t.fromKm, t.toKm],
   ]..sort();
   final cuts = [low];
@@ -247,7 +249,8 @@ List<_Piece> _piecesOf(
     pieces.add(
       _Piece(
         cuts[i + 1] - cuts[i],
-        marchPace(road, own: own),
+        marchPace(road, own: own) *
+            climbPace(slopeAt(road, middle, towardB: start <= end)),
         _boardingDays(state, army, first && inCity ? from : null),
         rail: rail ? gaugeAt(railway, middle) : null,
       ),
