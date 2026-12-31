@@ -172,7 +172,7 @@ GameState _halt(GameState state, GameMap map, Army before, String provinceId) {
     taken++;
   }
   final halted = before
-      .enterCity(provinceId)
+      .enterCity(provinceId, by: taken == 0 ? null : roads[taken - 1])
       .copyWith(path: roads.sublist(taken));
   return state.copyWith(
     armies: [for (final a in state.armies) a.id == before.id ? halted : a],

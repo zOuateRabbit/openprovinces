@@ -27,6 +27,25 @@ double slopeAt(Road road, double km, {required bool towardB}) {
   return towardB ? slope : -slope;
 }
 
+/// The height of [road] at [km] from its provinceA end, in metres.
+double heightAt(Road road, double km) {
+  var height = road.heights.first;
+  for (final s in road.slopes) {
+    if (km <= s.fromKm) break;
+    height += (math.min(km, s.toKm) - s.fromKm) * s.slope * 10;
+  }
+  return height;
+}
+
+/// The average slope of [road] from [fromKm] to [toKm] (from its provinceA
+/// end), in percent: above 0 if [toKm] is higher. 0 if they are the same
+/// spot.
+double slopeBetween(Road road, double fromKm, double toKm) {
+  final km = (toKm - fromKm).abs();
+  if (km == 0) return 0;
+  return (heightAt(road, toKm) - heightAt(road, fromKm)) / km / 10;
+}
+
 /// The metres climbed in all along [road] from [from]'s city to the other;
 /// what it goes down again isn't taken off.
 double metresClimbed(Road road, {required String from}) {

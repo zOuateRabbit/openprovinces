@@ -86,12 +86,20 @@ class DetailLines extends StatelessWidget {
   /// "Battle: 1d 14h", then one line per side, or nothing if no battle.
   List<String> _battleLines(Battle? battle) {
     if (battle == null) return const [];
+    final high = highGround(state, map, battle);
+    // ", high ground +13 %", for a side that has it.
+    String ground(String side) {
+      final percent = (((high[side] ?? 1) - 1) * 100).round();
+      return percent == 0 ? '' : ', high ground +$percent %';
+    }
+
     return [
       'Battle: ${formatDuration(state.gameTime.difference(battle.startedAt))}',
       for (final side in battleSides(state, battle))
         '${_playerName(side.playerId)}: ${formatMen(side.men)}'
             '${side.guns > 0 ? ' + ${side.guns} guns' : ''}, '
-            'morale ${side.morale.round()}, lost ${formatMen(side.lost)}',
+            'morale ${side.morale.round()}, lost ${formatMen(side.lost)}'
+            '${ground(side.playerId)}',
     ];
   }
 

@@ -7,6 +7,7 @@ import '../model/match_state.dart';
 import 'buildings.dart';
 import 'capture.dart';
 import 'guns.dart';
+import 'high_ground.dart';
 import 'luck.dart';
 import 'movement.dart';
 import 'pathfinding.dart';
@@ -35,12 +36,12 @@ bool isBroken(Army army) => army.morale < breakMorale;
 const pullOutMorale = 10.0; // the cost of leaving a battle by order
 const roadBonus = 1.1; // on a road, for the owner of the nearer province
 
-/// One body of troops in a battle: the city's garrison (armyId null) or an
+/// One body of troops in a battle: the city's garrison (army null) or an
 /// army, with its [trench] bonus (an army dug in on a road: see
 /// trenchCover; else 1).
 typedef _Troop = ({
   String ownerId,
-  String? armyId,
+  Army? army,
   int men,
   int guns,
   double morale,
@@ -50,7 +51,7 @@ typedef _Troop = ({
 /// A battle plan's key for the city's garrison (armies use their id).
 const _garrisonKey = 'garrison';
 
-String _keyOf(_Troop t) => t.armyId ?? _garrisonKey;
+String _keyOf(_Troop t) => t.army?.id ?? _garrisonKey;
 
 /// The side a city's garrison fights for in battles: neutral cities
 /// defend too, as this side (shown "Neutral", grey).
@@ -208,7 +209,7 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
     final own = troops.where((t) => t.ownerId == side);
     // Guns fight like [gunWorth] men each, at the share of their shells
     // the side's stock pays for the hour; troops dug in fight × their
-    // trench bonus.
+    // trench bonus, those above their enemies × their high ground's.
     final (paid, shells) = payShells(
       next,
       side,
@@ -220,7 +221,12 @@ GameState _plan(GameState state, GameMap map, Battle battle, DateTime t) {
     final strength = own.fold(
       0.0,
       (s, t) =>
-          s + (t.men + t.guns * gunWorth * shells) * t.morale / 100 * t.trench,
+          s +
+          (t.men + t.guns * gunWorth * shells) *
+              t.morale /
+              100 *
+              t.trench *
+              _heightFactor(map, battle, owner, t, troops),
     );
     // The defender: the city's owner, or on a road the nearer province's.
     final bonus = side != owner
@@ -731,6 +737,56 @@ BattleSide _side(String playerId, List<_Troop> troops, int lost) {
   return (playerId: playerId, men: men, guns: guns, morale: morale, lost: lost);
 }
 
+/// The high ground bonus of [troop] among [troops] in [battle]: against each
+/// enemy it stands above (see [highGroundFactor]), averaged by their men.
+/// On a road, by where the armies stand; in a city, the [defender]'s troops
+/// stand at the city and each attacker on the road it came by, so attackers
+/// have none over each other.
+double _heightFactor(
+  GameMap map,
+  Battle battle,
+  String defender,
+  _Troop troop,
+  List<_Troop> troops,
+) {
+  if (!map.hasHeights) return 1;
+  double above(_Troop enemy) {
+    if (battle.roadId != null) return slopeAbove(map, troop.army!, enemy.army!);
+    double climb(_Troop t) =>
+        approachSlope(map, battle.provinceId, t.army?.cameBy);
+    if (troop.ownerId == defender) return climb(enemy);
+    return enemy.ownerId == defender ? -climb(troop) : 0;
+  }
+
+  var men = 0;
+  var sum = 0.0;
+  for (final e in troops) {
+    if (e.ownerId == troop.ownerId) continue;
+    men += e.men;
+    sum += e.men * highGroundFactor(above(e));
+  }
+  return men == 0 ? 1 : sum / men;
+}
+
+/// Each side's high ground bonus in [battle] now, by player: 1 for none;
+/// averaged over its troops by their strength.
+Map<String, double> highGround(GameState state, GameMap map, Battle battle) {
+  final defender = garrisonSide(state.provinces[battle.provinceId]!);
+  final troops = _troopsIn(state, battle);
+  final strength = <String, double>{};
+  final raised = <String, double>{};
+  for (final t in troops) {
+    final own = (t.men + t.guns * gunWorth) * t.morale * t.trench;
+    final factor = _heightFactor(map, battle, defender, t, troops);
+    strength[t.ownerId] = (strength[t.ownerId] ?? 0) + own;
+    raised[t.ownerId] = (raised[t.ownerId] ?? 0) + own * factor;
+  }
+  return {
+    for (final MapEntry(key: side, value: s) in strength.entries)
+      side: s == 0 ? 1 : raised[side]! / s,
+  };
+}
+
 /// The troops fighting in [battle]: in a city its garrison first (if it has
 /// men; a neutral one as [neutralSide]), then the armies fighting, in list
 /// order.
@@ -741,7 +797,7 @@ List<_Troop> _troopsIn(GameState state, Battle battle) {
     if (battle.roadId == null && garrison > 0)
       (
         ownerId: garrisonSide(province),
-        armyId: null,
+        army: null,
         men: garrison,
         guns: province.guns,
         morale: province.morale,
@@ -751,7 +807,7 @@ List<_Troop> _troopsIn(GameState state, Battle battle) {
       if (_fights(a, battle))
         (
           ownerId: a.ownerId,
-          armyId: a.id,
+          army: a,
           men: troopCount(a.units),
           guns: a.guns,
           morale: a.morale,

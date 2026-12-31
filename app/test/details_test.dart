@@ -227,6 +227,8 @@ void main() {
         home: DetailLines(map: map, state: state, item: state.battles.single),
       ),
     );
+    // Westmark came down from Midvale: 280 m over 15 km, 1.9 %.
+    expect(find.textContaining('high ground +12 %'), findsOneWidget);
     expect(find.text('Battle near Eastholm'), findsOneWidget);
     expect(find.text('On the Midvale–Eastholm road'), findsOneWidget);
     expect(find.textContaining('Westmark: '), findsOneWidget);

@@ -225,7 +225,7 @@ be balanced by playtesting.
   arrival times count it, so the fastest way there may differ from the
   fastest way back. In the app: each city's height is next to its name, and
   a road's details give the climb and the infantry's time each way.
-  Next: higher ground in battles (+25 % at 4 %), and in guns' range
+  Heights count in battles too (see §5, High ground). Next: guns' range
   (12 km, ±1 km per 100 m, from 9 to 15 km).
 - MVP: **infantry only**.
 
@@ -721,6 +721,19 @@ economy (see Open questions).
   garrison) only: city ×1.25, terrain plains ×1, forest ×1.1, hills ×1.2,
   urban ×1.3, mountains ×1.4. Luck ×0.8 to ×1.2, drawn for each side at
   every step. *(all placeholders)*
+- **High ground** (built, `rules/high_ground.dart`): troops above an enemy
+  fight up to **+25 %** better against it, in full from a **4 % slope**
+  and in proportion below (+12.5 % at 2 %) *(placeholders)*. Each troop's
+  bonus is averaged over its enemies by their men.
+  - **On a road**: the average slope between where the two armies stand.
+    One on each side of a ridge, at the same height: no bonus.
+  - **In a city**: the average slope of the last 2 km *(placeholder)* of the
+    road each attacker came along (an army keeps it as `cameBy`). A climb
+    gives the bonus to the defenders, on top of the city, terrain and
+    fortress; a descent gives it to that attacker. Attackers have none over
+    each other.
+  - Bots count it when they choose a city to attack. Battle details show it
+    ("high ground +13 %").
 - A side kills **75 % of its strength** in enemy men per story day, so
   1/24 of that per step *(placeholder)*: 10k against 10k lasts about a
   day (it was 25 %, 2 to 3 days, before the map was made smaller, see §3

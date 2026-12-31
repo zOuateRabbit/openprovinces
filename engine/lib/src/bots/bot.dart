@@ -7,6 +7,7 @@ import '../rules/armies.dart';
 import '../rules/battle.dart';
 import '../rules/buildings.dart';
 import '../rules/economy.dart';
+import '../rules/high_ground.dart';
 import '../rules/upkeep.dart';
 import '../rules/movement.dart';
 import '../rules/orders.dart';
@@ -513,26 +514,36 @@ GameState _raise(GameState state, String playerId) {
 
 /// The nearest city [army] can take (see [botOrders]), or null. Every
 /// city on the way must be one it could take too, or its owner's: a
-/// defended city on the route would halt it there.
+/// defended city on the route would halt it there. Each is judged by the
+/// road it would come along: uphill, it needs more men.
 String? _target(GameState state, GameMap map, Army army, Set<String> taken) {
   final strength =
       (troopCount(army.units) + army.guns * gunWorth) * army.morale / 100;
-  bool beatable(String id) =>
+  // With [edge]: what high ground is worth to the army.
+  bool beatable(String id, double edge) =>
       state.provinces[id]!.ownerId == army.ownerId ||
-      strength >= botAttackRatio * defenceOf(state, map, id, army.ownerId);
+      strength * edge >=
+          botAttackRatio * defenceOf(state, map, id, army.ownerId);
+  double edgeBy(String roadId, String cityId) {
+    final climb = approachSlope(map, cityId, roadId);
+    return highGroundFactor(-climb) / highGroundFactor(climb);
+  }
+
   String? best;
   var bestDays = double.infinity;
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {
     if (p.ownerId == army.ownerId || taken.contains(id)) continue;
-    if (!beatable(id)) continue;
+    // Not even from the best ground: no need to look for a way.
+    if (!beatable(id, highGroundBonus)) continue;
     final way = findPath(state, map, army, army.provinceId, id);
     if (way == null) continue;
-    // The cities passed through: every road's far end but the last.
+    // Every city it would enter: every road's far end.
     var at = army.provinceId;
-    final passed = [
-      for (final roadId in way.path) at = map.road(roadId).otherEnd(at),
-    ]..removeLast();
-    if (!passed.every(beatable)) continue;
+    final canEnterAll = way.path.every((roadId) {
+      at = map.road(roadId).otherEnd(at);
+      return beatable(at, edgeBy(roadId, at));
+    });
+    if (!canEnterAll) continue;
     if (way.days < bestDays) {
       best = id;
       bestDays = way.days;

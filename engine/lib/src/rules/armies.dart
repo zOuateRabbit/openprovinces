@@ -130,6 +130,7 @@ GameState splitArmy(
     targetGuns: guns2,
     fireMode: army.fireMode,
     dugIn: army.dugIn,
+    cameBy: army.cameBy,
   );
   final left = _withUnits(army, -men)
       .copyWith(guns: army.guns - guns, gunWear: allGuns ? 0 : army.gunWear)

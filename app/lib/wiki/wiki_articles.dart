@@ -315,6 +315,17 @@ final List<WikiArticle> wikiArticles = [
         'On a road there is no city bonus, but whoever owns the nearer '
         'province gets ×${_num(roadBonus)}.',
       ),
+      const WikiTitle('High ground'),
+      WikiText(
+        'Troops above their enemy fight better, the steeper the better: '
+        '+${_percent((highGroundBonus - 1) / 2)} on a slope of '
+        '${_num(steepSlope / 2)} %, up to +${_percent(highGroundBonus - 1)} '
+        'from ${_num(steepSlope)} %. On a road, it goes by where the armies '
+        'stand. In a city, by the last ${_num(approachKm)} km of the road '
+        'each attacker came along: climbing to it helps the defenders, '
+        'coming down on it helps the attacker. It adds to the city, the '
+        'land and the fortress.',
+      ),
       const WikiTitle('Breaking and leaving'),
       WikiList([
         'Losing 10 % of its men costs an army '

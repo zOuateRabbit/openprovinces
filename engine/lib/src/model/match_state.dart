@@ -487,6 +487,10 @@ class Army {
   /// enters a city (see trenches.dart).
   final double dugIn;
 
+  /// In a city: the road it came in by, which says whether it attacks
+  /// uphill (see high_ground.dart). Null: on a road, or raised there.
+  final String? cameBy;
+
   /// Whether it is on a train (see trains.dart): null, on foot; above 0, it
   /// is boarding one, with that many story days left; 0, it is riding. Only
   /// while it is [moving].
@@ -520,6 +524,7 @@ class Army {
     this.bombard,
     this.gatherId,
     this.dugIn = 0,
+    this.cameBy,
     this.train,
     this.trainGauge = RailGauge.standard,
   }) : units = Map.unmodifiable(units),
@@ -566,6 +571,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn ?? this.dugIn,
+    cameBy: cameBy,
     train: moving == false ? null : train, // stopped: it gets off
     trainGauge: trainGauge,
   );
@@ -594,6 +600,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn,
+    cameBy: cameBy,
     train: train,
     trainGauge: gauge ?? trainGauge,
   );
@@ -622,6 +629,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn,
+    cameBy: cameBy,
     train: train,
     trainGauge: trainGauge,
   );
@@ -649,6 +657,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn,
+    cameBy: cameBy,
     train: train,
     trainGauge: trainGauge,
   );
@@ -677,6 +686,7 @@ class Army {
     bombard: bombard,
     gatherId: gatherId,
     dugIn: dugIn,
+    cameBy: cameBy,
     train: train,
     trainGauge: trainGauge,
   );
@@ -704,6 +714,7 @@ class Army {
     bombard: target,
     gatherId: gatherId,
     dugIn: dugIn,
+    cameBy: cameBy,
     train: train,
     trainGauge: trainGauge,
   );
@@ -731,14 +742,15 @@ class Army {
     bombard: bombard,
     gatherId: id,
     dugIn: dugIn,
+    cameBy: cameBy,
     train: train,
     trainGauge: trainGauge,
   );
 
   /// This army standing in [provinceId]'s city: no road, no path, not moving.
   /// (Its stop and waypoints are kept, for a route it resumes after a
-  /// battle.)
-  Army enterCity(String provinceId) => Army(
+  /// battle.) It came in [by] this road; by default, the one it is on.
+  Army enterCity(String provinceId, {String? by}) => Army(
     id: id,
     name: name,
     ownerId: ownerId,
@@ -755,6 +767,7 @@ class Army {
     fireMode: fireMode,
     bombard: bombard,
     gatherId: gatherId,
+    cameBy: by ?? roadId ?? (provinceId == this.provinceId ? cameBy : null),
   );
 
   /// This army leaving its province on [roadId], with [path] still to take

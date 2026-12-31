@@ -345,6 +345,7 @@ _Json _armyToJson(Army a) => {
   },
   'gatherId': a.gatherId,
   'dugIn': a.dugIn,
+  'cameBy': a.cameBy,
   'train': a.train,
   'trainGauge': a.trainGauge.name,
 };
@@ -383,6 +384,7 @@ Army _armyFromJson(_Json json) {
           ),
     gatherId: json['gatherId'] as String?, // new: may miss
     dugIn: _double(json['dugIn']),
+    cameBy: json['cameBy'] as String?, // new: may miss
     train: _doubleOrNull(json['train']),
     trainGauge: _gauge(json['trainGauge']),
   );
