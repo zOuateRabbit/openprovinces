@@ -40,10 +40,13 @@ class GameCard extends StatelessWidget {
        },
        playerId = local.game.playerId,
        storyTime = local.game.state.gameTime,
-       note = 'Played ${formatSavedAt(local.savedAt)}',
-       action = 'Continue';
+       note =
+           '${local.game.state.victory == null ? 'Played' : 'Finished'} '
+           '${formatSavedAt(local.savedAt)}',
+       action = local.game.state.victory == null ? 'Continue' : 'Look';
 
-  /// A match online; it opens only while it runs.
+  /// A match online; it opens once it has started, also to look at it when
+  /// it is over.
   GameCard.online(
     MyMatch match, {
     super.key,
@@ -59,9 +62,9 @@ class GameCard extends StatelessWidget {
          'finished' => 'Finished',
          final other => other,
        },
-       action = 'Open',
+       action = match.status == 'finished' ? 'Look' : 'Open',
        onDelete = null,
-       onOpen = match.status == 'running' ? onOpen : null;
+       onOpen = match.status == 'waiting' ? null : onOpen;
 
   /// A free nation in a match online, to join.
   GameCard.toJoin(

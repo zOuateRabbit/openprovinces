@@ -16,6 +16,7 @@ import '../game/game_controller.dart';
 import '../game/history_sheet.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
+import '../game/victory_window.dart';
 import '../settings.dart' show bombardKm, newsOnMap, panelOpen, startSpeed;
 import '../settings_screen.dart';
 import 'map_view.dart';
@@ -74,6 +75,35 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     _game = game;
     _opened = open.game;
     _kept = open.game.state;
+    _victoryShown = false;
+    game.addListener(_onVictory);
+    _onVictory(); // opened once over
+  }
+
+  /// Whether the victory window has opened for the game shown.
+  bool _victoryShown = false;
+
+  /// Opens the victory window once the match is over, by itself only once.
+  void _onVictory() {
+    if (_victoryShown || _game.state.victory == null) return;
+    _victoryShown = true;
+    // Not in the middle of a build.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showVictory());
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// The victory window, then what was chosen there.
+  Future<void> _showVictory() async {
+    if (!mounted || _leaving || _game.state.victory == null) return;
+    final choice = await showVictory(context, _game);
+    if (!mounted) return;
+    switch (choice) {
+      case AfterVictory.history:
+        _openHistory();
+      case AfterVictory.home:
+        await _leave();
+      case null: // looking around
+    }
   }
 
   StreamSubscription<String>? _notices; // the shown game's notices
@@ -178,7 +208,9 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       await _keep(); // loaded by mistake, nothing is lost
       final open = await openLocalGame(saved, store);
       if (!mounted || _leaving) return;
-      final old = _game..removeListener(_askBombardDistance);
+      final old = _game
+        ..removeListener(_askBombardDistance)
+        ..removeListener(_onVictory);
       setState(() => _show(open));
       // Once its widgets are gone (the next frame), not while they listen.
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
@@ -199,6 +231,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _notices?.cancel();
     _game.removeListener(_askBombardDistance);
+    _game.removeListener(_onVictory);
     _game.dispose();
     super.dispose();
   }
@@ -336,7 +369,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         ),
         title: const Text('OpenProvinces'),
         actions: [
-          ClockBar(game: g),
+          ClockBar(game: g, onVictory: _showVictory),
           IconButton(
             icon: const Icon(Icons.timeline),
             tooltip: 'History (H)',
@@ -362,18 +395,26 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         listenable: Listenable.merge([g, g.frame]),
                         builder: (context, _) => MapView(game: g),
                       ),
-                      // News, at the top of the map.
+                      // Who is about to win, then news, at the top of the
+                      // map.
                       Positioned(
                         top: 8,
                         left: 56,
                         right: 56, // clear of the panel button
-                        child: Center(
-                          child: ValueListenableBuilder(
-                            valueListenable: newsOnMap,
-                            builder: (context, on, _) => on
-                                ? EventToasts(game: g)
-                                : const SizedBox.shrink(),
-                          ),
+                        child: Column(
+                          children: [
+                            ListenableBuilder(
+                              listenable: g,
+                              builder: (context, _) =>
+                                  VictoryCountdown(game: g),
+                            ),
+                            ValueListenableBuilder(
+                              valueListenable: newsOnMap,
+                              builder: (context, on, _) => on
+                                  ? EventToasts(game: g)
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
                         ),
                       ),
                       // While choosing where an army goes: what to do.

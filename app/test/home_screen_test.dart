@@ -176,10 +176,13 @@ void main() {
     expect(find.byType(GameCard), findsNWidgets(2));
     expect(find.text('Running'), findsOneWidget);
     expect(find.text('Finished'), findsOneWidget);
-    final buttons = tester.widgetList<FilledButton>(
-      find.widgetWithText(FilledButton, 'Open'),
-    );
-    expect([for (final b in buttons) b.onPressed != null], [true, false]);
+    // The one that is over still opens, to look at it.
+    for (final action in ['Open', 'Look']) {
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, action),
+      );
+      expect(button.onPressed, isNotNull);
+    }
 
     await tester.tap(find.byTooltip('Account'));
     await settle(tester);

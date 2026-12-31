@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'game_controller.dart';
 
 /// Story date, pause/play and speed, for the AppBar. Online (the server
-/// has the clock): the date and the match's speed only.
+/// has the clock): the date and the match's speed only. Once the match
+/// is over, a button to the victory window ([onVictory]) in place of the
+/// pause and the speed.
 class ClockBar extends StatelessWidget {
-  const ClockBar({super.key, required this.game});
+  const ClockBar({super.key, required this.game, required this.onVictory});
 
   final GameController game;
+  final VoidCallback onVictory;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -15,7 +18,13 @@ class ClockBar extends StatelessWidget {
     builder: (context, _) => Row(
       children: [
         Text(formatStoryTime(game.state.gameTime)),
-        if (game.backend.controlsTime) ...[
+        if (game.state.victory != null)
+          TextButton.icon(
+            icon: const Icon(Icons.emoji_events),
+            label: const Text('Match over'),
+            onPressed: onVictory,
+          )
+        else if (game.backend.controlsTime) ...[
           IconButton(
             icon: Icon(game.paused ? Icons.play_arrow : Icons.pause),
             tooltip: game.paused ? 'Play (Space)' : 'Pause (Space)',

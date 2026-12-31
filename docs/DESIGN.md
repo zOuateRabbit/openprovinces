@@ -798,7 +798,11 @@ Chosen by the match creator:
     starts, and when it is stopped.
   - Once won, the match is over: no time, no orders; one can still look
     around. Online, the server marks it finished.
-  - Next: the victory window, and the choice on the new game screen. Later:
+  - **Shown** (built): who is about to win, with the real time left, on
+    a card at the top of the map; at the end a window says who won, how,
+    and what each nation has left. It opens by itself once, then from
+    "Match over" in the bar. A finished match still opens from My games.
+  - Next: the choice on the new game screen. Later:
     target score and duration, which need the score formula.
 - **Score** formula for the time limit (provinces, army size, …)
 
@@ -1477,5 +1481,3 @@ Heights (elevation) affect movement and combat: armies on higher ground have an 
 add the second level buildings in queues. An smart, if level 1 is removed from queue, then remove any dependent higher-level buildings as well.
 
 Should the roads be selectable ?
-
-end the game when all enemies defeated and make conditions victory when creating the game

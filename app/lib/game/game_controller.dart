@@ -187,15 +187,19 @@ class GameController extends ChangeNotifier {
   /// the game. Each is applied to our copy at once, then handed to the
   /// [backend] (online, it sends them to the server). Throws, like
   /// [Order.apply], if one isn't allowed: then none is handed on. Once the
-  /// match is over, nothing happens.
-  void _give(List<Order> orders) {
-    if (_state.victory != null) return;
+  /// match is over, none is given: a notice says so, and it returns false.
+  bool _give(List<Order> orders) {
+    if (_state.victory != null) {
+      _notices.add('The match is over: no more orders');
+      return false;
+    }
     var next = _state;
     for (final order in orders) {
       next = order.give(next, map, playerId);
     }
     _state = next;
     backend.gave(orders);
+    return true;
   }
 
   /// Raises an army of [men] from the selected province's garrison, and
@@ -206,7 +210,7 @@ class GameController extends ChangeNotifier {
     final newId = 'army-${_state.nextArmyNumber}'; // the id it will get
     _choosingMove = false;
     _addingStop = false;
-    _give([RaiseArmyOrder(province.id, men)]);
+    if (!_give([RaiseArmyOrder(province.id, men)])) return;
     _selectedArmyId = newId;
     _selectedProvinceId = null;
     _selectedBattleId = null;
@@ -350,7 +354,7 @@ class GameController extends ChangeNotifier {
     final army = selectedArmy;
     if (army == null || !canSplit(army)) return;
     final newId = 'army-${_state.nextArmyNumber}'; // the id it will get
-    _give([SplitOrder(army.id, men, guns)]);
+    if (!_give([SplitOrder(army.id, men, guns)])) return;
     clickOn(army: _state.armies.firstWhere((a) => a.id == newId));
   }
 

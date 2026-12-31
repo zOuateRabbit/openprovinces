@@ -6,6 +6,7 @@ import '../map/player_colors.dart';
 import 'battle_report.dart';
 import 'clock_bar.dart' show formatStoryTime;
 import 'game_controller.dart';
+import 'victory_window.dart' show heldToWin;
 
 /// The kinds of events, for the filter chips.
 enum EventKind { battles, cities, buildings, armies, victory }
@@ -282,13 +283,7 @@ String eventText(GameState state, GameMap map, GameEvent e) {
   // at Midvale".
   String shelled(String ownerId, String? armyName) =>
       armyName == null ? at : "${player(ownerId)}'s $armyName $where";
-  // What a nation holds to win.
-  String held(VictoryCondition condition) => switch (condition) {
-    VictoryCondition.enemiesDefeated => 'the field alone',
-    VictoryCondition.allCapitals => 'all capitals',
-    VictoryCondition.provinceShare =>
-      '${state.settings.victory.provincePercent} % of the provinces',
-  };
+  String held(VictoryCondition condition) => heldToWin(state, condition);
 
   return switch (e) {
     BattleStarted(:final playerIds) =>
