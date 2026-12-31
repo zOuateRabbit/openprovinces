@@ -29,7 +29,8 @@ typedef OrderOutcome = ({int id, DateTime? storyTime, String? reason});
 /// is given at its story moment (its arrival, turned into story time
 /// likewise), oldest first: time stops there, it is applied, then time goes
 /// on. One the rules refuse, or whose JSON is bad, is rejected; the others
-/// go on. Not ticked yet (a copied save): only stamped, it starts from now,
+/// go on. A match that is won stops at that moment, and refuses the orders
+/// after it. Not ticked yet (a copied save): only stamped, it starts from now,
 /// its orders given at once. A clock gone back: nothing moves, the orders
 /// wait.
 ({ServerMatch match, List<OrderOutcome> outcomes}) tickWithOrders(
@@ -64,7 +65,7 @@ typedef OrderOutcome = ({int id, DateTime? storyTime, String? reason});
       state = advanceWithBots(state, map, moment.difference(state.gameTime));
     }
     try {
-      state = Order.fromJson(order.body).apply(state, map, order.playerId);
+      state = Order.fromJson(order.body).give(state, map, order.playerId);
       outcomes.add((id: order.id, storyTime: state.gameTime, reason: null));
     } on FormatException catch (e) {
       outcomes.add((id: order.id, storyTime: null, reason: e.message));

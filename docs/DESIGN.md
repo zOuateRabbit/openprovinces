@@ -789,6 +789,17 @@ Chosen by the match creator:
 - **Victory**: any combination of all capitals (the default), holding X % of
   provinces, reaching a target score, or a maximum duration in **real time**
   (then the highest score wins); the first condition reached ends the match
+  - Built in the engine (`rules/victory.dart`): a nation with **no city and
+    no army left** is defeated, for good (a city that rebels against its
+    conqueror goes neutral, not back to it). The **last nation standing**
+    always wins, at once.
+  - All capitals and a share of the provinces win once **held for 1 story
+    day** without a break *(placeholder)*: everyone gets an event when it
+    starts, and when it is stopped.
+  - Once won, the match is over: no time, no orders; one can still look
+    around. Online, the server marks it finished.
+  - Next: the victory window, and the choice on the new game screen. Later:
+    target score and duration, which need the score formula.
 - **Score** formula for the time limit (provinces, army size, …)
 
 **Eras** (later): the same game in different periods, e.g. medieval

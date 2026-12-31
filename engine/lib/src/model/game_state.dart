@@ -42,6 +42,14 @@ class GameState {
   /// midnight, oldest first: for the History sheet.
   final List<PlayerDay> history;
 
+  /// The victory conditions held now, that win the match if held long
+  /// enough (see victory.dart).
+  final List<VictoryClaim> claims;
+
+  /// How the match ended; null while it goes on. Once it is over, nothing
+  /// changes any more: no time, no orders.
+  final Victory? victory;
+
   // Not `const`: the collections are copied into unmodifiable ones.
   GameState({
     required this.mapId,
@@ -61,7 +69,10 @@ class GameState {
     List<GameEvent> events = const [],
     List<PlayerDay> history = const [],
     Map<String, Map<Resource, double>> stocks = const {},
-  }) : stocks = Map.unmodifiable({
+    List<VictoryClaim> claims = const [],
+    this.victory,
+  }) : claims = List.unmodifiable(claims),
+       stocks = Map.unmodifiable({
          for (final MapEntry(:key, :value) in stocks.entries)
            key: Map<Resource, double>.unmodifiable(value),
        }),
@@ -100,6 +111,8 @@ class GameState {
     List<GameEvent>? events,
     List<PlayerDay>? history,
     Map<String, Map<Resource, double>>? stocks,
+    List<VictoryClaim>? claims,
+    Victory? victory,
   }) => GameState(
     mapId: mapId,
     settings: settings,
@@ -118,6 +131,8 @@ class GameState {
     events: events ?? this.events,
     history: history ?? this.history,
     stocks: stocks ?? this.stocks,
+    claims: claims ?? this.claims,
+    victory: victory ?? this.victory,
   );
 
   /// How much of [resource] [playerId] has in stock.

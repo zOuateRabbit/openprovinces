@@ -186,11 +186,13 @@ class GameController extends ChangeNotifier {
   /// Gives [orders] as our player, in turn: the one way our orders reach
   /// the game. Each is applied to our copy at once, then handed to the
   /// [backend] (online, it sends them to the server). Throws, like
-  /// [Order.apply], if one isn't allowed: then none is handed on.
+  /// [Order.apply], if one isn't allowed: then none is handed on. Once the
+  /// match is over, nothing happens.
   void _give(List<Order> orders) {
+    if (_state.victory != null) return;
     var next = _state;
     for (final order in orders) {
-      next = order.apply(next, map, playerId);
+      next = order.give(next, map, playerId);
     }
     _state = next;
     backend.gave(orders);

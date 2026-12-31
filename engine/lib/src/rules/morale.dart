@@ -132,7 +132,8 @@ const fledMorale = 10.0;
 
 /// [state] after the daily rebellion check at story midnight [at]: each
 /// province rolls against its [rebelChance]. A rebel province goes back to
-/// its previous owner (neutral if it had none), at [rebelledMorale], and
+/// its previous owner (neutral if it had none, or if that nation is out of
+/// the match), at [rebelledMorale], and
 /// loses its recruits and garrison: [fleeShare] of the garrison flees as
 /// an army to its owner's nearest city (lost too if there is none), the
 /// rest is lost.
@@ -158,8 +159,11 @@ GameState _rebelIn(
 ) {
   final province = state.provinces[provinceId]!;
   final owner = province.ownerId!;
+  final previous = province.previousOwnerId;
+  final isOut = state.players.any((p) => p.id == previous && p.eliminated);
+  final backTo = isOut ? null : previous;
   var next = state.copyWith(
-    provinces: {...state.provinces, provinceId: _rebelled(province)},
+    provinces: {...state.provinces, provinceId: _rebelled(province, backTo)},
   );
 
   // The men who flee: an army leaving the city for the owner's nearest one.
@@ -189,21 +193,22 @@ GameState _rebelIn(
       at,
       provinceId,
       owner,
-      province.previousOwnerId,
+      backTo,
       fledMen: fled == null ? 0 : men,
       fledToId: fled == null ? null : destinationOf(fled, map),
     ),
   ]);
 }
 
-/// [province] after it rebelled: back to its previous owner, its buildings
-/// damaged.
-ProvinceState _rebelled(ProvinceState province) => province.takenBy(
-  ownerId: province.previousOwnerId,
-  previousOwnerId: province.ownerId,
-  morale: rebelledMorale,
-  guns: capturedGuns(province),
-);
+/// [province] after it rebelled: back to [ownerId] (null: neutral), its
+/// buildings damaged.
+ProvinceState _rebelled(ProvinceState province, String? ownerId) =>
+    province.takenBy(
+      ownerId: ownerId,
+      previousOwnerId: province.ownerId,
+      morale: rebelledMorale,
+      guns: capturedGuns(province),
+    );
 
 /// [province] with its morale moved by at most [step] toward [target].
 ProvinceState _drifted(ProvinceState province, double? target, double step) {

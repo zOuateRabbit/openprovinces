@@ -62,6 +62,7 @@ GameState advanceWithBots(GameState state, GameMap map, Duration elapsed) {
       t.isAfter(s.gameTime) ? advance(s, map, t.difference(s.gameTime)) : s;
   var next = state;
   while (true) {
+    if (next.victory != null) return next; // over: its time stands still
     final mark = firstBotTime(next.gameTime);
     if (!mark.isBefore(end)) return to(next, end);
     next = runBots(to(next, mark), map);
@@ -73,8 +74,10 @@ GameState advanceWithBots(GameState state, GameMap map, Duration elapsed) {
 }
 
 /// [state] with every bot's orders given (see [botOrders]), bot by bot in
-/// player order; eliminated players give none.
+/// player order; eliminated players give none, nor anyone once the match is
+/// over.
 GameState runBots(GameState state, GameMap map) {
+  if (state.victory != null) return state;
   var next = state;
   for (final p in state.players) {
     if (p.isBot && !p.eliminated) next = botOrders(next, map, p.id);

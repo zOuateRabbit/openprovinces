@@ -133,7 +133,7 @@ class OnlineBackend implements GameBackend {
       var state = present(snapshot, map, _clock().toUtc());
       for (final p in _pending) {
         try {
-          state = p.order.apply(state, map, playerId);
+          state = p.order.give(state, map, playerId);
         } on Object {
           // No longer possible here: the server will say.
         }

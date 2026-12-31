@@ -110,6 +110,10 @@ void main() {
       GunTargetReached(t, 'C', 'p1', 4),
       BuildingsStopped(t, 'A', 'p1'),
       BuildingsRestarted(t, 'A', 'p1'),
+      NationDefeated(t, 'E', 'p2'),
+      VictoryNear(t, 'A', 'p1', VictoryCondition.allCapitals, t),
+      VictoryPrevented(t, 'A', 'p1', VictoryCondition.provinceShare),
+      MatchWon(t, 'A', null, VictoryCondition.enemiesDefeated),
     ];
     final state = played(0).copyWith(events: events);
     final loaded = saveAndLoad(state);

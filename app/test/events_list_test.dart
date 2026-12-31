@@ -110,6 +110,23 @@ void main() {
     );
   });
 
+  test('eventText: a nation defeated, a victory near, prevented, won', () {
+    const capitals = VictoryCondition.allCapitals;
+    expect(text(NationDefeated(noon, 'E', 'p2')), 'Eastholm is defeated');
+    expect(
+      text(
+        VictoryNear(noon, 'A', 'p1', capitals, DateTime.utc(1914, 6, 3, 14)),
+      ),
+      'Westmark holds all capitals, and wins on 3 June 1914, 14:00 '
+      'unless stopped',
+    );
+    expect(
+      text(VictoryPrevented(noon, 'A', 'p1', capitals)),
+      'Westmark no longer holds all capitals',
+    );
+    expect(text(MatchWon(noon, 'A', 'p1', capitals)), 'Westmark won the match');
+  });
+
   test('eventText: one line per kind of event', () {
     expect(
       text(BattleStarted(noon, 'C', ['p1', 'p2'])),

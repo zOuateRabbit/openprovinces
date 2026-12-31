@@ -39,3 +39,4 @@ export 'src/rules/road_meetings.dart';
 export 'src/rules/trains.dart';
 export 'src/rules/trenches.dart';
 export 'src/rules/upkeep.dart';
+export 'src/rules/victory.dart';

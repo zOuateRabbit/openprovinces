@@ -129,9 +129,12 @@ final List<WikiArticle> wikiArticles = [
         'just taken is unhappy and may rebel: leave an army there while it '
         'calms down.',
       ),
-      const WikiNote(
-        'A match has no winner yet: the rules for winning are still to be '
-        'built. For now, the goal is the whole map.',
+      const WikiTitle('Winning'),
+      WikiText(
+        'Hold every nation\'s capital for ${_time(victoryHold)} and you win. '
+        'Everyone is told when that time starts to run, and can still stop '
+        'it. A nation with no city and no army left is defeated; the last '
+        'one standing wins at once.',
       ),
     ],
   ),

@@ -87,9 +87,14 @@ Future<List<TickResult>> tickDatabase(
           Sql.named(
             'update openprovinces.matches set state = @state, '
             'format_version = @format, story_time = @story, '
-            'updated_at = @updated where id = @id',
+            'updated_at = @updated, status = @status where id = @id',
           ),
-          parameters: {..._columns(ticked), 'id': TypedValue(Type.uuid, id)},
+          parameters: {
+            ..._columns(ticked),
+            // Won: this was its last tick.
+            'status': ticked.state.victory == null ? 'running' : 'finished',
+            'id': TypedValue(Type.uuid, id),
+          },
         );
         return (
           name: id,

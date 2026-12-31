@@ -20,6 +20,38 @@ class Player {
     this.eliminated = false,
     this.gauge = RailGauge.standard,
   });
+
+  /// This player out of the match.
+  Player defeated() => Player(
+    id: id,
+    name: name,
+    capitalId: capitalId,
+    isBot: isBot,
+    eliminated: true,
+    gauge: gauge,
+  );
+}
+
+/// What can win a match (see victory.dart).
+enum VictoryCondition { enemiesDefeated, allCapitals, provinceShare }
+
+/// A player holding a [condition] that will win the match, [since] when.
+class VictoryClaim {
+  final String playerId;
+  final VictoryCondition condition;
+  final DateTime since;
+
+  const VictoryClaim(this.playerId, this.condition, this.since);
+}
+
+/// How a match ended: who won it (null: nobody, the last nations fell
+/// together), by which [condition], and when.
+class Victory {
+  final String? winnerId;
+  final VictoryCondition condition;
+  final DateTime time;
+
+  const Victory(this.winnerId, this.condition, this.time);
 }
 
 /// How far apart a railway's rails are: a train only runs on its own.

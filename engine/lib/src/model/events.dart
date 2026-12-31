@@ -1,4 +1,4 @@
-import 'match_state.dart' show Battle, Building;
+import 'match_state.dart' show Battle, Building, VictoryCondition;
 
 /// Something that happened in a match, for the events list: what, where,
 /// who, and when (story time). The engine adds them as they happen; they
@@ -269,6 +269,52 @@ class GunTargetReached extends GameEvent {
 
   final String ownerId;
   final int guns; // its target
+}
+
+/// A nation has no city and no army left: it is out of the match.
+/// [provinceId] is the capital it had, as in the three events below.
+class NationDefeated extends GameEvent {
+  const NationDefeated(super.time, super.provinceId, this.playerId);
+
+  final String playerId;
+}
+
+/// A nation holds a victory [condition]: it wins at [wonAt] if it still
+/// does then.
+class VictoryNear extends GameEvent {
+  const VictoryNear(
+    super.time,
+    super.provinceId,
+    this.playerId,
+    this.condition,
+    this.wonAt,
+  );
+
+  final String playerId;
+  final VictoryCondition condition;
+  final DateTime wonAt;
+}
+
+/// A nation about to win by [condition] doesn't hold it any more.
+class VictoryPrevented extends GameEvent {
+  const VictoryPrevented(
+    super.time,
+    super.provinceId,
+    this.playerId,
+    this.condition,
+  );
+
+  final String playerId;
+  final VictoryCondition condition;
+}
+
+/// The match is over: [winnerId] won it by [condition] (null: nobody, the
+/// last nations fell together).
+class MatchWon extends GameEvent {
+  const MatchWon(super.time, super.provinceId, this.winnerId, this.condition);
+
+  final String? winnerId;
+  final VictoryCondition condition;
 }
 
 /// A nation's stock couldn't pay its buildings' upkeep: none of them work

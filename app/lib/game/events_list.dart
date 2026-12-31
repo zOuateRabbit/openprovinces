@@ -4,10 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../map/details.dart' show buildingNames, formatDuration, formatMen;
 import '../map/player_colors.dart';
 import 'battle_report.dart';
+import 'clock_bar.dart' show formatStoryTime;
 import 'game_controller.dart';
 
 /// The kinds of events, for the filter chips.
-enum EventKind { battles, cities, buildings, armies }
+enum EventKind { battles, cities, buildings, armies, victory }
 
 /// The chips' labels.
 const eventKindNames = {
@@ -15,11 +16,12 @@ const eventKindNames = {
   EventKind.cities: 'Cities',
   EventKind.buildings: 'Buildings',
   EventKind.armies: 'Armies',
+  EventKind.victory: 'Victory',
 };
 
 /// [e]'s kind: battles (start, days, end, and shelling), cities (captures,
-/// rebellions), buildings (and guns made), or armies (broke, surrendered,
-/// destroyed, exhausted).
+/// rebellions), buildings (and guns made), armies (broke, surrendered,
+/// destroyed, exhausted), or victory (and nations defeated).
 EventKind kindOf(GameEvent e) => switch (e) {
   BattleStarted() ||
   BattleDay() ||
@@ -37,6 +39,10 @@ EventKind kindOf(GameEvent e) => switch (e) {
   ArmySurrendered() ||
   ArmyDestroyed() ||
   ArmyExhausted() => EventKind.armies,
+  NationDefeated() ||
+  VictoryNear() ||
+  VictoryPrevented() ||
+  MatchWon() => EventKind.victory,
 };
 
 /// The players [e] is about: who fought, took, lost, built... (An army's
@@ -63,7 +69,11 @@ Set<String> playersIn(GameEvent e) => switch (e) {
   RailwayCut(:final ownerId) ||
   GunTargetReached(:final ownerId) => {ownerId},
   BuildingsStopped(:final playerId) ||
-  BuildingsRestarted(:final playerId) => {playerId},
+  BuildingsRestarted(:final playerId) ||
+  NationDefeated(:final playerId) ||
+  VictoryNear(:final playerId) ||
+  VictoryPrevented(:final playerId) => {playerId},
+  MatchWon(:final winnerId) => {?winnerId},
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) ||
@@ -237,7 +247,11 @@ String? actorOf(GameEvent e) => switch (e) {
   RailwayCut(:final ownerId) ||
   GunTargetReached(:final ownerId) => ownerId,
   BuildingsStopped(:final playerId) ||
-  BuildingsRestarted(:final playerId) => playerId,
+  BuildingsRestarted(:final playerId) ||
+  NationDefeated(:final playerId) ||
+  VictoryNear(:final playerId) ||
+  VictoryPrevented(:final playerId) => playerId,
+  MatchWon(:final winnerId) => winnerId,
   ArmyBroke(:final ownerId) ||
   ArmySurrendered(:final ownerId) ||
   ArmyDestroyed(:final ownerId) ||
@@ -268,6 +282,13 @@ String eventText(GameState state, GameMap map, GameEvent e) {
   // at Midvale".
   String shelled(String ownerId, String? armyName) =>
       armyName == null ? at : "${player(ownerId)}'s $armyName $where";
+  // What a nation holds to win.
+  String held(VictoryCondition condition) => switch (condition) {
+    VictoryCondition.enemiesDefeated => 'the field alone',
+    VictoryCondition.allCapitals => 'all capitals',
+    VictoryCondition.provinceShare =>
+      '${state.settings.victory.provincePercent} % of the provinces',
+  };
 
   return switch (e) {
     BattleStarted(:final playerIds) =>
@@ -345,6 +366,16 @@ String eventText(GameState state, GameMap map, GameEvent e) {
       "${player(playerId)}'s buildings stopped: upkeep unpaid",
     BuildingsRestarted(:final playerId) =>
       "${player(playerId)}'s buildings work again",
+    NationDefeated(:final playerId) => '${player(playerId)} is defeated',
+    VictoryNear(:final playerId, :final condition, :final wonAt) =>
+      '${player(playerId)} holds ${held(condition)}, and wins on '
+          '${formatStoryTime(wonAt)} unless stopped',
+    VictoryPrevented(:final playerId, :final condition) =>
+      '${player(playerId)} no longer holds ${held(condition)}',
+    MatchWon(:final winnerId) =>
+      winnerId == null
+          ? 'The match is over: nobody is left'
+          : '${player(winnerId)} won the match',
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) =>
       "${player(ownerId)}'s $armyName broke $where, "
           'retreating to ${city(retreatToId)}',

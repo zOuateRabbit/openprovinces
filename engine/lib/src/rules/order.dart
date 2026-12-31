@@ -24,6 +24,13 @@ sealed class Order {
   /// [state] with this order given by [playerId].
   GameState apply(GameState state, GameMap map, String playerId);
 
+  /// [apply], unless the match is over: then a StateError says so. What
+  /// the app and the server use for a player's orders.
+  GameState give(GameState state, GameMap map, String playerId) {
+    if (state.victory != null) throw StateError('The match is over');
+    return apply(state, map, playerId);
+  }
+
   /// Its name in JSON, e.g. "march".
   String get kind;
 

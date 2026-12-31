@@ -19,6 +19,7 @@ import 'road_control.dart';
 import 'road_meetings.dart';
 import 'trenches.dart';
 import 'upkeep.dart';
+import 'victory.dart';
 
 /// The longest slice of story time [advance] handles in one go. A long
 /// advance (a big frame at high speed, a server catching up) is cut into
@@ -32,19 +33,26 @@ const maxSlice = Duration(hours: 1);
 /// have started and fought, provinces have recruited, and the clock has
 /// moved on. The state given is left unchanged.
 ///
-/// Worked out in slices of at most [maxSlice], one after the other.
+/// Worked out in slices of at most [maxSlice], one after the other. A match
+/// that is won stops there, whatever time is left: over, it stays as it is.
 GameState advance(GameState state, GameMap map, Duration elapsed) {
   if (map.id != state.mapId) {
     throw ArgumentError('State is for map ${state.mapId}, not ${map.id}');
   }
+  if (state.victory != null) return state;
   var next = withRoadControl(state, map);
   var left = elapsed;
   // At least one slice, even for 0: it starts the battles due now.
   do {
-    final slice = left < maxSlice ? left : maxSlice;
+    var slice = left < maxSlice ? left : maxSlice;
+    // Up to the moment a victory is due, so the match ends right then.
+    final untilWon = nextVictory(next)?.difference(next.gameTime);
+    if (untilWon != null && untilWon > Duration.zero && untilWon < slice) {
+      slice = untilWon;
+    }
     next = _advanceSlice(next, map, slice);
     left -= slice;
-  } while (left > Duration.zero);
+  } while (left > Duration.zero && next.victory == null);
   return next;
 }
 
@@ -146,7 +154,9 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   // 6. If the slice crossed story midnight: each player's snapshot, for
   //    the History sheet.
   if (!midnight.isAfter(next.gameTime)) next = takeSnapshot(next, midnight);
-  return next;
+
+  // 7. Who is out of the match, and whether it is won.
+  return checkVictory(next, map);
 }
 
 /// [state] with [before] (the army as it was before marching) stopped in

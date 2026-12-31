@@ -28,6 +28,8 @@ bool toastWorthy(GameEvent e, String playerId) => switch (e) {
   // Our buildings stopping, or working again.
   BuildingsStopped(playerId: final id) ||
   BuildingsRestarted(playerId: final id) => id == playerId,
+  // Everyone's business.
+  NationDefeated() || VictoryNear() || VictoryPrevented() || MatchWon() => true,
   // An army's end: ours, or one that fought us (two players for now).
   ArmyBroke() || ArmySurrendered() || ArmyDestroyed() => true,
   // A forced march ending: only our own armies'.

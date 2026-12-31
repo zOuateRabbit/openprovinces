@@ -59,6 +59,22 @@ Map<String, dynamic> gameStateToJson(GameState state) => {
   },
   'events': [for (final e in state.events) _eventToJson(e)],
   'history': [for (final d in state.history) _dayToJson(d)],
+  'claims': [
+    for (final c in state.claims)
+      {
+        'playerId': c.playerId,
+        'condition': c.condition.name,
+        'since': _time(c.since),
+      },
+  ],
+  'victory': switch (state.victory) {
+    null => null,
+    final v => {
+      'winnerId': v.winnerId,
+      'condition': v.condition.name,
+      'time': _time(v.time),
+    },
+  },
 };
 
 /// The [GameState] saved in [json] by [gameStateToJson]. Throws a
@@ -112,8 +128,28 @@ GameState gameStateFromJson(Map<String, dynamic> json) {
     },
     events: [for (final e in _list(json['events'])) _eventFromJson(e)],
     history: [for (final d in _list(json['history'])) _dayFromJson(d)],
+    // Both missing in saves from before matches could be won.
+    claims: [
+      for (final c in _list(json['claims'] ?? const []))
+        VictoryClaim(
+          c['playerId'] as String,
+          _condition(c['condition']),
+          _parseTime(c['since']),
+        ),
+    ],
+    victory: switch (json['victory'] as _Json?) {
+      null => null,
+      final v => Victory(
+        v['winnerId'] as String?,
+        _condition(v['condition']),
+        _parseTime(v['time']),
+      ),
+    },
   );
 }
+
+VictoryCondition _condition(Object? name) =>
+    VictoryCondition.values.byName(name as String);
 
 // --- Small helpers -------------------------------------------------------
 
@@ -575,6 +611,26 @@ _Json _eventToJson(GameEvent e) => {
       'converted': converted,
     },
     RailwayCut(:final ownerId) => {'type': 'RailwayCut', 'ownerId': ownerId},
+    NationDefeated(:final playerId) => {
+      'type': 'NationDefeated',
+      'playerId': playerId,
+    },
+    VictoryNear(:final playerId, :final condition, :final wonAt) => {
+      'type': 'VictoryNear',
+      'playerId': playerId,
+      'condition': condition.name,
+      'wonAt': _time(wonAt),
+    },
+    VictoryPrevented(:final playerId, :final condition) => {
+      'type': 'VictoryPrevented',
+      'playerId': playerId,
+      'condition': condition.name,
+    },
+    MatchWon(:final winnerId, :final condition) => {
+      'type': 'MatchWon',
+      'winnerId': winnerId,
+      'condition': condition.name,
+    },
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) => {
       'type': 'ArmyBroke',
       'ownerId': ownerId,
@@ -705,6 +761,26 @@ GameEvent _eventFromJson(_Json json) {
       converted: json['converted'] as bool? ?? false, // new: may miss
     ),
     'RailwayCut' => RailwayCut(time, at, s('ownerId'), roadId: road!),
+    'NationDefeated' => NationDefeated(time, at, s('playerId')),
+    'VictoryNear' => VictoryNear(
+      time,
+      at,
+      s('playerId'),
+      _condition(json['condition']),
+      _parseTime(json['wonAt']),
+    ),
+    'VictoryPrevented' => VictoryPrevented(
+      time,
+      at,
+      s('playerId'),
+      _condition(json['condition']),
+    ),
+    'MatchWon' => MatchWon(
+      time,
+      at,
+      sn('winnerId'),
+      _condition(json['condition']),
+    ),
     'ArmyBroke' => ArmyBroke(
       time,
       at,

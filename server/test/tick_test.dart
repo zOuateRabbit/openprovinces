@@ -127,6 +127,37 @@ void main() {
       expect(ticked.match.state.gameTime, start.add(const Duration(days: 1)));
     });
 
+    test('a match won on the way: it stops there, later orders refused', () {
+      final start = game(speed: 60);
+      // Eastholm has nothing left: Westmark wins at the first step.
+      final won = start.copyWith(
+        armies: [
+          for (final a in start.armies)
+            if (a.ownerId == 'p1') a,
+        ],
+        provinces: {
+          for (final MapEntry(:key, :value) in start.provinces.entries)
+            key: value.ownerId == 'p2'
+                ? ProvinceState(ownerId: null, morale: 50)
+                : value,
+        },
+      );
+      final ticked = tickWithOrders(
+        (map: 'test_map', updatedAt: noon, state: won),
+        map,
+        minute,
+        [pending(1, march.toJson(), after: const Duration(seconds: 50))],
+      );
+      expect(ticked.match.state.victory!.winnerId, 'p1');
+      expect(
+        ticked.match.state.gameTime.isBefore(
+          start.gameTime.add(const Duration(hours: 20)),
+        ),
+        isTrue,
+      );
+      expect(ticked.outcomes.single.reason, 'The match is over');
+    });
+
     test('a match not ticked yet: stamped, its orders given at once', () {
       final ticked = tickWithOrders(match(), map, noon, [
         pending(1, march.toJson()),
