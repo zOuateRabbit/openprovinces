@@ -467,6 +467,14 @@ final List<WikiArticle> wikiArticles = [
         'time of new track. A captured station is off: '
         'repair it, then switch it on in the city panel.',
       ),
+      WikiText(
+        'Nations can have different track: standard or wide. Track of the '
+        'other gauge is purple on the map. Under the station\'s switch, '
+        'choose to keep it, only repaired, or to convert it to yours, for '
+        '${_percent(railwayConversionShare)} of the price and time of new '
+        'track. Armies can ride track you keep, but where two gauges meet '
+        'they board another train.',
+      ),
       const WikiTitle('Upkeep and damage'),
       WikiText(
         'Buildings cost ${_percent(buildingUpkeepShare)} of their price a '

@@ -235,9 +235,22 @@ class DetailLines extends StatelessWidget {
     if (railway == null) return null;
     String km(List<KmSpan> spans) =>
         spans.fold(0.0, (sum, s) => sum + s.length).toStringAsFixed(1);
-    if (railwayWhole(state, r)) return 'Railway: all along';
+    final gauge = _gaugeText(railway, km);
+    if (railwayWhole(state, r)) return 'Railway: all along$gauge';
     return 'Railway: ${km(railway.working)} of ${r.length.toStringAsFixed(1)} '
-        'km${railway.damaged.isEmpty ? '' : ', ${km(railway.damaged)} km damaged'}';
+        'km${railway.damaged.isEmpty ? '' : ', ${km(railway.damaged)} km damaged'}'
+        '$gauge';
+  }
+
+  /// [railway]'s gauge: " · wide", or " · 5.0 km wide, 10.0 km standard".
+  /// Empty in a match where all nations have the same.
+  String _gaugeText(Railway railway, String Function(List<KmSpan>) km) {
+    if ({for (final p in state.players) p.gauge}.length < 2) return '';
+    final wide = trackNotOf(railway, RailGauge.standard);
+    final standard = trackNotOf(railway, RailGauge.wide);
+    if (wide.isEmpty) return ' · standard';
+    if (standard.isEmpty) return ' · wide';
+    return ' · ${km(wide)} km wide, ${km(standard)} km standard';
   }
 
   /// 4.0 -> "4", 2.5 -> "2.5": no ".0" on whole numbers.

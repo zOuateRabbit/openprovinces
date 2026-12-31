@@ -342,7 +342,7 @@ void main() {
       final state = workOnRailways(game(gauge: RailGauge.wide), map, day);
       expectSpans(working(state), [(0, 5)]);
       expectSpans(wide(state), [(0, 5)]);
-      expect(stationWork(state, map, 'B')!.otherGauge, isFalse);
+      expect(stationWork(state, map, 'B')!.otherGaugeKm, 0);
       expectSpans(wide(workOnRailways(game(), map, day)), []);
     });
 
@@ -355,7 +355,7 @@ void main() {
     test('kept track is repaired as it is, then its own goes on', () {
       final start = only(other);
       final report = stationWork(start, map, 'B')!;
-      expect(report.otherGauge, isTrue);
+      expect(report.otherGaugeKm, closeTo(6, 1e-6));
       expect((report.repairing, report.converting), (1, 0));
       final state = workOnRailways(start, map, day);
       // 3 km repaired in 0.15 day, then 4.25 km laid.

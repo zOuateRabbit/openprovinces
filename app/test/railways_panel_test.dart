@@ -21,12 +21,16 @@ void main() {
   });
 
   /// Westmark (p1) owns A and Northwood (B), with a railway station there.
-  GameState withStation({Map<String, Railway> railways = const {}}) {
+  /// Eastholm's track is of [enemyGauge], Westmark's standard.
+  GameState withStation({
+    Map<String, Railway> railways = const {},
+    RailGauge enemyGauge = RailGauge.standard,
+  }) {
     final state = newGame(
       map: map,
-      players: const [
-        Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
-        Player(id: 'p2', name: 'Eastholm', capitalId: 'E'),
+      players: [
+        const Player(id: 'p1', name: 'Westmark', capitalId: 'A'),
+        Player(id: 'p2', name: 'Eastholm', capitalId: 'E', gauge: enemyGauge),
       ],
       start: DateTime.utc(1914, 6, 1),
       extraOwners: {'B': 'p1'},
@@ -45,41 +49,83 @@ void main() {
     );
   }
 
-  testWidgets('the station\'s switch pauses it and says what it does', (
-    tester,
-  ) async {
+  GameController controller(GameState state) {
     final game = GameController(
       map: map,
       playerId: 'p1',
-      state: withStation(),
+      state: state,
       vsync: const TestVSync(),
       paused: true,
     );
     addTearDown(game.dispose);
-    Future<void> open(String city) async {
-      game.clickOn(province: map.province(city));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: ListenableBuilder(
-                listenable: game,
-                builder: (context, _) => CityOrders(
-                  key: ValueKey(city),
-                  game: game,
-                  provinceId: city,
-                ),
-              ),
+    return game;
+  }
+
+  /// Shows the orders of [city], selected in [game].
+  Future<void> open(WidgetTester tester, GameController game, String city) {
+    game.clickOn(province: map.province(city));
+    return tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ListenableBuilder(
+              listenable: game,
+              builder: (context, _) =>
+                  CityOrders(key: ValueKey(city), game: game, provinceId: city),
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    await open('A'); // no station there
+  testWidgets('track of the other gauge: keep it or convert it, even while '
+      'the station is off', (tester) async {
+    final r4 = Railway(
+      damaged: const [KmSpan(0, 12)],
+      wide: const [KmSpan(0, 12)],
+    );
+    // Northwood holds its half of the road at least.
+    final state = setRailwaysPaused(
+      withRoadControl(
+        withStation(railways: {'r4': r4}, enemyGauge: RailGauge.wide),
+        map,
+      ),
+      'p1',
+      'B',
+      true,
+    );
+    final km = stationWork(state, map, 'B')!.otherGaugeKm;
+    expect(km, greaterThan(0));
+    final game = controller(state);
+    await open(tester, game, 'B');
+    expect(
+      find.text('${km.toStringAsFixed(1)} km of wide track, yours is standard'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Only repaired'), findsOneWidget);
+    expect(find.textContaining(conversionCostText(km)), findsOneWidget);
+
+    await tester.tap(find.text('Convert'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final province = game.state.provinces['B']!;
+    expect((province.convertsTrack, province.railwaysPaused), (true, true));
+    expect(find.textContaining('Made standard, for'), findsOneWidget);
+  });
+
+  test('what converting costs, in words', () {
+    expect(conversionCostText(12), '4.2k money, 6k materials');
+  });
+
+  testWidgets('the station\'s switch pauses it and says what it does', (
+    tester,
+  ) async {
+    final game = controller(withStation());
+    await open(tester, game, 'A'); // no station there
     expect(find.text('Railways'), findsNothing);
 
-    await open('B');
+    await open(tester, game, 'B');
+    expect(find.text('Convert'), findsNothing); // nothing to choose
     final roads = map.roadsOf('B').length;
     expect(find.textContaining('Laying track on $roads road'), findsOneWidget);
     await tester.tap(find.text('Railways'));
@@ -95,7 +141,7 @@ void main() {
           repairing: repairing,
           converting: converting,
           laying: laying,
-          otherGauge: converting > 0,
+          otherGaugeKm: 0,
         ));
     expect(
       line(StationWork.working, 1, 0, 2),
@@ -127,12 +173,18 @@ void main() {
   });
 
   testWidgets('hovering a road tells its track', (tester) async {
-    Future<void> show(Railway railway) => tester.pumpWidget(
+    Future<void> show(
+      Railway railway, [
+      RailGauge enemyGauge = RailGauge.standard,
+    ]) => tester.pumpWidget(
       MaterialApp(
         home: Material(
           child: DetailLines(
             map: map,
-            state: withStation(railways: {'r4': railway}),
+            state: withStation(
+              railways: {'r4': railway},
+              enemyGauge: enemyGauge,
+            ),
             item: map.road('r4'),
           ),
         ),
@@ -147,6 +199,18 @@ void main() {
     );
     await show(Railway(working: const [KmSpan(0, 15)]));
     expect(find.text('Railway: all along'), findsOneWidget);
+
+    // Its gauge too, when nations have different ones.
+    await show(Railway(working: const [KmSpan(0, 15)]), RailGauge.wide);
+    expect(find.text('Railway: all along · standard'), findsOneWidget);
+    await show(
+      Railway(working: const [KmSpan(0, 15)], wide: const [KmSpan(10, 15)]),
+      RailGauge.wide,
+    );
+    expect(
+      find.text('Railway: all along · 5.0 km wide, 10.0 km standard'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('track and damaged track paint, light and dark', (tester) async {
@@ -158,7 +222,14 @@ void main() {
           working: const [KmSpan(0, 6)],
           damaged: const [KmSpan(6, 12)],
         ),
+        // Of the other gauge, half of it damaged.
+        'r2': Railway(
+          working: const [KmSpan(0, 7.5)],
+          damaged: const [KmSpan(7.5, 15)],
+          wide: const [KmSpan(3, 15)],
+        ),
       },
+      enemyGauge: RailGauge.wide,
     );
     final transform = TransformationController();
     addTearDown(transform.dispose);

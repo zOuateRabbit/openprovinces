@@ -114,14 +114,15 @@ List<KmSpan> trackNotOf(Railway railway, RailGauge gauge) {
 enum StationWork { paused, stopped, waiting, working, done }
 
 /// What a railway station is doing, and along how many of its roads its
-/// next job is to repair track, to convert it, and to lay it. [otherGauge]:
-/// whether it reaches track that isn't of its owner's gauge.
+/// next job is to repair track, to convert it, and to lay it.
+/// [otherGaugeKm]: how much track it reaches that isn't of its owner's
+/// gauge.
 typedef StationReport = ({
   StationWork work,
   int repairing,
   int converting,
   int laying,
-  bool otherGauge,
+  double otherGaugeKm,
 });
 
 /// What [provinceId]'s railway station is doing; null if it has none.
@@ -133,7 +134,7 @@ StationReport? stationWork(GameState state, GameMap map, String provinceId) {
   var repairing = 0;
   var converting = 0;
   var laying = 0;
-  var otherGauge = false;
+  var otherGaugeKm = 0.0;
   for (final road in map.roadsOf(provinceId)) {
     final left = _workLeft(state, road, provinceId, owner);
     if (left.toRepair.isNotEmpty) {
@@ -143,7 +144,7 @@ StationReport? stationWork(GameState state, GameMap map, String provinceId) {
     } else if (left.toLay.isNotEmpty) {
       laying++;
     }
-    otherGauge = otherGauge || left.otherGauge;
+    otherGaugeKm += left.otherGaugeKm;
   }
   final short = railwayCostPerKm.keys.any(
     (r) => state.stockOf(owner, r) < railwayReserve + 1,
@@ -163,7 +164,7 @@ StationReport? stationWork(GameState state, GameMap map, String provinceId) {
     repairing: repairing,
     converting: converting,
     laying: laying,
-    otherGauge: otherGauge,
+    otherGaugeKm: otherGaugeKm,
   );
 }
 
@@ -225,14 +226,14 @@ GameState workOnRailways(GameState state, GameMap map, Duration elapsed) {
 }
 
 /// What [owner]'s station in [cityId] can reach along [road] (null:
-/// nothing), and what is left to do there. [otherGauge]: whether some of
-/// the track there isn't of [owner]'s gauge.
+/// nothing), and what is left to do there. [otherGaugeKm]: how much of the
+/// track there isn't of [owner]'s gauge.
 ({
   KmSpan? reach,
   List<KmSpan> toRepair,
   List<KmSpan> toConvert,
   List<KmSpan> toLay,
-  bool otherGauge,
+  double otherGaugeKm,
 })
 _workLeft(GameState state, Road road, String cityId, String owner) {
   final fromA = road.provinceA == cityId;
@@ -243,7 +244,7 @@ _workLeft(GameState state, Road road, String cityId, String owner) {
       toRepair: const [],
       toConvert: const [],
       toLay: const [],
-      otherGauge: false,
+      otherGaugeKm: 0,
     );
   }
   final railway = state.railways[road.id] ?? Railway();
@@ -256,7 +257,7 @@ _workLeft(GameState state, Road road, String cityId, String owner) {
     toRepair: _without(_shared(railway.damaged, [reach]), toConvert),
     toConvert: toConvert,
     toLay: _without([reach], [...railway.working, ...railway.damaged]),
-    otherGauge: other.isNotEmpty,
+    otherGaugeKm: _km(other),
   );
 }
 

@@ -91,6 +91,13 @@ String stationLine(StationReport station) {
   }
 }
 
+/// What converting [km] of track to another gauge costs: "4.2k money, 6k
+/// materials".
+String conversionCostText(double km) => [
+  for (final MapEntry(key: r, value: price) in railwayCostPerKm.entries)
+    '${formatMen((price * railwayConversionShare * km).round())} ${r.name}',
+].join(', ');
+
 /// What each building improves, and its level 1 factor (a farm: ×1.5
 /// food). The recruitment office has none: it is an on/off switch.
 const buildingEffects = {

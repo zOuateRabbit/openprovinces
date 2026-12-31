@@ -269,7 +269,7 @@ and armies do.
   has to board again). A forced march adds nothing on a train and costs no
   morale there. A broken army flees on foot.
 - Bots ride trains, and build stations (see §9, Bots).
-- **Gauges** (the rules are built in the engine): each nation's track is
+- **Gauges** (built, but no way to choose yours yet): each nation's track is
   standard or wide. Stations lay their owner's gauge, and each piece of
   track keeps its own when it changes hands.
   - A station **keeps** track of the other gauge, only repaired (the
@@ -279,10 +279,12 @@ and armies do.
   - Armies ride kept track, but where two gauges meet they change trains:
     they board again (6 hours, 2 at a station). Routes count it.
   - Bots keep the track they capture.
-  - Next (decided, not built): the choice next to the station's switch,
-    and the other gauge shown on the map. Then a first **new game screen**:
-    your nation, and a match setting: "Same for everyone" (the default:
-    all standard) or "Each nation its own", with your gauge.
+  - The choice is under the station's switch, with the km and the price,
+    also while the station is off. Track of the other gauge than the
+    player's has purple sleepers; hovering a road gives its gauge.
+  - Next (decided, not built): a first **new game screen**: your nation,
+    and a match setting: "Same for everyone" (the default: all standard)
+    or "Each nation its own", with your gauge.
 
 ## 5. Recruitment
 

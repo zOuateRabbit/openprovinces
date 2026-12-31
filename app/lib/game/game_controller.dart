@@ -300,6 +300,15 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Has the selected city's railway station convert the track of another
+  /// gauge it reaches, or keep it.
+  void setSelectedConvertsTrack(bool convert) {
+    final province = selectedProvince;
+    if (province == null) return;
+    _give([ConvertTrackOrder(province.id, convert)]);
+    notifyListeners();
+  }
+
   /// Sets the selected army's troop target to [men] (null: it no longer
   /// refills), if it is ours.
   void setSelectedTroopTarget(int? men) {

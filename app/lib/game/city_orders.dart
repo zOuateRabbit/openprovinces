@@ -72,7 +72,8 @@ class _CityOrdersState extends State<CityOrders> {
             value: !province.recruitmentPaused,
             onChanged: (on) => game.setSelectedRecruitmentPaused(!on),
           ),
-        if (stationWork(game.state, game.map, provinceId) case final station?)
+        if (stationWork(game.state, game.map, provinceId)
+            case final station?) ...[
           SwitchListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
@@ -81,6 +82,9 @@ class _CityOrdersState extends State<CityOrders> {
             value: station.work != StationWork.paused,
             onChanged: (on) => game.setSelectedRailwaysPaused(!on),
           ),
+          if (station.otherGaugeKm > 0)
+            _otherGauge(theme, province, station.otherGaugeKm),
+        ],
         const SizedBox(height: 8),
         Text('BUILDINGS', style: theme.textTheme.labelSmall),
         const SizedBox(height: 8),
@@ -113,6 +117,45 @@ class _CityOrdersState extends State<CityOrders> {
             province.makingGun != null ||
             province.targetGuns > 0)
           _guns(theme, province),
+      ],
+    );
+  }
+
+  /// The [km] of track the station reaches that isn't of its owner's gauge:
+  /// keep it or convert it, and what that means. Also while the station is
+  /// off, to choose before it spends anything.
+  Widget _otherGauge(ThemeData theme, ProvinceState province, double km) {
+    final hint = theme.textTheme.bodySmall;
+    final own = gaugeOf(game.state, province.ownerId!);
+    final other = RailGauge.values.firstWhere((g) => g != own);
+    final cost = conversionCostText(km);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${km.toStringAsFixed(1)} km of ${other.name} track, '
+          'yours is ${own.name}',
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 4),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Keep')),
+            ButtonSegment(value: true, label: Text('Convert')),
+          ],
+          selected: {province.convertsTrack},
+          showSelectedIcon: false,
+          onSelectionChanged: (picked) =>
+              game.setSelectedConvertsTrack(picked.single),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          province.convertsTrack
+              ? 'Made ${own.name}, for $cost.'
+              : 'Only repaired: armies change trains where the gauges meet. '
+                    'Converting costs $cost.',
+          style: hint,
+        ),
       ],
     );
   }

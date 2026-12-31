@@ -131,6 +131,7 @@ class MapPainter extends CustomPainter {
         from = to;
       }
       if (state.railways[road.id] case final railway?) {
+        final otherGauge = _otherGauge(railway);
         for (final (spans, damaged) in [
           (railway.working, false),
           (railway.damaged, true),
@@ -143,6 +144,9 @@ class MapPainter extends CustomPainter {
               span.toKm * pxPerKm,
               s,
               damaged: damaged,
+              otherGauge: (px) => otherGauge.any(
+                (o) => o.fromKm <= px / pxPerKm && px / pxPerKm <= o.toKm,
+              ),
             );
           }
         }
@@ -835,9 +839,16 @@ class MapPainter extends CustomPainter {
     label.paint(canvas, topLeft);
   }
 
+  /// The track of [railway] that isn't of the player's gauge.
+  List<KmSpan> _otherGauge(Railway railway) {
+    final player = state.players.where((p) => p.id == playerId).firstOrNull;
+    return player == null ? const [] : trackNotOf(railway, player.gauge);
+  }
+
   /// A railway along a road's [line], from [from] to [to] pixels: its
-  /// sleepers, across the road (so its holder's colour still shows).
-  /// [damaged]: small red crosses, further apart.
+  /// sleepers, across the road (so its holder's colour still shows), purple
+  /// where it is of [otherGauge] than the player's. [damaged]: small red
+  /// crosses, further apart, with purple sleepers between them there.
   void _paintTrack(
     Canvas canvas,
     PathMetric line,
@@ -845,27 +856,43 @@ class MapPainter extends CustomPainter {
     double to,
     double s, {
     required bool damaged,
+    required bool Function(double px) otherGauge,
   }) {
-    final paint = Paint()
-      ..color = damaged ? Colors.red.shade700 : _ink
+    Paint stroke(Color color) => Paint()
+      ..color = color
       ..strokeWidth = 1.5 * s
       ..style = PaintingStyle.stroke;
-    final gap = (damaged ? 10 : 6) * s;
-    final half = (damaged ? 3 : 4) * s;
+    final own = stroke(_ink);
+    final other = stroke(
+      dark ? Colors.purpleAccent.shade100 : Colors.purple.shade600,
+    );
+    final broken = stroke(Colors.red.shade700);
+
+    void sleeper(double px, Paint paint) {
+      final at = line.getTangentForOffset(px);
+      if (at == null) return;
+      final across = Offset(-at.vector.dy, at.vector.dx) * (4 * s);
+      canvas.drawLine(at.position - across, at.position + across, paint);
+    }
+
     // At the same spots along the road whatever the span, so they don't
     // slide as track is laid.
+    final gap = (damaged ? 10 : 6) * s;
     for (var i = (from / gap).ceil(); i * gap <= to; i++) {
-      final at = line.getTangentForOffset(i * gap);
-      if (at == null) break;
-      final along = at.vector * half;
-      final across = Offset(-at.vector.dy, at.vector.dx) * half;
-      if (damaged) {
-        final (a, b) = (along + across, along - across);
-        canvas.drawLine(at.position - a, at.position + a, paint);
-        canvas.drawLine(at.position - b, at.position + b, paint);
-      } else {
-        canvas.drawLine(at.position - across, at.position + across, paint);
+      final px = i * gap;
+      if (!damaged) {
+        sleeper(px, otherGauge(px) ? other : own);
+        continue;
       }
+      final at = line.getTangentForOffset(px);
+      if (at == null) break;
+      final along = at.vector * (3 * s);
+      final across = Offset(-at.vector.dy, at.vector.dx) * (3 * s);
+      final (a, b) = (along + across, along - across);
+      canvas.drawLine(at.position - a, at.position + a, broken);
+      canvas.drawLine(at.position - b, at.position + b, broken);
+      final between = px + gap / 2;
+      if (between <= to && otherGauge(between)) sleeper(between, other);
     }
   }
 
