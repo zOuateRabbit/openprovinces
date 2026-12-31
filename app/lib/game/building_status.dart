@@ -93,6 +93,37 @@ String stationLine(StationReport station) {
   }
 }
 
+/// What its rail links give [provinceId], in words: "Linked to Westmark by
+/// rail: +25 % production"; for a capital, "2 cities linked by rail: +10 %
+/// production". Null for a city without link nor railway station.
+String? railLinkLine(GameState state, GameMap map, String provinceId) {
+  final province = state.provinces[provinceId]!;
+  final owner = province.ownerId;
+  if (owner == null) return null;
+  final links = railLinks(state, map, owner);
+  final factor = railLinkFactors(state, map, owner)[provinceId] ?? 1;
+  final percent = ((factor - 1) * 1000).round() / 10;
+  final bonus =
+      '+${percent.toStringAsFixed(1).replaceFirst('.0', '')} % production';
+  final capital = state.players.firstWhere((p) => p.id == owner).capitalId;
+  if (provinceId == capital) {
+    if (links.isEmpty) return null;
+    final cities = links.length == 1 ? '1 city' : '${links.length} cities';
+    return '$cities linked by rail: $bonus';
+  }
+  final name = map.province(capital).name;
+  return switch (links[provinceId]) {
+    RailLink.direct => 'Linked to $name by rail: $bonus',
+    RailLink.changing =>
+      'Linked to $name by rail: $bonus, halved by the change of gauge on '
+          'the way',
+    null when province.buildings.contains(Building.railwayStation) =>
+      'Not linked to $name: that takes working track all the way, on roads '
+          'you hold',
+    null => null,
+  };
+}
+
 /// What converting [km] of track to another gauge costs: "4.2k money, 6k
 /// materials".
 String conversionCostText(double km) => [

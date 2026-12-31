@@ -2,6 +2,7 @@ import '../model/game_map.dart';
 import '../model/game_state.dart';
 import '../model/match_state.dart';
 import 'buildings.dart';
+import 'rail_links.dart';
 import 'recruitment.dart';
 
 /// What each terrain produces per story day, per man of the province's base
@@ -67,16 +68,27 @@ Building bestForMaterials(Terrain terrain) =>
 
 /// What [provinceId] produces per story day for its owner: its terrain's
 /// mix × its base × [provinceFactor] (the same as recruitment), × a farm's
-/// or market's bonus, or for materials its mine's and sawmill's added up.
-/// Nothing if neutral.
+/// or market's bonus, or for materials its mine's and sawmill's added up,
+/// × its bonus for being linked by rail to the capital. Nothing if neutral.
+/// [linkFactors]: its owner's [railLinkFactors], if known already.
 Map<Resource, double> productionPerDay(
   GameState state,
   GameMap map,
-  String provinceId,
-) {
+  String provinceId, {
+  Map<String, double>? linkFactors,
+}) {
   final province = map.province(provinceId);
   final built = state.provinces[provinceId]!;
-  final factor = province.baseRecruitment * provinceFactor(state, provinceId);
+  final owner = built.ownerId;
+  final links =
+      linkFactors ??
+      (owner == null
+          ? const <String, double>{}
+          : railLinkFactors(state, map, owner));
+  final factor =
+      province.baseRecruitment *
+      provinceFactor(state, provinceId) *
+      (links[provinceId] ?? 1);
   double bonus(Resource r) => switch (r) {
     Resource.food => buildingFactor(built, Building.farm, farmFactor),
     Resource.money => buildingFactor(built, Building.market, marketFactor),
@@ -103,12 +115,14 @@ Map<Resource, double> nationalProductionPerDay(
   String playerId,
 ) {
   final total = {for (final r in Resource.values) r: 0.0};
+  final linkFactors = railLinkFactors(state, map, playerId);
   for (final MapEntry(key: id, value: p) in state.provinces.entries) {
     if (p.ownerId != playerId) continue;
     for (final MapEntry(key: r, value: amount) in productionPerDay(
       state,
       map,
       id,
+      linkFactors: linkFactors,
     ).entries) {
       total[r] = total[r]! + amount;
     }

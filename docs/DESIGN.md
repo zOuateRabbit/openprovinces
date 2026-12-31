@@ -271,6 +271,15 @@ and armies do.
   has to board again). A forced march adds nothing on a train and costs no
   morale there. A broken army flees on foot.
 - Bots ride trains, and build stations (see §9, Bots).
+- **Production** (built, `rules/rail_links.dart`): a city **linked** by rail
+  to its nation's capital makes **+25 %** food, materials and money (not
+  recruits), and the capital **+5 %** for each linked city, up to +25 %
+  *(placeholders)*. Linked: a chain of roads with working track all along,
+  wholly held by the nation, through cities it owns. One cut ends it for
+  every city behind; without the capital, no links.
+  - If the goods must change gauge on the way (no route of one gauge),
+    **half** of both bonuses *(placeholder)*.
+  - The city panel says whether the city is linked, and what it gives.
 - **Gauges** (built): each nation's track is standard or wide. Stations lay
   their owner's gauge, and each piece of track keeps its own when it
   changes hands.
@@ -423,9 +432,7 @@ economy (see Open questions).
     hills +60 / +30 %, forest +20 / +75 %, plains +20 / +30 %, urban +10 /
     +10 %. A city can have both, their bonuses add up. A bot short of
     materials (under 20k) builds the better one where it adds the most.
-    - Later (decided, not built): **railways raise production** too: a
-      city linked by rail to its capital makes a bit more of everything,
-      which makes its line worth cutting.
+    Railways raise production too (see §4, Railways).
   - **Factory** (20k / 20k, 2 days): makes **guns** (see Guns below);
     level 1 makes a gun every 12 h, each level twice as fast (6 h, then
     3 h).

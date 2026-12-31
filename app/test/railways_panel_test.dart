@@ -79,6 +79,50 @@ void main() {
     );
   }
 
+  testWidgets('linked by rail to the capital, or not: what it gives', (
+    tester,
+  ) async {
+    final all = [KmSpan(0, map.road('r1').length)]; // Westmark–Northwood
+    await open(tester, controller(withStation()), 'B');
+    expect(find.textContaining('Not linked to Westmark'), findsOneWidget);
+
+    final linked = withStation(railways: {'r1': Railway(working: all)});
+    await open(tester, controller(linked), 'B');
+    expect(
+      find.text('Linked to Westmark by rail: +25 % production'),
+      findsOneWidget,
+    );
+    await open(tester, controller(linked), 'A');
+    expect(find.text('1 city linked by rail: +5 % production'), findsOneWidget);
+  });
+
+  test('changing trains on the way: half, and why', () {
+    // Westmark to Northwood standard, on to Midvale wide.
+    Railway whole(String id, {bool wide = false}) {
+      final all = [KmSpan(0, map.road(id).length)];
+      return Railway(working: all, wide: wide ? all : const []);
+    }
+
+    final start = withStation(
+      railways: {'r1': whole('r1'), 'r4': whole('r4', wide: true)},
+    );
+    final state = start.copyWith(
+      provinces: {
+        ...start.provinces,
+        'C': ProvinceState(ownerId: 'p1', morale: 100),
+      },
+    );
+    expect(
+      railLinkLine(state, map, 'C'),
+      'Linked to Westmark by rail: +12.5 % production, halved by the change '
+      'of gauge on the way',
+    );
+    expect(
+      railLinkLine(state, map, 'A'),
+      '2 cities linked by rail: +7.5 % production',
+    );
+  });
+
   testWidgets('track of the other gauge: keep it or convert it, even while '
       'the station is off', (tester) async {
     final r4 = Railway(

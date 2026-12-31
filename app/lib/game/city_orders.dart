@@ -85,6 +85,14 @@ class _CityOrdersState extends State<CityOrders> {
           if (station.otherGaugeKm > 0)
             _otherGauge(theme, province, station.otherGaugeKm),
         ],
+        if (railLinkLine(game.state, game.map, provinceId) case final line?)
+          Row(
+            children: [
+              Icon(Icons.link, size: 18, color: hint?.color),
+              const SizedBox(width: 8),
+              Expanded(child: Text(line, style: hint)),
+            ],
+          ),
         const SizedBox(height: 8),
         Text('BUILDINGS', style: theme.textTheme.labelSmall),
         const SizedBox(height: 8),

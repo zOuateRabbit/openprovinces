@@ -509,6 +509,14 @@ final List<WikiArticle> wikiArticles = [
         'track. Armies can ride track you keep, but where two gauges meet '
         'they board another train.',
       ),
+      WikiText(
+        'A city linked to your capital by working track all the way, on '
+        'roads and through cities you hold, gives '
+        '${_percent(railLinkBonus)} more food, materials and money, and your '
+        'capital ${_percent(capitalLinkBonus)} more for each such city (at '
+        'most ${_percent(capitalLinkBonusMax)}). A change of gauge on the '
+        'way halves it. One cut, and every city behind it loses its bonus.',
+      ),
       const WikiTitle('Upkeep and damage'),
       WikiText(
         'Buildings cost ${_percent(buildingUpkeepShare)} of their price a '
