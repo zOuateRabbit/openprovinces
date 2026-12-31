@@ -36,6 +36,10 @@ Map<String, dynamic> gameStateToJson(GameState state) => {
         for (final s in value) {'ownerId': s.ownerId, 'toKm': s.toKm},
       ],
   },
+  'railways': {
+    for (final MapEntry(:key, :value) in state.railways.entries)
+      key: _railwayToJson(value),
+  },
   'armies': [for (final a in state.armies) _armyToJson(a)],
   'battles': [for (final b in state.battles) _battleToJson(b)],
   'barrages': [for (final b in state.barrages) _barrageToJson(b)],
@@ -82,6 +86,12 @@ GameState gameStateFromJson(Map<String, dynamic> json) {
           for (final s in _list(value))
             RoadStretch(s['ownerId'] as String?, _double(s['toKm'])),
         ],
+    },
+    // Missing in saves from before railways.
+    railways: {
+      for (final MapEntry(:key, :value)
+          in (json['railways'] as _Json? ?? const {}).entries)
+        key: _railwayFromJson(value as _Json),
     },
     armies: [for (final a in _list(json['armies'])) _armyFromJson(a)],
     battles: [for (final b in _list(json['battles'])) _battleFromJson(b)],
@@ -207,6 +217,7 @@ _Json _provinceToJson(ProvinceState p) => {
   },
   'queue': [for (final b in p.queue) b.name],
   'recruitmentPaused': p.recruitmentPaused,
+  'railwaysPaused': p.railwaysPaused,
   'guns': p.guns,
   'gunWear': p.gunWear,
   'makingGun': switch (p.makingGun) {
@@ -244,6 +255,8 @@ ProvinceState _provinceFromJson(_Json json) {
           ),
     queue: [for (final b in _strings(json['queue'])) Building.values.byName(b)],
     recruitmentPaused: json['recruitmentPaused'] as bool,
+    // Missing in saves from before railways.
+    railwaysPaused: json['railwaysPaused'] as bool? ?? false,
     guns: json['guns'] as int,
     gunWear: _double(json['gunWear']),
     makingGun: g == null
@@ -322,6 +335,26 @@ Army _armyFromJson(_Json json) {
     dugIn: _double(json['dugIn']),
   );
 }
+
+// --- Railways ----------------------------------------------------------------
+
+List<_Json> _spansToJson(List<KmSpan> spans) => [
+  for (final s in spans) {'fromKm': s.fromKm, 'toKm': s.toKm},
+];
+
+List<KmSpan> _spansFromJson(Object? json) => [
+  for (final s in _list(json)) KmSpan(_double(s['fromKm']), _double(s['toKm'])),
+];
+
+_Json _railwayToJson(Railway r) => {
+  'working': _spansToJson(r.working),
+  'damaged': _spansToJson(r.damaged),
+};
+
+Railway _railwayFromJson(_Json json) => Railway(
+  working: _spansFromJson(json['working']),
+  damaged: _spansFromJson(json['damaged']),
+);
 
 // --- Battles and barrages --------------------------------------------------
 
@@ -521,6 +554,12 @@ _Json _eventToJson(GameEvent e) => {
         'repaired': repaired,
         'level': level,
       },
+    RailwayFinished(:final ownerId, :final repaired) => {
+      'type': 'RailwayFinished',
+      'ownerId': ownerId,
+      'repaired': repaired,
+    },
+    RailwayCut(:final ownerId) => {'type': 'RailwayCut', 'ownerId': ownerId},
     ArmyBroke(:final ownerId, :final armyName, :final retreatToId) => {
       'type': 'ArmyBroke',
       'ownerId': ownerId,
@@ -642,6 +681,14 @@ GameEvent _eventFromJson(_Json json) {
       repaired: json['repaired'] as bool,
       level: json['level'] as int,
     ),
+    'RailwayFinished' => RailwayFinished(
+      time,
+      at,
+      s('ownerId'),
+      roadId: road!,
+      repaired: json['repaired'] as bool,
+    ),
+    'RailwayCut' => RailwayCut(time, at, s('ownerId'), roadId: road!),
     'ArmyBroke' => ArmyBroke(
       time,
       at,

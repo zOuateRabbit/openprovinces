@@ -22,6 +22,8 @@ bool toastWorthy(GameEvent e, String playerId) => switch (e) {
   ProvinceRebelled(:final fromOwnerId, :final toOwnerId) =>
     fromOwnerId == playerId || toOwnerId == playerId,
   BuildingFinished(:final ownerId) ||
+  RailwayFinished(:final ownerId) ||
+  RailwayCut(:final ownerId) ||
   GunTargetReached(:final ownerId) => ownerId == playerId,
   // Our buildings stopping, or working again.
   BuildingsStopped(playerId: final id) ||

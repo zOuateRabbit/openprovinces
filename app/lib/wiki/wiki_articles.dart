@@ -425,6 +425,7 @@ final List<WikiArticle> wikiArticles = [
                 Building.farm => '×${_num(farmFactor)} food',
                 Building.market => '×${_num(marketFactor)} money',
                 Building.factory => 'Makes guns',
+                Building.railwayStation => 'Lays and repairs railways',
               },
               _cost(buildingCost[b]!),
               _time(buildingTime[b]!),

@@ -19,7 +19,15 @@ class Player {
 }
 
 /// What a city can build, paid from the national stock.
-enum Building { recruitmentOffice, barracks, fortress, farm, market, factory }
+enum Building {
+  recruitmentOffice,
+  barracks,
+  fortress,
+  farm,
+  market,
+  factory,
+  railwayStation,
+}
 
 /// A building being built, or repaired, in a city.
 class Construction {
@@ -80,6 +88,10 @@ class ProvinceState {
   /// Whether its owner paused its recruitment (at its recruitment office).
   final bool recruitmentPaused;
 
+  /// Whether its owner paused its railway station: it lays and repairs no
+  /// track (see railways.dart).
+  final bool railwaysPaused;
+
   /// The guns kept in the city: made by its factory, or left by armies.
   /// They fight with its garrison; armies take them.
   final int guns;
@@ -123,6 +135,7 @@ class ProvinceState {
     this.construction,
     List<Building> queue = const [],
     this.recruitmentPaused = false,
+    this.railwaysPaused = false,
     this.guns = 0,
     this.gunWear = 0,
     this.makingGun,
@@ -146,6 +159,7 @@ class ProvinceState {
     Set<Building>? damaged,
     List<Building>? queue,
     bool? recruitmentPaused,
+    bool? railwaysPaused,
     int? guns,
     double? gunWear,
     int? targetGuns,
@@ -164,6 +178,7 @@ class ProvinceState {
     construction: construction,
     queue: queue ?? this.queue,
     recruitmentPaused: recruitmentPaused ?? this.recruitmentPaused,
+    railwaysPaused: railwaysPaused ?? this.railwaysPaused,
     guns: guns ?? this.guns,
     gunWear: gunWear ?? this.gunWear,
     makingGun: makingGun,
@@ -184,6 +199,7 @@ class ProvinceState {
     construction: construction,
     queue: queue,
     recruitmentPaused: recruitmentPaused,
+    railwaysPaused: railwaysPaused,
     guns: guns,
     gunWear: gunWear,
     makingGun: makingGun,
@@ -204,6 +220,7 @@ class ProvinceState {
     construction: construction,
     queue: queue,
     recruitmentPaused: recruitmentPaused,
+    railwaysPaused: railwaysPaused,
     guns: guns,
     gunWear: gunWear,
     makingGun: gun,
@@ -213,9 +230,9 @@ class ProvinceState {
 
   /// The city as a new owner gets it: every building damaged (all its
   /// levels), the construction in progress and the queue lost, recruitment
-  /// not paused, no garrison or recruits, the gun being made lost and no
-  /// gun target, [guns] of its guns kept (see capturedGunShare); the rest
-  /// is set by the caller.
+  /// and railways not paused, no garrison or recruits, the gun being made
+  /// lost and no gun target, [guns] of its guns kept (see
+  /// capturedGunShare); the rest is set by the caller.
   ProvinceState takenBy({
     required String? ownerId,
     required String? previousOwnerId,
@@ -250,6 +267,37 @@ class RoadStretch {
 
   @override
   String toString() => 'RoadStretch(${ownerId ?? 'neutral'} to $toKm km)';
+}
+
+/// A part of a road, from [fromKm] to [toKm] (from its provinceA end).
+class KmSpan {
+  final double fromKm;
+  final double toKm;
+
+  const KmSpan(this.fromKm, this.toKm);
+
+  double get length => toKm - fromKm;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KmSpan && other.fromKm == fromKm && other.toKm == toKm;
+
+  @override
+  int get hashCode => Object.hash(fromKm, toKm);
+
+  @override
+  String toString() => 'KmSpan($fromKm to $toKm km)';
+}
+
+/// The railway along a road (see railways.dart): the track laid so far. Each
+/// list is in order, its spans apart; what is in neither has no track.
+class Railway {
+  final List<KmSpan> working; // where trains can run
+  final List<KmSpan> damaged; // to repair first
+
+  Railway({List<KmSpan> working = const [], List<KmSpan> damaged = const []})
+    : working = List.unmodifiable(working),
+      damaged = List.unmodifiable(damaged);
 }
 
 /// The number of men in [units], all types together.

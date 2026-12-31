@@ -12,6 +12,7 @@ import 'guns.dart';
 import 'history.dart';
 import 'morale.dart';
 import 'movement.dart';
+import 'railways.dart';
 import 'range_fire.dart';
 import 'recruitment.dart';
 import 'road_control.dart';
@@ -88,7 +89,9 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
 
   // 2b. The line of a road battle stays at its spot, and every city's owner
   //     takes over a little more of its roads, where no enemy army stands.
+  //     Railways are cut where their road changed hands.
   next = spreadRoadControl(holdRoadBattles(next, map), map, elapsed);
+  next = cutRailways(before, next, map);
 
   // 3. A battle starts wherever enemies now stand together, and every
   //    battle fights the hourly steps that are due (a new one: its first
@@ -125,11 +128,12 @@ GameState _advanceSlice(GameState state, GameMap map, Duration elapsed) {
   //    produces for its owner's stock; then the armies eat from it, the
   //    buildings and guns take their upkeep (unpaid buildings stop
   //    working), and free cities start their next queued building if it
-  //    can be paid.
+  //    can be paid. Last, railway stations repair and lay track.
   next = makeGuns(finishConstructions(next));
   next = refillArmies(recruit(next, map, elapsed));
   next = produce(next, map, elapsed);
   next = startQueued(payUpkeep(feedArmies(next, elapsed), elapsed));
+  next = workOnRailways(next, map, elapsed);
 
   // 6. If the slice crossed story midnight: each player's snapshot, for
   //    the History sheet.

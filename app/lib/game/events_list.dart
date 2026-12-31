@@ -28,6 +28,8 @@ EventKind kindOf(GameEvent e) => switch (e) {
   ShellingEnded() => EventKind.battles,
   ProvinceCaptured() || ProvinceRebelled() => EventKind.cities,
   BuildingFinished() ||
+  RailwayFinished() ||
+  RailwayCut() ||
   GunTargetReached() ||
   BuildingsStopped() ||
   BuildingsRestarted() => EventKind.buildings,
@@ -57,6 +59,8 @@ Set<String> playersIn(GameEvent e) => switch (e) {
     ?toOwnerId,
   },
   BuildingFinished(:final ownerId) ||
+  RailwayFinished(:final ownerId) ||
+  RailwayCut(:final ownerId) ||
   GunTargetReached(:final ownerId) => {ownerId},
   BuildingsStopped(:final playerId) ||
   BuildingsRestarted(:final playerId) => {playerId},
@@ -229,6 +233,8 @@ String? actorOf(GameEvent e) => switch (e) {
   ProvinceCaptured(:final ownerId) => ownerId,
   ProvinceRebelled(:final toOwnerId) => toOwnerId,
   BuildingFinished(:final ownerId) ||
+  RailwayFinished(:final ownerId) ||
+  RailwayCut(:final ownerId) ||
   GunTargetReached(:final ownerId) => ownerId,
   BuildingsStopped(:final playerId) ||
   BuildingsRestarted(:final playerId) => playerId,
@@ -237,6 +243,13 @@ String? actorOf(GameEvent e) => switch (e) {
   ArmyDestroyed(:final ownerId) ||
   ArmyExhausted(:final ownerId) => ownerId,
 };
+
+/// The cities road [roadId] joins: "Northwood–Midvale".
+String _roadCities(GameMap map, String roadId) {
+  final road = map.road(roadId);
+  return '${map.province(road.provinceA).name}–'
+      '${map.province(road.provinceB).name}';
+}
 
 /// One line saying what happened, e.g. "Westmark took Southfen from
 /// Eastholm". A `switch` on a sealed class: a new kind of event will not
@@ -316,6 +329,13 @@ String eventText(GameState state, GameMap map, GameEvent e) {
           : '${player(ownerId)} ${repaired ? 'repaired the' : 'built'} '
                 '${repaired || building == Building.barracks ? '' : 'a '}'
                 '${buildingNames[building]!.toLowerCase()} in $at',
+    // Both have a road: between which cities.
+    RailwayFinished(:final ownerId, :final repaired) =>
+      '${player(ownerId)} ${repaired ? 'repaired' : 'finished'} the railway '
+          '${_roadCities(map, e.roadId!)}',
+    RailwayCut(:final ownerId) =>
+      "${player(ownerId)}'s railway ${_roadCities(map, e.roadId!)} was cut "
+          'near $at',
     GunTargetReached(:final guns) =>
       '$at has its $guns gun${guns == 1 ? '' : 's'}',
     BuildingsStopped(:final playerId) =>

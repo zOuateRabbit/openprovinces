@@ -121,6 +121,34 @@ class BuildingFinished extends GameEvent {
   final int level; // the level built (1: the building), or repaired
 }
 
+/// The railway along a road [ownerId] holds whole now works from one city
+/// to the other: laid, or repaired.
+class RailwayFinished extends GameEvent {
+  const RailwayFinished(
+    super.time,
+    super.provinceId,
+    this.ownerId, {
+    required String super.roadId,
+    this.repaired = false,
+  });
+
+  final String ownerId;
+  final bool repaired; // true: a repair, not a new line
+}
+
+/// A railway was cut: [ownerId] lost some of the road it runs along, and
+/// that part no longer works. At most one a day for a road.
+class RailwayCut extends GameEvent {
+  const RailwayCut(
+    super.time,
+    super.provinceId,
+    this.ownerId, {
+    required String super.roadId,
+  });
+
+  final String ownerId;
+}
+
 /// An army's morale broke: it left the battle for one of its owner's
 /// cities.
 class ArmyBroke extends GameEvent {

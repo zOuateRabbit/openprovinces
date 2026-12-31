@@ -237,8 +237,30 @@ and armies do.
   city there spreads up to it.
 - **Shown** (built): each stretch of the road in its owner's colour, a bit
   softened, grey if neutral; hovering a road says who holds how many km.
-- Later: **railways** between two cities, working only on the stretches
-  their owner holds (to design).
+
+### Railways (the track is in the engine; riding and display to come)
+
+- A **railway station** (a building: 10k money, 10k materials, 1 day) lays
+  track by itself along all its city's roads, 5 km a day on each, as far
+  as its owner holds the road without a break. It stops at the next city,
+  which needs its own station to go on; two stations build toward each
+  other. (placeholders)
+- **Paid km by km** from the national stock: 700 money and 1k materials
+  each (a 15 km road: about 10k and 15k). The work always leaves 5k money
+  and 5k materials in the stock, for upkeep and shells; below, it waits.
+  Each station can be **paused**: no work, no cost.
+- **Captured track is damaged** where the road changes hands, until a
+  station repairs it, even if the first owner takes it back. Stations
+  repair before they lay, on their own, at half the price and twice the
+  speed. An advance outruns its trains.
+- A station does nothing while damaged, unpaid, or with an enemy army in
+  its city.
+- To come: armies **ride** by themselves where it pays off, at 3× the
+  marching speed after a few hours to board; bots don't build stations.
+- After riding: **gauges**, a match setting. "Same for everyone" (the
+  default) is the rule above. With "Each nation its own", every nation
+  picks standard or wide track, and captured track of the other gauge is
+  converted, at the full price and time of laying it, not repaired.
 
 ## 5. Recruitment
 

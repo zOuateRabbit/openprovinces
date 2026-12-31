@@ -91,6 +91,21 @@ void main() {
     );
   });
 
+  test('eventText: a railway finished, repaired or cut', () {
+    expect(
+      text(RailwayFinished(noon, 'B', 'p1', roadId: 'r4')),
+      'Westmark finished the railway Northwood–Midvale',
+    );
+    expect(
+      text(RailwayFinished(noon, 'B', 'p1', roadId: 'r4', repaired: true)),
+      'Westmark repaired the railway Northwood–Midvale',
+    );
+    expect(
+      text(RailwayCut(noon, 'C', 'p1', roadId: 'r4')),
+      "Westmark's railway Northwood–Midvale was cut near Midvale",
+    );
+  });
+
   test('eventText: one line per kind of event', () {
     expect(
       text(BattleStarted(noon, 'C', ['p1', 'p2'])),

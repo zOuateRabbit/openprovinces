@@ -57,6 +57,7 @@ const buildingIcons = {
   Building.farm: Icons.agriculture,
   Building.market: Icons.storefront,
   Building.factory: Icons.factory,
+  Building.railwayStation: Icons.train,
 };
 
 /// What each building improves, and its level 1 factor (a farm: ×1.5

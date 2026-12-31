@@ -31,6 +31,7 @@ export 'src/rules/order.dart';
 export 'src/rules/orders.dart';
 export 'src/rules/pathfinding.dart';
 export 'src/rules/position.dart';
+export 'src/rules/railways.dart';
 export 'src/rules/range_fire.dart';
 export 'src/rules/recruitment.dart';
 export 'src/rules/road_control.dart';

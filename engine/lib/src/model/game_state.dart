@@ -16,6 +16,9 @@ class GameState {
   /// match not advanced yet, or saved before this existed) is as at a
   /// match's start: read it with stretchesOf (road_control.dart).
   final Map<String, List<RoadStretch>> roads;
+
+  /// The railways along the roads that have one, by road id.
+  final Map<String, Railway> railways;
   final List<Army> armies;
   final List<Battle> battles;
 
@@ -50,6 +53,7 @@ class GameState {
     required List<Army> armies,
     required this.nextArmyNumber,
     Map<String, List<RoadStretch>> roads = const {},
+    Map<String, Railway> railways = const {},
     List<Battle> battles = const [],
     List<Barrage> barrages = const [],
     this.nextBattleNumber = 1,
@@ -65,6 +69,7 @@ class GameState {
          for (final MapEntry(:key, :value) in roads.entries)
            key: List<RoadStretch>.unmodifiable(value),
        }),
+       railways = Map.unmodifiable(railways),
        players = List.unmodifiable(players),
        provinces = Map.unmodifiable(provinces),
        armies = List.unmodifiable(armies),
@@ -85,6 +90,7 @@ class GameState {
     List<Player>? players,
     Map<String, ProvinceState>? provinces,
     Map<String, List<RoadStretch>>? roads,
+    Map<String, Railway>? railways,
     List<Army>? armies,
     List<Battle>? battles,
     List<Barrage>? barrages,
@@ -102,6 +108,7 @@ class GameState {
     players: players ?? this.players,
     provinces: provinces ?? this.provinces,
     roads: roads ?? this.roads,
+    railways: railways ?? this.railways,
     armies: armies ?? this.armies,
     battles: battles ?? this.battles,
     barrages: barrages ?? this.barrages,

@@ -8,6 +8,7 @@ import 'gather.dart';
 import 'guns.dart';
 import 'merge.dart';
 import 'orders.dart';
+import 'railways.dart';
 import 'range_fire.dart';
 import 'recruitment.dart';
 
@@ -97,6 +98,7 @@ Order _fromJson(Map<String, dynamic> j) {
     ),
     'cancelBuild' => CancelBuildOrder(s('provinceId'), i('index')),
     'rush' => RushOrder(s('provinceId'), Rush.values.byName(s('rush'))),
+    'pauseRailways' => PauseRailwaysOrder(s('provinceId'), j['paused'] as bool),
     'pauseRecruitment' => PauseRecruitmentOrder(
       s('provinceId'),
       j['paused'] as bool,
@@ -442,6 +444,24 @@ final class RushOrder extends Order {
   @override
   GameState apply(GameState state, GameMap map, String playerId) =>
       orderRush(state, playerId, provinceId, rush);
+}
+
+/// [provinceId]'s railway station [paused] or put back to work (see
+/// [setRailwaysPaused]).
+final class PauseRailwaysOrder extends Order {
+  final String provinceId;
+  final bool paused;
+  const PauseRailwaysOrder(this.provinceId, this.paused);
+  @override
+  String get kind => 'pauseRailways';
+  @override
+  Map<String, dynamic> _fields() => {
+    'provinceId': provinceId,
+    'paused': paused,
+  };
+  @override
+  GameState apply(GameState state, GameMap map, String playerId) =>
+      setRailwaysPaused(state, playerId, provinceId, paused);
 }
 
 /// [provinceId]'s recruitment [paused] or resumed (see

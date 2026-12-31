@@ -18,6 +18,10 @@ const buildingCost = {
   Building.farm: {Resource.money: 10000.0, Resource.materials: 5000.0},
   Building.market: {Resource.money: 5000.0, Resource.materials: 10000.0},
   Building.factory: {Resource.money: 20000.0, Resource.materials: 20000.0},
+  Building.railwayStation: {
+    Resource.money: 10000.0,
+    Resource.materials: 10000.0,
+  },
 };
 
 /// How long each building's level 1 takes to build, in story time; each
@@ -29,6 +33,7 @@ const buildingTime = {
   Building.farm: Duration(days: 1),
   Building.market: Duration(days: 1),
   Building.factory: Duration(days: 2),
+  Building.railwayStation: Duration(days: 1),
 };
 
 /// The highest level of each building. (placeholders)
@@ -39,6 +44,7 @@ const maxLevel = {
   Building.farm: 3,
   Building.market: 3,
   Building.factory: 3,
+  Building.railwayStation: 1,
 };
 
 /// Each level costs, and takes, this many times the level before: a farm's

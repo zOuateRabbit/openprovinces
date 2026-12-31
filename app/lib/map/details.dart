@@ -300,6 +300,7 @@ const buildingNames = {
   Building.farm: 'Farm',
   Building.market: 'Market',
   Building.factory: 'Factory',
+  Building.railwayStation: 'Railway station',
 };
 
 /// "Dug in: 60 %, cover −23 %" (or "Entrenched, cover −33 %" when fully

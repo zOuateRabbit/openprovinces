@@ -47,10 +47,11 @@ void main() {
     CancelBuildOrder('A', 0),
     RushOrder('A', Rush.finish),
     PauseRecruitmentOrder('A', true),
+    PauseRailwaysOrder('A', true),
   ];
 
   test('every kind reads back from JSON the same', () {
-    expect(every.map((o) => o.kind).toSet(), hasLength(22));
+    expect(every.map((o) => o.kind).toSet(), hasLength(23));
     for (final order in every) {
       final back = Order.fromJson(
         jsonDecode(jsonEncode(order.toJson())) as Map<String, dynamic>,

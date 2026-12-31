@@ -98,6 +98,8 @@ void main() {
         repaired: true,
         level: 2,
       ),
+      RailwayFinished(t, 'C', 'p1', roadId: 'r7', repaired: true),
+      RailwayCut(t, 'C', 'p1', roadId: 'r7'),
       ArmyBroke(t, 'C', 'p1', '1st Army', 'A', roadId: 'r7', battleNumber: 3),
       ArmySurrendered(t, 'C', 'p1', '1st Army', 500, battleNumber: 3),
       ArmyDestroyed(t, 'C', 'p1', '1st Army', roadId: 'r7'),
