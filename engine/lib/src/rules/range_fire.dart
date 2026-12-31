@@ -186,6 +186,38 @@ List<FireTarget> targetsFrom(
   });
 }
 
+/// The stretches of [road] that guns at [from], [height] metres high, reach:
+/// where an enemy army on it would be within their range.
+List<KmSpan> reachOn(Road road, Point from, double height) {
+  bool reached(double km) {
+    final at = pointOnRoad(road, road.provinceA, km);
+    return from.distanceTo(at) < gunRangeAt(height - heightAt(road, km));
+  }
+
+  // Looked at every so often; where it changes, halved down to the spot.
+  final parts = max(1, (road.length / 0.25).ceil());
+  final spans = <KmSpan>[];
+  double? start = reached(0) ? 0 : null;
+  for (var i = 1; i <= parts; i++) {
+    var before = road.length * (i - 1) / parts;
+    var after = road.length * i / parts;
+    final now = reached(after);
+    if (now == (start != null)) continue;
+    for (var n = 0; n < 12; n++) {
+      final middle = (before + after) / 2;
+      reached(middle) == now ? after = middle : before = middle;
+    }
+    if (start == null) {
+      start = after;
+    } else {
+      spans.add(KmSpan(start, before));
+      start = null;
+    }
+  }
+  if (start != null) spans.add(KmSpan(start, road.length));
+  return spans;
+}
+
 /// The barrage army [armyId] is firing, or null.
 Barrage? barrageOf(GameState state, String armyId) {
   for (final b in state.barrages) {

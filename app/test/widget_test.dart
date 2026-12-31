@@ -325,6 +325,16 @@ void main() {
       final drag = await tester.startGesture(await westmarkBox(tester));
       await drag.moveTo(topLeft + const Offset(4, 4)); // an empty corner
       await tester.pump();
+      // Its guns' range still goes with the pointer.
+      final preview = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((c) => c.painter)
+          .whereType<MapPainter>()
+          .single
+          .drag!;
+      expect(preview.armies, isEmpty);
+      expect(preview.gunners.single.id, 'army-1');
+      expect(preview.pointer, const Offset(4, 4));
       await drag.up();
       await tester.pump();
 

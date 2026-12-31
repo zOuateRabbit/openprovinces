@@ -92,6 +92,14 @@ be balanced by playtesting.
   the official server is paid: online matches on custom maps, publishing to
   an in-game map gallery.
 
+- **The ground** (built, `app/lib/map/land.dart`): the game's map is drawn on
+  the same **contour lines** as the welcome page's (`contours.dart`), one
+  every 25 m, a stronger one every 100 m, with a grid of 10 km. Maps only
+  give heights in cities and along roads for now: the land between is
+  worked out to pass smoothly through them, and turns into made-up hills
+  further off. Only a picture, no rule uses it; the new map format will
+  bring real heights everywhere.
+
 ## 4. Armies and movement
 
 - **Two kinds of troops**:
@@ -615,10 +623,12 @@ economy (see Open questions).
     disc**, in its owner's colour, strong at the centre and fading to
     nothing at the edge as the damage does, with a thin ring at half
     damage; hovered armies' discs are lighter. The disc is the range on
-    the flat (12 km); a **red ring** marks each enemy the selected army's
-    guns do reach, higher or lower. While choosing where an
-    army with guns goes (a drag, Move to), its disc shows **where it would
-    stop**, and the note by the pointer adds what its guns would hit from
+    the flat (12 km); **in amber**, what the selected army's guns
+    really reach, higher or lower: the stretches of road (`reachOn`),
+    stronger the more harm, and a ring around each enemy in range. While choosing where an
+    army with guns goes (a drag, Move to), its disc and reach show **where it
+    would stop**, or under the pointer while there is nowhere to go there
+    (its height then from the drawn land, below), and the note by the pointer adds what its guns would hit from
     there: the nearest enemy within range and the men a day, e.g.
     "Guns: Midvale 1k at 8.0 km, ~170/day" (or "nothing in range"),
     with " if fired on" for return fire, or "Guns: holding fire". Every
@@ -1135,8 +1145,8 @@ Orders:
       in `app/online.json`; an SSH tunnel is no longer needed.
   - **The welcome page** (`app/lib/welcome/`, built): the app opens on it.
     The game's name over a **staff map** drawn by us (contour lines, and on
-    them only what the game has: cities, roads, armies marching, battles
-    on the road; only a picture, no game runs behind),
+    them only what the game has: cities, roads, railways, armies marching,
+    battles on the road; only a picture, no game runs behind),
     then **Continue** (the game played last on this device, if any), **New
     game**, **My games**, and How to play, Wiki, Forum (only in a build
     that plays online) and Settings. The mark by the name is a simple one
@@ -1542,10 +1552,5 @@ Not decided: ideas to discuss before building them.
   factory choose what it makes, does each type have its own target?
 - ~~Factories shouldn't produce a gun at fixed time, but give the right to build some, so then you need to produce your own guns. Also an army should also have it's targeted number of guns, so when passing through a city with guns, it should resupply. And then also cities could have its own targeted number of guns~~: built, see §5b Guns.
 - ~~guns should have a daily cost of resources and also more when they are firing ? Building too~~: built, see Upkeep (Economy).
-
-Railways like supremacy
-Heights (elevation) affect movement and combat: armies on higher ground have an advantage in battles, and moving uphill is slower. This should be reflected in the map's data and the engine's calculations. and canon range should take elevation into account when determining effective range.
-
-add the second level buildings in queues. An smart, if level 1 is removed from queue, then remove any dependent higher-level buildings as well.
 
 Should the roads be selectable ?

@@ -109,6 +109,32 @@ void main() {
     expect(gameStateFromJson(json).barrages.single.range, gunRangeKm);
   });
 
+  group('reachOn: the stretch of a road guns reach', () {
+    final up = map.road('up');
+
+    test('further down than up', () {
+      // From 10 km (200 m): at d km, the range is 12 km ± 0.2 d.
+      final span = reachOn(up, const Point(10, 0), 200).single;
+      expect(span.fromKm, 0); // 15 km down: the whole way
+      expect(span.toKm, closeTo(20, 0.01)); // 10 km up, just
+      // From the top: 14.99 km down, then the most, 15.
+      final down = reachOn(up, const Point(20, 0), 400).single;
+      expect(down.fromKm, closeTo(5, 0.01));
+      expect(down.toKm, 20);
+      // From the bottom: d = 12 - 0.2 d.
+      final climb = reachOn(up, const Point(0, 0), 0).single;
+      expect(climb.fromKm, 0);
+      expect(climb.toKm, closeTo(10, 0.01));
+    });
+
+    test('from beside it, both ends out of range; or all of it', () {
+      final span = reachOn(up, const Point(10, 11), 200).single;
+      expect(span.fromKm, greaterThan(0));
+      expect(span.toKm, lessThan(20));
+      expect(reachOn(up, const Point(10, 30), 200), isEmpty);
+    });
+  });
+
   group('bombard', () {
     test('farthestBombard: further from above, closer from below', () {
       expect(farthestBombard(game('p1'), map, low), 14);

@@ -9,6 +9,7 @@ import '../game/building_status.dart';
 import 'army_labels.dart';
 import 'details.dart' show formatMen;
 import 'fire_floats.dart';
+import 'land.dart';
 import 'map_layout.dart';
 import 'player_colors.dart';
 import 'unit_symbols.dart';
@@ -88,6 +89,9 @@ class MapPainter extends CustomPainter {
 
   /// The selection highlight.
   static const _selectionColor = Colors.yellow;
+
+  /// What guns reach: not a player's colour, as roads have theirs.
+  static const _reachColor = Colors.amber;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -192,12 +196,14 @@ class MapPainter extends CustomPainter {
     // 2c. Under the cities too: the range of the selected army's guns, a
     //     disc in its owner's colour, strong at its centre and fading to
     //     nothing at its edge, as the damage does; a thin ring at half
-    //     damage. It is the range at their own height: a red ring marks
-    //     each enemy they do reach, higher or lower. Hovered armies' discs
+    //     damage. It is the range at their own height: what they do
+    //     reach, higher or lower, is marked on the roads and enemies. Hovered armies' discs
     //     are lighter.
     final kmToPx = layout.scale * layout.zoom;
+    // While they are being moved, their range goes with them (below).
+    final movedGuns = {for (final a in drag?.gunners ?? const <Army>[]) a.id};
     for (final army in state.armies) {
-      if (army.guns == 0) continue;
+      if (army.guns == 0 || movedGuns.contains(army.id)) continue;
       final selectedOne = army.id == selectedArmyId;
       if (!selectedOne && !hoveredArmyIds.contains(army.id)) continue;
       _drawRange(
@@ -208,11 +214,21 @@ class MapPainter extends CustomPainter {
         s,
         alpha: selectedOne ? 0.35 : 0.18,
       );
-      if (selectedOne) _drawReached(canvas, layout, army, s);
+      if (selectedOne) {
+        _drawReached(
+          canvas,
+          layout,
+          positionOf(army, map),
+          heightOf(army, map),
+          army.ownerId,
+          s,
+        );
+      }
     }
 
     // While choosing where armies go (a drag, Move to): those with guns
-    // show their range where they would stop, one disc per spot.
+    // show their range where they would stop, one disc per spot; under the
+    // pointer while there is nowhere to go there.
     final spots = <(double, double)>{};
     for (final moving in drag?.armies ?? const <Army>[]) {
       if (moving.guns == 0) continue;
@@ -227,7 +243,38 @@ class MapPainter extends CustomPainter {
         s,
         alpha: 0.35,
       );
-      _drawReached(canvas, layout, there, s);
+      _drawReached(
+        canvas,
+        layout,
+        end,
+        heightOf(there, map),
+        moving.ownerId,
+        s,
+      );
+    }
+    if (drag case (
+      armies: [],
+      gunners: [final first, ...],
+      :final pointer,
+      note: _,
+    )) {
+      _drawRange(
+        canvas,
+        pointer,
+        gunRangeKm * kmToPx,
+        colorOf(state, first.ownerId),
+        s,
+        alpha: 0.25,
+      );
+      final at = layout.toKm(pointer);
+      _drawReached(
+        canvas,
+        layout,
+        at,
+        map.hasHeights ? Land(map).at(at.x, at.y) : 0,
+        first.ownerId,
+        s,
+      );
     }
 
     // 3. Cities: a circle filled with the owner's colour (it hides the road
@@ -500,16 +547,49 @@ class MapPainter extends CustomPainter {
     canvas.drawCircle(c, radius, ring..color = color.withValues(alpha: alpha));
   }
 
-  /// A thin red ring around everything [army]'s guns reach from where it
-  /// stands: a city (its garrison, or an army in it), or an army's spot.
-  void _drawReached(Canvas canvas, MapLayout layout, Army army, double s) {
+  /// What [ownerId]'s guns really reach from [from], [height] metres high:
+  /// the roads in amber as far as they do, stronger the more harm; and a
+  /// ring around each enemy in range: a city (its garrison, or an army
+  /// in it), or an army's spot.
+  void _drawReached(
+    Canvas canvas,
+    MapLayout layout,
+    Point from,
+    double height,
+    String ownerId,
+    double s,
+  ) {
+    for (final road in map.roads) {
+      for (final span in reachOn(road, from, height)) {
+        final parts = math.max(1, (span.length / 0.5).ceil());
+        Point at(double part) => pointOnRoad(
+          road,
+          road.provinceA,
+          span.fromKm + span.length * part / parts,
+        );
+        for (var i = 0; i < parts; i++) {
+          final km = span.fromKm + span.length * (i + 0.5) / parts;
+          final harm = rangeFactor(
+            from.distanceTo(at(i + 0.5)),
+            range: gunRangeAt(height - heightAt(road, km)),
+          );
+          canvas.drawLine(
+            layout.toScreen(at(i.toDouble())),
+            layout.toScreen(at(i + 1.0)),
+            Paint()
+              ..color = _reachColor.withValues(alpha: 0.25 + 0.5 * harm)
+              ..strokeWidth = 9 * s,
+          );
+        }
+      }
+    }
     final ring = Paint()
-      ..color = Colors.red.shade700
+      ..color = _reachColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5 * s;
+      ..strokeWidth = 2 * s;
     final armies = {for (final a in state.armies) a.id: a};
     final rings = <(Offset, double)>{};
-    for (final t in targetsInRange(state, map, army)) {
+    for (final t in targetsFrom(state, map, from, ownerId, height: height)) {
       final target = armies[t.armyId];
       if (target != null && target.roadId != null) {
         rings.add((layout.toScreen(positionOf(target, map)), 9 * s));
@@ -998,6 +1078,12 @@ List<CityIcon> cityIcons(
 }
 
 /// Armies being dragged: [armies] as they would be after the order their
-/// drop gives (empty: no order there), [pointer] where the pointer is, and
-/// [note] what to show by it (null: nothing).
-typedef DragPreview = ({List<Army> armies, Offset pointer, String? note});
+/// drop gives (empty: no order there), [gunners] those with guns, as they
+/// are now, [pointer] where the pointer is, and [note] what to show by it
+/// (null: nothing).
+typedef DragPreview = ({
+  List<Army> armies,
+  List<Army> gunners,
+  Offset pointer,
+  String? note,
+});

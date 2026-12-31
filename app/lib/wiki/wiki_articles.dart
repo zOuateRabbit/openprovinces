@@ -371,8 +371,9 @@ final List<WikiArticle> wikiArticles = [
         'every 100 m above the target, up to '
         '${_num(gunRangeKm + maxRangeChange)} km, and as much less below it, '
         'down to ${_num(gunRangeKm - maxRangeChange)} km. The disc around a '
-        'selected army is its range on the flat; a red ring marks each enemy '
-        'it does reach.',
+        'selected army is its range on the flat. What it really reaches is '
+        'in amber: the roads, stronger where it hits harder, and a ring '
+        'around each enemy in range. Drag an army to see it from anywhere.',
       ),
       const WikiTable(
         ['Fire mode', 'Fires at'],

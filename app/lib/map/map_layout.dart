@@ -98,6 +98,24 @@ class MapLayout {
           zoom +
       pan;
 
+  /// The spot on the map under [pos], in km.
+  Point toKm(Offset pos) {
+    final base = (pos - pan) / zoom;
+    return Point(
+      _minX + (base.dx - margin) / scale,
+      _minY + (base.dy - margin) / scale,
+    );
+  }
+
+  /// All that shows at zoom 1, in km: the map and the ground around it.
+  /// (Never more: the view can't zoom out or pan past it.)
+  Rect get wholeKm => Rect.fromLTWH(
+    _minX - margin / scale,
+    _minY - margin / scale,
+    size.width / scale,
+    size.height / scale,
+  );
+
   /// The province whose city circle contains [pos], or null.
   MapProvince? provinceAt(Offset pos) {
     for (final p in map.provinces) {

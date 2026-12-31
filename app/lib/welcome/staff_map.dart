@@ -1,15 +1,14 @@
 import 'dart:math';
-import 'dart:typed_data';
-import 'dart:ui' show PointMode;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../map/contours.dart';
 import '../map/player_colors.dart';
 import '../map/unit_symbols.dart';
 
 /// The welcome page's background: an old staff map, drawn by us. Contour
-/// lines, and on them only what the game has: cities, roads, armies marching
-/// and battles on the road. Only a picture: no game runs behind it.
+/// lines, and on them only what the game has: cities, roads, railways, armies
+/// marching and battles on the road. Only a picture: no game runs behind it.
 class StaffMap extends StatefulWidget {
   const StaffMap({super.key, required this.moving});
 
@@ -114,6 +113,12 @@ const List<(int, int)> _roads = [
   (10, 13), (11, 12), (12, 13),
 ];
 
+/// Those with a railway along them, as in the game: around each capital.
+const _railways = {
+  (1, 2), (1, 3), (3, 4), (3, 5), (5, 7), //
+  (8, 10), (10, 12), (11, 12), (12, 13),
+};
+
 /// The road from city [a] to city [b], a little bent, each its own way.
 Path _road(int a, int b) {
   // The same bend both ways: worked out from the lower city.
@@ -191,50 +196,13 @@ const List<({int from, int to, _Side west, _Side east})> _battles = [
   ),
 ];
 
-/// The land's height at ([x], [y]), about -3 to 3: hills from a few waves.
-double _height(double x, double y) =>
-    sin(x / 171 + y / 293 + 0.6) +
-    0.9 * sin(y / 137 - x / 401 + 2.1) +
-    0.6 * sin(x / 83 + y / 101 + 4.0) +
-    0.45 * sin(x / 61 - y / 73 + 1.3) +
-    0.2 * sin(x / 37 + y / 41);
-
-/// The contour lines: segments (x1, y1, x2, y2...), the main ones (every
-/// fourth, thicker) apart. Found on a grid: in each square, where a height
-/// crosses its sides.
-final ({Float32List main, Float32List others}) _contours = () {
-  const step = 10.0;
-  const between = 0.32; // height from one line to the next
-  final mains = <double>[];
-  final others = <double>[];
-  for (var y = 0.0; y < _world.height; y += step) {
-    for (var x = 0.0; x < _world.width; x += step) {
-      final corners = [
-        (x, y),
-        (x + step, y),
-        (x + step, y + step),
-        (x, y + step),
-      ];
-      final h = [for (final (cx, cy) in corners) _height(cx, cy) / between];
-      for (var level = h.reduce(min).ceil(); level <= h.reduce(max); level++) {
-        final crossed = <double>[];
-        for (var i = 0; i < 4; i++) {
-          final j = (i + 1) % 4;
-          if ((h[i] < level) == (h[j] < level)) continue;
-          final t = (level - h[i]) / (h[j] - h[i]);
-          crossed
-            ..add(corners[i].$1 + (corners[j].$1 - corners[i].$1) * t)
-            ..add(corners[i].$2 + (corners[j].$2 - corners[i].$2) * t);
-        }
-        (level % 4 == 0 ? mains : others).addAll(crossed);
-      }
-    }
-  }
-  return (
-    main: Float32List.fromList(mains),
-    others: Float32List.fromList(others),
-  );
-}();
+/// The land's contour lines.
+final _contours = contoursOf(
+  Offset.zero & _world,
+  wavyLand,
+  step: 10,
+  between: 0.32,
+);
 
 /// The contour lines, a grid, the roads and the cities.
 class _LandPainter extends CustomPainter {
@@ -250,20 +218,8 @@ class _LandPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = width;
 
-    final contour = scheme.primary;
-    canvas
-      ..drawRawPoints(
-        PointMode.lines,
-        _contours.others,
-        line(contour.withValues(alpha: 0.16), 1),
-      )
-      ..drawRawPoints(
-        PointMode.lines,
-        _contours.main,
-        line(contour.withValues(alpha: 0.32), 1.4),
-      );
-
-    final grid = line(scheme.outline.withValues(alpha: 0.18), 1);
+    paintContours(canvas, _contours, scheme);
+    final grid = gridLine(scheme);
     for (var x = 100.0; x < _world.width; x += 200) {
       canvas.drawLine(Offset(x, 0), Offset(x, _world.height), grid);
     }
@@ -278,6 +234,19 @@ class _LandPainter extends CustomPainter {
           _road(a, b),
           line(scheme.outline.withValues(alpha: 0.75), 2.2),
         );
+      if (!_railways.contains((a, b))) continue;
+      // Its sleepers, across the road.
+      final sleeper = line(scheme.onSurface.withValues(alpha: 0.55), 1.8);
+      final track = _road(a, b).computeMetrics().first;
+      for (var at = 0.0; at < track.length; at += 9) {
+        final spot = track.getTangentForOffset(at)!;
+        final across = Offset(-spot.vector.dy, spot.vector.dx) * 5.5;
+        canvas.drawLine(
+          spot.position - across,
+          spot.position + across,
+          sleeper,
+        );
+      }
     }
     for (final city in _cities) {
       final radius = city.capital ? 13.0 : 9.0;

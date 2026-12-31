@@ -17,6 +17,7 @@ import 'details.dart'
     show coverNote, destinationName, formatDuration, formatMen;
 import 'fire_floats.dart';
 import 'hover_card.dart';
+import 'land.dart';
 import 'map_layout.dart';
 import 'map_painter.dart';
 import 'player_colors.dart' show playerName;
@@ -399,6 +400,10 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
       return null;
     }
     if (pointer == null) return null;
+    final gunners = [
+      for (final a in armies)
+        if (a.guns > 0) a,
+    ];
     final (:province, :spot) = _dropAt(size, pointer);
     final planned = [
       for (final a in game.plannedMoves(
@@ -411,7 +416,7 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
         if (a.moving) a,
     ];
     if (planned.isEmpty) {
-      return (armies: const [], pointer: pointer, note: null);
+      return (armies: const [], gunners: gunners, pointer: pointer, note: null);
     }
     final days = planned
         .map((a) => plannedDaysToArrive(a, game.state, game.map))
@@ -423,6 +428,7 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
     final guns = _gunsNote(planned);
     return (
       armies: planned,
+      gunners: gunners,
       pointer: pointer,
       note: [
         [
@@ -576,6 +582,19 @@ class _MapViewState extends State<MapView> with TickerProviderStateMixin {
             onTapUp: (e) => _tap(size, e.localPosition),
             child: Stack(
               children: [
+                // The ground: apart, so that it is only painted again when
+                // the view moves, not as the match goes on.
+                SizedBox.expand(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: LandPainter(
+                        game.map,
+                        _transform,
+                        Theme.of(context).colorScheme,
+                      ),
+                    ),
+                  ),
+                ),
                 SizedBox.expand(
                   child: ValueListenableBuilder(
                     valueListenable: unitSymbols,
