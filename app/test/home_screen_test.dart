@@ -264,7 +264,11 @@ void main() {
     final game = tester.widget<MapView>(find.byType(MapView)).game;
     expect(game.playerId, 'p2');
     expect(find.textContaining('Online ·'), findsOneWidget);
-    expect(find.byTooltip('Save (Ctrl+S)'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await settle(tester);
+    expect(find.text('This game'), findsNothing); // no Save online
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
     await tester.tap(find.byTooltip('Home'));
     await settle(tester);
     expect(find.byType(MapView), findsNothing);

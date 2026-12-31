@@ -3,9 +3,9 @@ import 'package:engine/engine.dart'
     show Building, FireMode, Point, Resource, troopCount;
 import 'package:material_ui/material_ui.dart'
     show
+        BackButton,
         Brightness,
         Card,
-        CheckedPopupMenuItem,
         CustomPaint,
         FilledButton,
         InteractiveViewer,
@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart'
         ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:openprovinces/app_bar_buttons.dart';
 import 'package:openprovinces/main.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:openprovinces/game/game_controller.dart';
@@ -529,7 +530,7 @@ void main() {
     expect(toast, findsNothing);
   });
 
-  testWidgets('the theme button goes light, dark, then as the system', (
+  testWidgets('the theme picked in the settings shows in the game', (
     tester,
   ) async {
     addTearDown(() => themeMode.value = ThemeMode.system); // a global
@@ -537,29 +538,42 @@ void main() {
     Brightness brightness() =>
         Theme.of(tester.element(find.byType(MapView))).brightness;
 
-    await tester.tap(find.byTooltip('Theme: as the system'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1)); // the theme's fade
-    expect(brightness(), Brightness.light);
-    await tester.tap(find.byTooltip('Theme: light'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1)); // the theme's fade
-    expect(brightness(), Brightness.dark);
-    expect(find.byTooltip('Theme: dark'), findsOneWidget);
+    for (final (name, expected) in [
+      ('Dark', Brightness.dark),
+      ('Light', Brightness.light),
+    ]) {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1)); // the page comes in
+      await tester.tap(find.text(name));
+      await tester.pump();
+      await tester.tap(find.byType(BackButton));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1)); // and leaves
+      expect(brightness(), expected);
+    }
   });
 
-  testWidgets('the unit symbols menu switches the style', (tester) async {
+  testWidgets('the theme button goes light, dark, then as the system', (
+    tester,
+  ) async {
+    addTearDown(() => themeMode.value = ThemeMode.system); // a global
+    await tester.pumpWidget(
+      const OpenProvincesApp(home: Scaffold(body: ThemeButton())),
+    );
+    for (final now in ['as the system', 'light', 'dark', 'as the system']) {
+      expect(find.byTooltip('Theme: $now'), findsOneWidget);
+      await tester.tap(find.byType(ThemeButton));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1)); // the theme's fade
+    }
+  });
+
+  testWidgets('the unit symbols setting shows on the map', (tester) async {
     addTearDown(() => unitSymbols.value = UnitSymbolStyle.military); // global
     await startApp(tester);
-    await tester.tap(find.byTooltip('Unit symbols'));
+    unitSymbols.value = UnitSymbolStyle.icons;
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400)); // the menu opens
-    await tester.tap(
-      find.widgetWithText(CheckedPopupMenuItem<UnitSymbolStyle>, 'App icons'),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(unitSymbols.value, UnitSymbolStyle.icons);
     final painter = tester
         .widgetList<CustomPaint>(find.byType(CustomPaint))
         .map((p) => p.painter)

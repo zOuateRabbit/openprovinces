@@ -2,7 +2,6 @@ import 'package:engine/engine.dart' show GameMap;
 import 'package:flutter/foundation.dart' show kIsWeb; // not in material_ui
 import 'package:material_ui/material_ui.dart';
 
-import '../app_bar_buttons.dart';
 import '../game/load_dialog.dart';
 import '../game/local_games.dart';
 import '../game/open_game.dart';
@@ -216,8 +215,6 @@ class _HomeScreenState extends State<HomeScreen> {
               if (mounted) setState(_askMatches); // signed in or out there
             },
           ),
-          const ThemeButton(),
-          const AboutButton(),
           const SizedBox(width: 8),
         ],
       ),

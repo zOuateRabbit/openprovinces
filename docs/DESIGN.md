@@ -962,8 +962,8 @@ side panel becomes a bottom sheet):
   nothing selected the panel has just Armies and Events.
 - Army boxes keep **wholly on screen**: a spot cut by the map's edge is
   not free.
-- **Theme**: an olive seed colour; light, dark or as the system, with the
-  AppBar button, kept between runs (shared_preferences, settings.dart).
+- **Theme**: an olive seed colour; light, dark or as the system, kept
+  between runs (shared_preferences, settings.dart).
   The unit symbols style, and every other setting, is kept the same way;
   they are all on the settings page (§9).
 - **Refresh**: the map moves every frame; the panel, stocks and clock
@@ -1063,7 +1063,9 @@ Orders:
   - **The settings page** (`settings_screen.dart`, built), from the welcome
     page, My games and a game (a local one waits meanwhile): theme, moving
     welcome map, unit symbols, news on the map, side panel, the speed local
-    games start at, the Bombard distance, the account, and Reset.
+    games start at, the Bombard distance, the account, the licence, and
+    Reset; over a local game, Save and Load too. In a game and on My
+    games, the bar has just its gear: no separate buttons for any of these.
   - **The wiki** (`app/lib/wiki/`, built): articles on the rules inside the
     app, with a search; the first is How to play. Its figures are read from
     the engine's constants, so tuning the rules updates it; its words are
@@ -1430,7 +1432,7 @@ Not decided: ideas to discuss before building them.
   and the engine's state. A **Save** button (Ctrl+S, a note says the
   file) and one **autosave** per game ("autosave", then its id; the
   "autosave.json" from before is a game too), overwritten at every story
-  midnight and when the game is left. **Load** (home screen, or app bar,
+  midnight and when the game is left. **Load** (home screen, or settings,
   Ctrl+O) lists the saves, newest first: story time, "Saved 29/12/2026
   10:42" or "Autosave ..."; the one picked opens paused, in place of the
   game shown (kept first). A save is a moment of its game: going on from

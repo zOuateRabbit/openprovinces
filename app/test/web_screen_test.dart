@@ -23,19 +23,47 @@ void main() {
     );
   }
 
-  testWidgets('with files: Save and Load', (tester) async {
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1)); // the page comes in
+  }
+
+  testWidgets('with files: Save and Load, in the settings', (tester) async {
     await open(tester, files: true);
-    expect(find.byTooltip('Save (Ctrl+S)'), findsOneWidget);
-    expect(find.byTooltip('Load (Ctrl+O)'), findsOneWidget);
+    final game = tester.widget<MapView>(find.byType(MapView)).game
+      ..togglePause(); // running
+    await tester.pump(const Duration(milliseconds: 100));
+    await openSettings(tester);
+    expect(find.text('Save'), findsOneWidget);
+    expect(game.paused, isTrue);
+    // Real file reading (the saves folder) never finishes on the fake clock.
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Load a save'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1)); // back, the dialog opens
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(game.paused, isTrue); // it waits for the choice
+    Navigator.of(tester.element(find.byType(Dialog))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(MapView), findsOneWidget);
+    expect(game.paused, isFalse); // nothing loaded: it goes on
   });
 
   testWidgets('without files (a browser): no Save, Load or autosave, and '
       'Ctrl+S and Ctrl+O are left to the browser', (tester) async {
     await open(tester, files: false);
-    expect(find.byTooltip('Save (Ctrl+S)'), findsNothing);
-    expect(find.byTooltip('Load (Ctrl+O)'), findsNothing);
     final game = tester.widget<MapView>(find.byType(MapView)).game;
     expect(game.onStoryMidnight, isNull);
+    await openSettings(tester);
+    expect(find.text('Save'), findsNothing);
+    expect(find.text('Load a save'), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyS), isFalse);
@@ -67,7 +95,11 @@ void main() {
 
   testWidgets('About: the licence and the source code', (tester) async {
     await open(tester, files: false);
-    await tester.tap(find.byTooltip('About, source code'));
+    await openSettings(tester);
+    final licence = find.text('Licence and source code');
+    await tester.ensureVisible(licence);
+    await tester.pump();
+    await tester.tap(licence);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('GNU Affero'), findsOneWidget);

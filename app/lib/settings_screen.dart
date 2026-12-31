@@ -6,12 +6,22 @@ import 'online/account.dart';
 import 'online/account_screen.dart';
 import 'settings.dart';
 
+/// What can be asked of the game open under the settings page.
+enum GameFileAction { save, load }
+
 /// Opens the settings page. With an [account] (this build plays online, and
-/// no match is open), it also has the account's section.
-Future<void> showSettings(BuildContext context, {OnlineAccount? account}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => SettingsScreen(account: account)),
-    );
+/// no match is open), it also has the account's section. With [gameFiles]
+/// (over a game that can be saved), it has Save and Load: picking one
+/// closes the page and returns it, for the game to do.
+Future<GameFileAction?> showSettings(
+  BuildContext context, {
+  OnlineAccount? account,
+  bool gameFiles = false,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<GameFileAction>(
+    builder: (_) => SettingsScreen(account: account, gameFiles: gameFiles),
+  ),
+);
 
 /// The gear that opens the settings, for an AppBar.
 class SettingsButton extends StatelessWidget {
@@ -30,9 +40,12 @@ class SettingsButton extends StatelessWidget {
 /// Every setting in one place. Each applies at once and is kept between
 /// runs (see settings.dart).
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, this.account});
+  const SettingsScreen({super.key, this.account, this.gameFiles = false});
 
   final OnlineAccount? account;
+
+  /// Whether it has Save and Load (see [showSettings]).
+  final bool gameFiles;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -105,6 +118,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             builder: (context, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.gameFiles)
+                  _Section('This game', [
+                    ListTile(
+                      leading: const Icon(Icons.save_outlined),
+                      title: const Text('Save'),
+                      subtitle: const Text('Ctrl+S in the game'),
+                      onTap: () =>
+                          Navigator.of(context).pop(GameFileAction.save),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.folder_open_outlined),
+                      title: const Text('Load a save'),
+                      subtitle: const Text('Ctrl+O in the game'),
+                      onTap: () =>
+                          Navigator.of(context).pop(GameFileAction.load),
+                    ),
+                  ]),
                 _Section('Look', [
                   _Choice<ThemeMode>(
                     title: 'Theme',

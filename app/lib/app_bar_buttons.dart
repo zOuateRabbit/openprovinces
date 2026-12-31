@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'about.dart';
 import 'settings.dart' show nextThemeMode, themeMode;
 
-/// Light, dark, or as the system is: on every screen's AppBar.
+/// Light, dark, or as the system is: on the screens without a settings
+/// button in their AppBar (it is on the settings page too).
 class ThemeButton extends StatelessWidget {
   const ThemeButton({super.key});
 
@@ -26,7 +27,7 @@ class ThemeButton extends StatelessWidget {
   );
 }
 
-/// The licence and the source code: on every screen's AppBar.
+/// The licence and the source code: beside the [ThemeButton].
 class AboutButton extends StatelessWidget {
   const AboutButton({super.key});
 

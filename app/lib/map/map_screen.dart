@@ -5,7 +5,6 @@ import 'package:flutter/services.dart' // not in material_ui
     show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
-import '../app_bar_buttons.dart';
 import '../game/bombard_dialog.dart';
 import '../game/clock_bar.dart';
 import '../game/load_dialog.dart';
@@ -17,9 +16,7 @@ import '../game/game_controller.dart';
 import '../game/history_sheet.dart';
 import '../game/resource_bar.dart';
 import '../game/side_panel.dart';
-import 'unit_symbols.dart' show UnitSymbolStyle;
-import '../settings.dart'
-    show bombardKm, newsOnMap, panelOpen, startSpeed, unitSymbols;
+import '../settings.dart' show bombardKm, newsOnMap, panelOpen, startSpeed;
 import '../settings_screen.dart';
 import 'map_view.dart';
 
@@ -245,16 +242,20 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   bool _inSettings = false;
 
   /// Opens the settings over the game: a local one waits meanwhile, and the
-  /// game's keys do nothing.
+  /// game's keys do nothing. Save and Load are in there too.
   Future<void> _openSettings() async {
     if (_inSettings || _leaving) return;
     final game = _game;
     final wasRunning = _isLocal && !game.paused;
     if (wasRunning) game.togglePause();
     _inSettings = true;
-    await showSettings(context);
+    final action = await showSettings(context, gameFiles: _files != null);
     _inSettings = false;
     if (!mounted) return;
+    if (action == GameFileAction.save) await _save();
+    if (action == GameFileAction.load) await _load();
+    // Not a game just loaded: that one starts paused.
+    if (!mounted || !identical(game, _game)) return;
     if (wasRunning && game.paused) game.togglePause();
     setState(() {}); // e.g. the panel shown or hidden there
   }
@@ -341,39 +342,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             tooltip: 'History (H)',
             onPressed: _openHistory,
           ),
-          if (_files != null) ...[
-            IconButton(
-              icon: const Icon(Icons.save_outlined),
-              tooltip: 'Save (Ctrl+S)',
-              onPressed: _save,
-            ),
-            IconButton(
-              icon: const Icon(Icons.folder_open_outlined),
-              tooltip: 'Load (Ctrl+O)',
-              onPressed: _load,
-            ),
-          ],
-          // How army boxes show what armies are made of.
-          ValueListenableBuilder(
-            valueListenable: unitSymbols,
-            builder: (context, style, _) => PopupMenuButton<UnitSymbolStyle>(
-              icon: const Icon(Icons.military_tech),
-              tooltip: 'Unit symbols',
-              initialValue: style,
-              onSelected: (s) => unitSymbols.value = s,
-              itemBuilder: (context) => [
-                for (final s in UnitSymbolStyle.values)
-                  CheckedPopupMenuItem(
-                    value: s,
-                    checked: s == style,
-                    child: Text(s.label),
-                  ),
-              ],
-            ),
-          ),
+          // Save, Load, unit symbols, theme and licence are in there.
           SettingsButton(onPressed: _openSettings),
-          const ThemeButton(),
-          const AboutButton(),
           const SizedBox(width: 8),
         ],
       ),
